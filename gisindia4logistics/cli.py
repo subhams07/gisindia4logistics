@@ -49,8 +49,25 @@ def cmd_route_plan(args):
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
 
 
+def _load_env_file(path):
+    """Load KEY=value lines (e.g. .env) before any setting is read.
+
+    Variables already set in the environment win over the file. python-dotenv
+    comes with pydantic-settings, so this needs no extra install.
+    """
+    from pathlib import Path
+
+    from dotenv import load_dotenv
+    if not Path(path).is_file():
+        print(f"error: env file not found: {path}", file=sys.stderr)
+        raise SystemExit(1)
+    load_dotenv(path, override=False)
+
+
 def cmd_serve(args):
-    """Launch the FastAPI REST API Server."""
+    """Launch the FastAPI REST API Server (REST API and MCP over HTTP at /mcp)."""
+    if args.env_file:
+        _load_env_file(args.env_file)
     _require_data_or_exit()
     import uvicorn
     from server.config import settings
@@ -210,6 +227,9 @@ def main():
     p_serve.add_argument("--port", type=int, default=None,
                          help="Port number (default: $GIS4LOGISTICS_PORT or 8000)")
     p_serve.add_argument("--reload", action="store_true", help="Enable auto-reload for dev")
+    p_serve.add_argument("--env-file", default=None, metavar="PATH",
+                         help="Load settings such as GIS4LOGISTICS_MCP_API_KEYS from a KEY=value file "
+                              "(e.g. .env); variables already set in the environment take precedence")
     p_serve.set_defaults(func=cmd_serve)
 
     # mcp

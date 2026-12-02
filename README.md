@@ -264,8 +264,9 @@ The portable launcher resolves `.venv` and sets `GIS4LOGISTICS_DATA_PATH` automa
 **Over HTTP (shared server).** The same tools are served at `POST /mcp` by the REST server, for a team server on a laptop or on Google Cloud Run. It needs at least one Bearer token, one per colleague:
 
 ```bash
-export GIS4LOGISTICS_MCP_API_KEYS="me:$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-uvicorn server.app:app --host 127.0.0.1 --port 8080          # or: docker compose up --build
+cp .env.example .env     # then set GIS4LOGISTICS_MCP_API_KEYS=me:<token>; make a token with:
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+gisindia4logistics serve --env-file .env --host 127.0.0.1 --port 8080   # or: docker compose up --build
 claude mcp add --transport http gisindia4logistics http://localhost:8080/mcp --header "Authorization: Bearer <token>"
 ```
 

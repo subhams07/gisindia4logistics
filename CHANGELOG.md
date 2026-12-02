@@ -4,6 +4,14 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+### Added
+
+- **`gisindia4logistics serve --env-file .env`** loads settings such as `GIS4LOGISTICS_MCP_API_KEYS` from a KEY=value file before anything reads them; variables already set in the environment win. Uses python-dotenv, which pydantic-settings already installs.
+
+### Fixed
+
+- **`scripts/audit/smoke_mcp_http.py` no longer sends requests for a local server through a proxy.** With a machine-wide `HTTP(S)_PROXY` and no `NO_PROXY`, urllib routed `localhost` to the proxy, which answered 400. Loopback hosts now bypass proxies; other URLs (Cloud Run) still use the environment's proxy settings.
+
 ## [2.1.0] - 2026-12-02
 
 MCP for teams: the same 10 tools over HTTP from one shared server (a laptop or Google Cloud Run), one Docker image for both, and the MCP sharing improvements and Survey of India ruling of 2026-11-26 (section below). Backward compatible with 2.0.0. Stage 4 run `linux-2026-12-02-run11` (closure files changed: the version, and the graph-retry fix); its seven artifacts are identical to run10. Tag `v2.1.0`; no PyPI release.
