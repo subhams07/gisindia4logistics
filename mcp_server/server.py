@@ -315,6 +315,30 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def _http_village_map(req_id: Any, handler, args: dict[str, Any], _tools) -> dict[str, Any]:
+    import tempfile
+
+    args = {**args, "output_format": args.get("output_format", "png")}  # PNG is the HTTP default
+    if args["output_format"] not in HTTP_MAP_FORMATS:
+        return _tool_failure(req_id, {
+            "status": 422, "code": "invalid_request",
+            "message": "The hosted server returns village maps as PNG images only; use output_format 'png'.",
+        })
+    serialize_fn = globals().get("serialize_tool_result") or _tools.serialize_tool_result
+    with tempfile.TemporaryDirectory(prefix="gis4l-map-") as tmp:
+        res = handler(**args, output_dir=tmp)
+        png_path = (res.get("outputs") or {}).get("png_map_path")
+        if not png_path or not Path(png_path).is_file():
+            raise RuntimeError("PNG map was not produced")
+        image = base64.b64encode(Path(png_path).read_bytes()).decode("ascii")
+    summary = {key: value for key, value in res.items() if key != "outputs"}
+    summary["outputs"] = {"png_map": "inline image (content[1])"}
+    return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [
+        {"type": "text", "text": json.dumps(serialize_fn(summary), indent=2, allow_nan=False)},
+        {"type": "image", "data": image, "mimeType": "image/png"},
+    ]}}
+
+
 def _tool_failure(req_id: Any, contract: dict[str, Any]) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "result": {
         "isError": True,
@@ -343,7 +367,17 @@ def _validate_input(tool_name: str, schema: dict[str, Any], args: dict[str, Any]
         PortGravitySimulationRequest.model_validate(args, strict=True)
 
 
-def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
+HTTP_MAP_FORMATS = {"png"}
+
+
+def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict[str, Any] | None:
+    """Answer one JSON-RPC message (None for a notification).
+
+    ``transport="http"`` (the hosted /mcp endpoint) differs in one place: a
+    village map is rendered into a temporary directory, returned only as an
+    inline PNG, and deleted, so a shared server keeps no files and reveals no
+    server paths. HTML maps are refused there; use "png".
+    """
     if (
         not isinstance(req, dict)
         or req.get("jsonrpc") != "2.0"
@@ -453,6 +487,8 @@ def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
             }
             attr_name = handler_names[tool_name]
             handler = globals().get(attr_name) or getattr(_tools, attr_name)
+            if transport == "http" and tool_name == "gis_plot_villages_map":
+                return _http_village_map(req_id, handler, args, _tools)
             res = handler(**args)
 
             serialize_fn = globals().get("serialize_tool_result") or _tools.serialize_tool_result

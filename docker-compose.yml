@@ -1,22 +1,25 @@
+# Local run of the server image with Cloud Run-like limits:
+#   cp .env.example .env   # then put your own test token in it
+#   docker compose up --build
+# REST API on http://localhost:8080, MCP on http://localhost:8080/mcp.
 services:
-  gisindia4logistics-api:
+  gisindia4logistics:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: gisindia4logistics-api-server
+    image: gisindia4logistics:local
+    container_name: gisindia4logistics
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - path: .env
+        required: false
     environment:
-      - GIS4LOGISTICS_HOST=0.0.0.0
-      - GIS4LOGISTICS_PORT=8000
-      - GIS4LOGISTICS_CORS_ORIGINS=http://localhost:8000
-      - GIS4LOGISTICS_CORS_ALLOW_CREDENTIALS=false
+      - PORT=8080
+    # Cloud Run-like: read-only image, writable /tmp held in memory, 2 GiB / 2 vCPU.
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    mem_limit: 2g
+    cpus: 2
     restart: unless-stopped
-    volumes:
-      - ./data:/app/data:ro
-      # Named volume: it inherits the image's ownership, so the unprivileged
-      # 'app' user can write generated maps. Copy them out with `docker cp`.
-      - outputs:/app/outputs
-
-volumes:
-  outputs:

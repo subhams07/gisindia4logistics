@@ -139,8 +139,9 @@ class DataStore:
     def ensure_highway_graph(self) -> None:
         """Build and publish the highway graph on first routing use if deferred."""
         with self._graph_lock:
+            # The flag clears only when publish_highway_graph succeeds, so a
+            # failed build (corrupt cache, low memory) is retried next time.
             if self._highway_snapshot is None and self._graph_deferred:
-                self._graph_deferred = False
                 self._build_highway_graph()
 
     def get_highway_snapshot(self):

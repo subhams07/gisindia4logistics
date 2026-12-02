@@ -182,21 +182,25 @@ def tool_plot_villages_map(
     state: str,
     district: str,
     metric: str = "dist_rail_station_km",
-    output_format: str = "html"
+    output_format: str = "html",
+    output_dir=None,
 ) -> dict[str, Any]:
     """
     Generates an interactive Leaflet HTML map or high-resolution PNG map
     displaying all villages in a district colored by accessibility metric.
     Same implementation, file names and result keys as the SDK's plot_villages.
+    ``output_dir`` defaults to <GIS4LOGISTICS_OUTPUT_PATH>/maps (the HTTP
+    transport passes a temporary directory it deletes afterwards).
     """
     from scripts.analyze import plot_villages
 
-    plot_villages.village_map_paths(state, district, metric, output_format, settings.OUTPUT_PATH / "maps")
+    output_dir = settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir)
+    plot_villages.village_map_paths(state, district, metric, output_format, output_dir)
     plot_villages.validate_metric(metric)
     state = canonical_state(state)
     validate_village_map_paths(plot_villages.DATA_DIR, state)
     return plot_villages.render_village_map(state, district, metric, output_format,
-                                            output_dir=settings.OUTPUT_PATH / "maps")
+                                            output_dir=output_dir)
 
 
 def _tools_data_dir() -> Path:

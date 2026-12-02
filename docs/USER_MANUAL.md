@@ -267,20 +267,35 @@ gisindia4logistics serve            # host/port from GIS4LOGISTICS_HOST / GIS4LO
 gisindia4logistics serve --port 8080 --reload
 # or, without the data check: uvicorn server.app:app --host 0.0.0.0 --port 8000 --reload
 ```
-The Docker image starts through `gisindia4logistics serve`, so the `GIS4LOGISTICS_HOST` / `GIS4LOGISTICS_PORT` values in `docker-compose.yml` take effect.
+The Docker image runs `uvicorn server.app:app` on `$PORT` (default 8080; Cloud Run sets it).
 * **Interactive OpenAPI/Swagger Docs**: [`http://localhost:8000/docs`](http://localhost:8000/docs)
 * **ReDoc Documentation**: [`http://localhost:8000/redoc`](http://localhost:8000/redoc)
 
-### 6.2 Docker Compose Evaluation Deployment
+### 6.2 Docker (laptop and Google Cloud Run)
+One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in `data/` (about 1.1 GB) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
 ```bash
-# Build and run containerized server in the background
-docker-compose up --build -d
+cp .env.example .env            # put your own token(s) in .env; never commit it
+docker compose up --build       # http://localhost:8080 (REST) and http://localhost:8080/mcp
+docker compose logs -f
+docker compose down
+```
+`docker-compose.yml` applies Cloud Run-like limits: a read-only root filesystem, `/tmp` in memory, 2 GiB and 2 vCPUs. Behind a TLS-inspecting proxy, pass its CA bundle as a build secret: `docker build --secret id=extra_ca,src=/path/to/ca.pem .`
 
-# Check service logs
-docker-compose logs -f
+Settings (environment variables, see `.env.example`):
 
-# Stop service
-docker-compose down
+| Variable | Effect |
+| :--- | :--- |
+| `GIS4LOGISTICS_MCP_API_KEYS` | `label:token` pairs, comma-separated (16+ characters each); one per colleague, so one can be revoked alone |
+| `GIS4LOGISTICS_MCP_REQUIRE_AUTH` | `true`: refuse to start without a key (set on any shared deployment) |
+| `GIS4LOGISTICS_MCP_ONLY` | `true`: only `/mcp` and `/health/*` answer; the REST API and `/docs` return 404 |
+| `GIS4LOGISTICS_MCP_ALLOWED_ORIGINS` | browser origins allowed to call `/mcp` (MCP clients send no `Origin`) |
+| `GIS4LOGISTICS_MCP_RATE_LIMIT_PER_MINUTE` | requests per minute per token, per instance (default 120; 0 = off) |
+| `GIS4LOGISTICS_WARM_START` | `true` (the image default): load data and the highway graph before taking traffic |
+| `GIS4LOGISTICS_DATA_PATH` / `_CACHE_PATH` / `_OUTPUT_PATH` | where data is read, the graph cache is kept and maps are written |
+
+Check a running server end to end (the same check works against a hosted URL):
+```bash
+GIS4LOGISTICS_MCP_TOKEN=<token> python scripts/audit/smoke_mcp_http.py http://localhost:8080
 ```
 
 ### 6.3 REST API Endpoints Quick Reference
@@ -316,22 +331,29 @@ Public highway routing is implemented for review; the [stabilization plan](archi
 
 ## 7. AI Agent & MCP Plugin Integration
 
-GISIndia4Logistics includes a native **Model Context Protocol (MCP)** server enabling AI assistants in Antigravity, Codex, Cursor, and Claude Desktop to execute spatial tools directly.
+GISIndia4Logistics includes a native **Model Context Protocol (MCP)** server enabling AI assistants in Antigravity, Codex, Cursor, and Claude Desktop to execute spatial tools directly. It runs two ways with the same tools.
 
-### Configuration (`mcp_config.json`)
-Add the server definition to your workspace configuration:
+### Local (stdio): the client starts the server
 ```json
 {
   "mcpServers": {
     "gisindia4logistics": {
-      "command": "/path/to/gisindia4logistics/.venv/bin/python",
-      "args": ["-m", "mcp_server.server"]
+      "command": "python",
+      "args": ["/path/to/gisindia4logistics/plugins/gisindia4logistics/launch_mcp.py"]
     }
   }
 }
 ```
+The launcher finds the repository's `.venv` and sets `GIS4LOGISTICS_DATA_PATH`. Inside an activated editable install, `gisindia4logistics mcp` does the same.
 
-### The 7 Agent Tools:
+### Shared (HTTP): one server, many colleagues
+Run the server (section 6) with a token per colleague, then point each client at `http(s)://<host>/mcp` with that colleague's token, for example in Claude Code:
+```bash
+claude mcp add --transport http gisindia4logistics https://<host>/mcp --header "Authorization: Bearer <token>"
+```
+Over HTTP, `gis_plot_villages_map` returns the map as an inline PNG image only (the default format there; HTML is refused) and keeps no files on the server.
+
+### The 10 Agent Tools:
 1. `gis_get_district_scorecard`: Retrieves full demographic, nearest NH, rail, ICD, and port connectivity.
 2. `gis_calculate_intermodal_freight_cost`: Simulates Road vs Rail vs DFC freight rates and modal shift savings.
 3. `gis_find_nearest_facilities`: Finds closest infrastructure to any latitude/longitude coordinate.
@@ -339,6 +361,9 @@ Add the server definition to your workspace configuration:
 5. `gis_simulate_port_catchment`: Models port market contestability under the Huff gravity model.
 6. `gis_plot_villages_map`: Generates interactive Leaflet HTML or PNG maps for a district.
 7. `gis_plan_highway_route`: Canonical highway route with quality warnings, provenance and optional geometry.
+8. `gis_get_subdistrict_profile`: Sub-district access metrics with the LGD sub-district directory (keeps alphanumeric ABDB codes such as `05330N001`).
+9. `gis_get_subdistrict_census`: Census 2011 sub-district PCA and Table A-01 indicators.
+10. `gis_get_freight_statistics`: Annual rail loading, major-port throughput and road-length series.
 
 #### Example Agent Prompt:
 > *"Compare the freight cost of shipping 25 tonnes of automotive parts from Pune to JNPT using Road trucking vs DFC Rail assuming a trucking rate of ₹3.80/tonne-km."*
