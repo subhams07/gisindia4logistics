@@ -1,0 +1,265 @@
+"""MCP over HTTP (/mcp): auth, origin, limits, MCP-only mode, warm start, and hosted map handling."""
+
+import base64
+import json
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from server.app import app
+from server.routers import mcp_http
+
+ALICE = "alice-token-0123456789"
+BOB = "bob-token-0123456789ab"
+PING = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+
+_ENV = ("GIS4LOGISTICS_MCP_API_KEYS", "GIS4LOGISTICS_MCP_API_KEY", "GIS4LOGISTICS_MCP_REQUIRE_AUTH",
+        "GIS4LOGISTICS_MCP_ALLOWED_ORIGINS", "GIS4LOGISTICS_MCP_RATE_LIMIT_PER_MINUTE",
+        "GIS4LOGISTICS_MCP_ONLY", "GIS4LOGISTICS_WARM_START")
+
+
+@pytest.fixture
+def env(monkeypatch):
+    for name in _ENV:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIS4LOGISTICS_MCP_API_KEYS", f"alice:{ALICE},bob:{BOB}")
+
+    def set_env(**values):
+        for name, value in values.items():
+            if value is None:
+                monkeypatch.delenv(name, raising=False)
+            else:
+                monkeypatch.setenv(name, value)
+    return set_env
+
+
+def auth(token=ALICE, **extra):
+    return {"Authorization": f"Bearer {token}", **extra}
+
+
+def test_parse_api_keys_labels_bare_tokens_and_rejects_weak_or_repeated():
+    assert mcp_http.parse_api_keys(f"alice:{ALICE}, {BOB}") == {"alice": ALICE, "key2": BOB}
+    assert mcp_http.parse_api_keys(None, ALICE) == {"key1": ALICE}
+    with pytest.raises(ValueError, match="shorter than 16"):
+        mcp_http.parse_api_keys("carol:short")
+    with pytest.raises(ValueError, match="repeated"):
+        mcp_http.parse_api_keys(f"alice:{ALICE},alice:{BOB}")
+
+
+def test_required_auth_without_a_key_refuses_to_start(env):
+    env(GIS4LOGISTICS_MCP_API_KEYS=None, GIS4LOGISTICS_MCP_REQUIRE_AUTH="true")
+    with pytest.raises(RuntimeError, match="no MCP API key"):
+        with TestClient(app):
+            pass
+
+
+def test_no_key_configured_disables_mcp_with_503(env):
+    env(GIS4LOGISTICS_MCP_API_KEYS=None)
+    with TestClient(app) as client:
+        response = client.post("/mcp", json=PING)
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "mcp_http_disabled"
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong-token-0123456789"},
+                                     {"Authorization": f"Basic {ALICE}"}, {"Authorization": "Bearer "}])
+def test_missing_or_wrong_token_is_401(env, headers):
+    with TestClient(app) as client:
+        response = client.post("/mcp", json=PING, headers=headers)
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"].startswith("Bearer")
+    assert ALICE not in response.text
+
+
+def test_each_colleague_token_works_and_revoking_one_keeps_the_other(env):
+    with TestClient(app) as client:
+        assert client.post("/mcp", json=PING, headers=auth(ALICE)).json()["result"] == {}
+        assert client.post("/mcp", json=PING, headers=auth(BOB)).json()["result"] == {}
+    env(GIS4LOGISTICS_MCP_API_KEYS=f"bob:{BOB}")
+    with TestClient(app) as client:
+        assert client.post("/mcp", json=PING, headers=auth(ALICE)).status_code == 401
+        assert client.post("/mcp", json=PING, headers=auth(BOB)).status_code == 200
+
+
+def test_origin_absent_passes_listed_passes_other_is_403(env):
+    env(GIS4LOGISTICS_MCP_ALLOWED_ORIGINS="https://tools.example.org")
+    with TestClient(app) as client:
+        assert client.post("/mcp", json=PING, headers=auth()).status_code == 200
+        assert client.post("/mcp", json=PING, headers=auth(Origin="https://tools.example.org/")).status_code == 200
+        blocked = client.post("/mcp", json=PING, headers=auth(Origin="http://evil.example"))
+    assert blocked.status_code == 403
+
+
+def test_rate_limit_is_per_token_with_retry_after(env):
+    env(GIS4LOGISTICS_MCP_RATE_LIMIT_PER_MINUTE="2")
+    with TestClient(app) as client:
+        assert [client.post("/mcp", json=PING, headers=auth()).status_code for _ in range(2)] == [200, 200]
+        limited = client.post("/mcp", json=PING, headers=auth())
+        assert client.post("/mcp", json=PING, headers=auth(BOB)).status_code == 200
+    assert limited.status_code == 429
+    assert 1 <= int(limited.headers["retry-after"]) <= 60
+
+
+def test_sliding_window_frees_slots_after_the_window():
+    now = [0.0]
+    limiter = mcp_http.SlidingWindowLimiter(2, window=60, clock=lambda: now[0])
+    assert limiter.check("a") is None and limiter.check("a") is None
+    assert limiter.check("a") == pytest.approx(60)
+    now[0] = 60.5
+    assert limiter.check("a") is None
+
+
+def test_body_cap_parse_errors_batches_and_protocol_header(env):
+    with TestClient(app) as client:
+        too_big = client.post("/mcp", content=b"{" + b" " * mcp_http.MAX_BODY_BYTES + b"}",
+                              headers=auth(**{"Content-Type": "application/json"}))
+        not_json = client.post("/mcp", content=b"{not json", headers=auth(**{"Content-Type": "application/json"}))
+        batch = client.post("/mcp", json=[PING], headers=auth())
+        old = client.post("/mcp", json=PING, headers=auth(**{"MCP-Protocol-Version": "2025-06-18"}))
+        bad = client.post("/mcp", json=PING, headers=auth(**{"MCP-Protocol-Version": "1999-01-01"}))
+    assert too_big.status_code == 413
+    assert not_json.status_code == 400 and not_json.json()["error"]["code"] == -32700
+    assert batch.status_code == 400 and batch.json()["error"]["code"] == -32600
+    assert old.status_code == 200
+    assert bad.status_code == 400
+
+
+def test_lifecycle_notifications_get_202_and_get_is_405(env):
+    with TestClient(app) as client:
+        init = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                         "params": {"protocolVersion": "2025-06-18"}}, headers=auth())
+        note = client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"}, headers=auth())
+        reply = client.post("/mcp", json={"jsonrpc": "2.0", "id": 9, "result": {}}, headers=auth())
+        listed = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, headers=auth())
+        get = client.get("/mcp", headers=auth())
+    assert init.json()["result"]["protocolVersion"] == "2025-06-18"
+    assert note.status_code == 202 and note.content == b""
+    assert reply.status_code == 202
+    assert len(listed.json()["result"]["tools"]) == 10
+    assert get.status_code == 405 and get.headers["allow"] == "POST"
+
+
+def test_mcp_only_mode_hides_rest_api_and_docs(env):
+    env(GIS4LOGISTICS_MCP_ONLY="true")
+    with TestClient(app) as client:
+        assert client.get("/api/v1/hubs/ports").status_code == 404
+        assert client.get("/docs").status_code == 404
+        assert client.get("/").status_code == 404
+        assert client.get("/health/live").status_code == 200
+        assert client.post("/mcp", json=PING, headers=auth()).status_code == 200
+
+
+def _fake_map_tool(calls):
+    def fake(state, district, metric="dist_rail_station_km", output_format="html", output_dir=None):
+        calls.append({"output_format": output_format, "output_dir": output_dir})
+        png = Path(output_dir) / "map.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+        return {"status": "success", "state": state, "district": district, "metric": metric,
+                "villages_count": 3, "outputs": {"png_map_path": str(png)}}
+    return fake
+
+
+def test_http_map_is_inline_png_only_and_leaves_no_files(env, monkeypatch):
+    from mcp_server import tools
+
+    calls = []
+    monkeypatch.setattr(tools, "tool_plot_villages_map", _fake_map_tool(calls))
+    call = {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": {"name": "gis_plot_villages_map", "arguments": {"state": "Sikkim", "district": "Gangtok"}}}
+    with TestClient(app) as client:
+        response = client.post("/mcp", json=call, headers=auth())
+        call["params"]["arguments"]["output_format"] = "html"
+        refused = client.post("/mcp", json=call, headers=auth())
+
+    content = response.json()["result"]["content"]
+    assert [block["type"] for block in content] == ["text", "image"]
+    assert base64.b64decode(content[1]["data"]).startswith(b"\x89PNG")
+    summary = json.loads(content[0]["text"])
+    assert summary["villages_count"] == 3 and "png_map_path" not in json.dumps(summary)
+    assert calls[0]["output_format"] == "png"          # PNG is the HTTP default
+    assert not Path(calls[0]["output_dir"]).exists()   # temporary directory removed
+    assert len(calls) == 1                             # html refused before rendering
+    assert refused.json()["result"]["isError"] is True
+
+
+def test_stdio_map_path_is_unchanged(monkeypatch, tmp_path):
+    from mcp_server import server, tools
+
+    seen = {}
+
+    def fake(state, district, metric="dist_rail_station_km", output_format="html"):
+        seen["args"] = (state, district, output_format)
+        return {"status": "success", "outputs": {}}
+
+    monkeypatch.setattr(tools, "tool_plot_villages_map", fake)
+    result = server.handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "gis_plot_villages_map", "arguments": {"state": "Sikkim", "district": "Gangtok"}}})
+    assert seen["args"] == ("Sikkim", "Gangtok", "html")
+    assert [block["type"] for block in result["result"]["content"]] == ["text"]
+
+
+def test_village_maps_render_one_at_a_time(monkeypatch):
+    from scripts.analyze import plot_villages
+
+    active, peak = [0], [0]
+    guard = threading.Lock()
+
+    def slow(*args, **kwargs):
+        with guard:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        time.sleep(0.05)
+        with guard:
+            active[0] -= 1
+        return {}
+
+    monkeypatch.setattr(plot_villages, "_render_village_map", slow)
+    threads = [threading.Thread(target=plot_villages.render_village_map, args=("Sikkim", "Gangtok"),
+                                kwargs={"output_dir": Path(".")}) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert peak[0] == 1
+
+
+def test_failed_graph_build_is_retried(monkeypatch):
+    from server.dependencies import DataStore
+
+    store = DataStore()
+    store._graph_deferred = True
+    attempts = []
+
+    def flaky():
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise OSError("cache unreadable")
+        store._graph_deferred = False  # what a successful publish_highway_graph does
+
+    monkeypatch.setattr(store, "_build_highway_graph", flaky)
+    with pytest.raises(OSError):
+        store.ensure_highway_graph()
+    store.ensure_highway_graph()
+    assert len(attempts) == 2
+
+
+def test_warm_start_loads_data_and_graph_before_serving(env, monkeypatch):
+    from server import app as app_module
+
+    events = []
+
+    class FakeStore:
+        def ensure_highway_graph(self):
+            events.append("graph")
+
+    def get_instance():
+        events.append("data")
+        return FakeStore()
+
+    env(GIS4LOGISTICS_WARM_START="true")
+    monkeypatch.setattr(app_module.DataStore, "get_instance", staticmethod(get_instance))
+    with TestClient(app):
+        assert events == ["data", "graph"]

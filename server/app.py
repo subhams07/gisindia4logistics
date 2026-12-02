@@ -16,6 +16,7 @@ from server.routers.admin import router as admin_router
 from server.routers.hubs import router as hubs_router
 from server.routers.routing import router as routing_router, capture_request_store
 from server.routers.simulation import router as simulation_router
+from server.routers import mcp_http
 from server.services.metadata_service import MetadataService
 from server.services import routing_facade
 from server.services.error_contract import http_error_contract, route_error_contract
@@ -25,9 +26,16 @@ from server.services.exceptions import GISIndia4LogisticsError
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Data requests initialize the store; liveness and docs remain data-lazy.
+    # MCP-over-HTTP settings are read at startup; a hosted deployment that
+    # requires auth but has no key configured refuses to start.
+    mcp_http.configure(app, mcp_http.load_mcp_http_config())
+    # Data requests initialize the store; liveness and docs remain data-lazy,
+    # unless GIS4LOGISTICS_WARM_START asks for data and the highway graph now
+    # (a hosted server should be warm before it takes traffic).
+    if mcp_http.env_flag("GIS4LOGISTICS_WARM_START"):
+        store = DataStore.get_instance()
+        store.ensure_highway_graph()
     yield
-    # Clean up on shutdown if needed
 
 
 app = FastAPI(
@@ -47,6 +55,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+MCP_ONLY_PATHS = frozenset({"/mcp", "/health/live", "/health/ready"})
+
+
+@app.middleware("http")
+async def mcp_only_middleware(request, call_next):
+    # GIS4LOGISTICS_MCP_ONLY: a private hosted MCP server exposes only /mcp and
+    # the health checks, not the REST API or its docs.
+    config = getattr(request.app.state, "mcp_http_config", None)
+    if config is not None and config.mcp_only and request.url.path.rstrip("/") not in MCP_ONLY_PATHS:
+        return JSONResponse(status_code=404, content={"detail": {
+            "status": 404, "code": "not_found", "message": "Not found."}})
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -106,6 +128,7 @@ app.include_router(admin_router, prefix=settings.API_V1_PREFIX, dependencies=[De
 app.include_router(hubs_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(routing_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(simulation_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
+app.include_router(mcp_http.router)
 
 
 def _missing_core_components(store: DataStore) -> list[str]:

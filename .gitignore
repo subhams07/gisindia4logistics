@@ -22,3 +22,6 @@ docs/audit_report_fast.md
 # Generated village map artefacts (plot-villages) must not be committed
 data/analysis/*_map.html
 data/analysis/*_map.png
+
+# Local secrets for docker compose / uvicorn (see .env.example)
+.env

@@ -1,6 +1,6 @@
 # 🇮🇳 GISIndia4Logistics
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](CHANGELOG.md)
 [![Hobby project](https://img.shields.io/badge/project-hobby%20%C2%B7%20as--is-lightgrey.svg)](#about-this-project)
 [![Python](https://img.shields.io/badge/python-3.11%20tested-blue.svg?logo=python)](pyproject.toml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
@@ -244,7 +244,7 @@ gisindia4logistics mcp                   # MCP server (stdio)
 ```bash
 gisindia4logistics serve --port 8000
 # or: uvicorn server.app:app --host 0.0.0.0 --port 8000
-# or (evaluation, not verified for deployment): docker-compose up --build -d
+# or, as a container (data baked in, Cloud Run-like limits): cp .env.example .env && docker compose up --build
 ```
 
 Interactive docs are served at `http://localhost:8000/docs` (OpenAPI 3.1). Endpoints cover district scorecards, highway routes (`/api/v1/route/highway` and the richer `/api/v1/route/highway/plan`), precomputed port and MMLP isochrones, freight-cost and port-gravity simulation, and village maps. Every error returns the same structured `detail` (`status`, `code`, `message`); see the [User Manual](docs/USER_MANUAL.md) for the contract. The server is for evaluation; validate it independently before operational deployment.
@@ -260,6 +260,16 @@ Interactive docs are served at `http://localhost:8000/docs` (OpenAPI 3.1). Endpo
 ```
 
 The portable launcher resolves `.venv` and sets `GIS4LOGISTICS_DATA_PATH` automatically from any working directory (or run `gisindia4logistics mcp` / `/path/to/.venv/bin/python -m mcp_server.server` inside an editable install).
+
+**Over HTTP (shared server).** The same tools are served at `POST /mcp` by the REST server, for a team server on a laptop or on Google Cloud Run. It needs at least one Bearer token, one per colleague:
+
+```bash
+export GIS4LOGISTICS_MCP_API_KEYS="me:$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+uvicorn server.app:app --host 127.0.0.1 --port 8080          # or: docker compose up --build
+claude mcp add --transport http gisindia4logistics http://localhost:8080/mcp --header "Authorization: Bearer <token>"
+```
+
+Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes the server refuse to start instead, and `GIS4LOGISTICS_MCP_ONLY=true` hides the REST API. Over HTTP, village maps come back as inline PNG images only (no files are kept). `scripts/audit/smoke_mcp_http.py <url>` checks a running server end to end. Settings: [`.env.example`](.env.example) and the [User Manual](docs/USER_MANUAL.md).
 
 | Tool | What it does |
 |---|---|

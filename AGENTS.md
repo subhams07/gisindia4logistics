@@ -1,7 +1,7 @@
 # AGENTS.md — Project Context & Build Log
 
 Context file for AI agents (and humans) working on GIS4Logistics India.
-Read this before making changes. Last updated: 2026-11-26.
+Read this before making changes. Last updated: 2026-12-02.
 
 ## What this repository is
 
@@ -825,6 +825,26 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
     - Added 3 bounded read-only MCP tools: `gis_get_subdistrict_profile`,
       `gis_get_subdistrict_census`, and `gis_get_freight_statistics`, plus
       comprehensive regression tests in `tests/test_mcp_sharing_improvements.py`.
+
+### Phase AA: release 2.1.0 — MCP over HTTP and the server image (2026-12-02)
+62. `POST /mcp` (`server/routers/mcp_http.py`) serves the same tools over HTTP
+    for a shared server: per-colleague Bearer tokens
+    (`GIS4LOGISTICS_MCP_API_KEYS`), fail-fast with `..._REQUIRE_AUTH`, Origin
+    check, 256 KiB body cap, per-token rate limit, `..._MCP_ONLY`, and
+    `GIS4LOGISTICS_WARM_START`. Over HTTP a village map is rendered in a temp
+    directory and returned only as an inline PNG; `render_village_map` holds a
+    lock (pyplot is not thread-safe). A failed graph build is now retried. The
+    `Dockerfile` bakes in `data/` and the graph cache (649 MB compressed, ready
+    in 7 s, ~615 MB RAM) and runs read-only with writes to `/tmp`; compose
+    mimics Cloud Run limits. Stage 4 run `linux-2026-12-02-run11`. Rules:
+    - Every deployment setting is an environment variable (`.env.example`);
+      the same image runs on a laptop and on Cloud Run.
+    - Cache files written via `tempfile` are 0600: `chmod a+rX` them in the
+      image, or the unprivileged user rebuilds the graph at every start.
+    - Never `chown -R` the baked data in a Dockerfile: it copies 1.1 GB into a
+      new layer (4.2 GB image instead of 2.8 GB).
+    - Cloud Run deployment and the colleague installers belong in the separate
+      private repository, which pins a release tag of this one.
 
 ## Enhancement backlog (suggested next steps)
 

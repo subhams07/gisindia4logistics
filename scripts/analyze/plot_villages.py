@@ -8,6 +8,7 @@ Generates:
 """
 
 import sys
+import threading
 import json
 import html
 import re
@@ -363,6 +364,9 @@ def village_map_paths(state: str, district: str, metric: str, output_format: str
     return {suffix[1:]: stem.with_suffix(suffix) for suffix in suffixes}
 
 
+_RENDER_LOCK = threading.Lock()
+
+
 def render_village_map(state: str, district: str, metric: str = "dist_rail_station_km",
                        output_format: str = "html", *, output_dir: Path, output_path=None) -> dict:
     """Write a district's village accessibility map; the one implementation behind SDK, MCP and CLI.
@@ -370,7 +374,16 @@ def render_village_map(state: str, district: str, metric: str = "dist_rail_stati
     ``state`` must already be canonical and its paths validated by the caller.
     Returns {"status", "state", "district", "metric", "villages_count",
     "outputs": {"html_map_path"?, "png_map_path"?}}.
+
+    One map at a time per process: matplotlib's pyplot state is not thread-safe,
+    and a large district holds several hundred MB while it renders.
     """
+    with _RENDER_LOCK:
+        return _render_village_map(state, district, metric, output_format,
+                                   output_dir=output_dir, output_path=output_path)
+
+
+def _render_village_map(state, district, metric, output_format, *, output_dir, output_path):
     from contextlib import redirect_stdout
 
     validate_metric(metric)

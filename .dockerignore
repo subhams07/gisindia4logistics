@@ -2,6 +2,8 @@
 .github
 .gitignore
 .gitattributes
+.env
+.env.*
 __pycache__
 *.py[cod]
 *.egg-info
@@ -11,8 +13,8 @@ venv
 dist
 build
 outputs
-examples/output
+examples
+tests
 data/raw
 *.log
 .ipynb_checkpoints
-data

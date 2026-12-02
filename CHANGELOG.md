@@ -4,6 +4,27 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-02
+
+MCP for teams: the same 10 tools over HTTP from one shared server (a laptop or Google Cloud Run), one Docker image for both, and the MCP sharing improvements and Survey of India ruling of 2026-11-26 (section below). Backward compatible with 2.0.0. Stage 4 run `linux-2026-12-02-run11` (closure files changed: the version, and the graph-retry fix); its seven artifacts are identical to run10. Tag `v2.1.0`; no PyPI release.
+
+### Added — MCP over HTTP and the server image
+
+- **`POST /mcp`** (`server/routers/mcp_http.py`, mounted on the REST app): one JSON-RPC message per request, answered with JSON (Streamable HTTP without SSE or sessions); notifications get `202`, `GET`/`DELETE` get `405`.
+  - **Auth:** Bearer tokens, one per colleague (`GIS4LOGISTICS_MCP_API_KEYS="alice:tok1,bob:tok2"`, 16+ characters), compared in constant time; only the label is logged. Without a key `/mcp` answers `503`; with `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` the server refuses to start.
+  - **Limits:** requests carrying a non-listed `Origin` get `403` (`GIS4LOGISTICS_MCP_ALLOWED_ORIGINS`; MCP clients send none); bodies over 256 KiB get `413`; a per-token sliding-window limit (`GIS4LOGISTICS_MCP_RATE_LIMIT_PER_MINUTE`, default 120, per instance) answers `429` with `Retry-After`; an unsupported `MCP-Protocol-Version` header gets `400`.
+  - **`GIS4LOGISTICS_MCP_ONLY=true`:** only `/mcp` and `/health/*` answer; the REST API, `/` and `/docs` return 404.
+  - **`GIS4LOGISTICS_WARM_START=true`:** data and the highway graph load at startup, before the server takes traffic.
+- **Village maps over HTTP** render into a temporary directory, come back only as an inline PNG (the default format there; HTML is refused) and are deleted, so a shared server keeps no files and reveals no paths. Stdio is unchanged.
+- **One map at a time per process** (`plot_villages.render_village_map` holds a lock): matplotlib's pyplot is not thread-safe, and a large district holds several hundred MB while it renders.
+- **`Dockerfile`** (rewritten): bakes in `data/`, builds the highway graph cache at build time, needs no system GDAL (the wheels bundle it), runs as an unprivileged user on `$PORT` (default 8080) and writes only to `/tmp`. Measured here: 649 MB compressed, ready 7 s after start, about 615 MB memory after a Uttar Pradesh district map. `docker-compose.yml` runs it with Cloud Run-like limits (read-only root, `/tmp` in memory, 2 GiB, 2 vCPU) and reads settings from `.env` (template: `.env.example`; `.env` is gitignored). An optional `extra_ca` build secret supports building behind a TLS-inspecting proxy.
+- **`scripts/audit/smoke_mcp_http.py <url>`:** end-to-end check of a running server (auth, handshake, five tools, inline map); the same check for a laptop or a hosted URL.
+
+### Fixed
+
+- **A failed highway graph build is retried** on the next routing call instead of failing until restart (`DataStore.ensure_highway_graph` cleared its flag before building).
+- **User Manual** MCP section: 10 tools (was 7), the launcher-based stdio config and the HTTP setup; Docker section rewritten for the new image.
+
 ### Added & Changed — MCP sharing improvements & Survey of India public-data ruling (2026-11-26)
 
 - **Maintainer ruling (2026-11-26) on Survey of India boundary maps:** all Survey of India administrative and village boundary products (ABDB and portal/NWDP village boundaries) are treated as public data available for distribution with SoI attribution, DST 2021 Geospatial Guidelines compliance, indicative-boundary disclaimers, and remove-on-request (`DATA_LICENSE.md`, `docs/legal_compliance.md`, `docs/decision_log.md`, `docs/sources.md`, `catalog.yaml`, `README.md`, `AGENTS.md`). The standalone 2016 DataMeet railway station base remains flagged separately as unclear/unresolved.
