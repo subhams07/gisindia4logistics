@@ -293,7 +293,9 @@ Settings (environment variables, see `.env.example`):
 | `GIS4LOGISTICS_WARM_START` | `true` (the image default): load data and the highway graph before taking traffic |
 | `GIS4LOGISTICS_DATA_PATH` / `_CACHE_PATH` / `_OUTPUT_PATH` | where data is read, the graph cache is kept and maps are written |
 
-Check a running server end to end (the same check works against a hosted URL):
+Without Docker, the same settings load from the file with `gisindia4logistics serve --env-file .env --host 127.0.0.1 --port 8080` (variables already set in the environment take precedence).
+
+Check a running server end to end (the same check works against a hosted URL; it never uses a proxy for `localhost`):
 ```bash
 GIS4LOGISTICS_MCP_TOKEN=<token> python scripts/audit/smoke_mcp_http.py http://localhost:8080
 ```

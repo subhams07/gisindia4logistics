@@ -263,3 +263,42 @@ def test_warm_start_loads_data_and_graph_before_serving(env, monkeypatch):
     monkeypatch.setattr(app_module.DataStore, "get_instance", staticmethod(get_instance))
     with TestClient(app):
         assert events == ["data", "graph"]
+
+
+def test_smoke_script_skips_proxies_only_for_loopback(monkeypatch):
+    import urllib.request
+
+    from scripts.audit import smoke_mcp_http as smoke
+
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+        monkeypatch.setenv(name, "http://proxy.example:3128")
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+
+    def proxies(opener):
+        # An empty ProxyHandler is left out of the opener entirely: no proxy at all.
+        handler = next((h for h in opener.handlers if isinstance(h, urllib.request.ProxyHandler)), None)
+        return {} if handler is None else handler.proxies
+
+    for url in ("http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080"):
+        assert proxies(smoke.opener_for(url)) == {}
+    assert proxies(smoke.opener_for("https://gis.example.run.app"))["https"] == "http://proxy.example:3128"
+
+
+def test_serve_env_file_loads_settings_and_environment_wins(tmp_path, monkeypatch):
+    import os
+
+    from gisindia4logistics import cli
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("GIS4LOGISTICS_TEST_FROM_FILE=file\nGIS4LOGISTICS_TEST_BOTH=file\n", encoding="utf-8")
+    monkeypatch.delenv("GIS4LOGISTICS_TEST_FROM_FILE", raising=False)
+    monkeypatch.setenv("GIS4LOGISTICS_TEST_BOTH", "environment")
+    cli._load_env_file(str(env_file))
+    try:
+        assert os.environ["GIS4LOGISTICS_TEST_FROM_FILE"] == "file"
+        assert os.environ["GIS4LOGISTICS_TEST_BOTH"] == "environment"
+    finally:
+        os.environ.pop("GIS4LOGISTICS_TEST_FROM_FILE", None)
+    with pytest.raises(SystemExit):
+        cli._load_env_file(str(tmp_path / "missing.env"))

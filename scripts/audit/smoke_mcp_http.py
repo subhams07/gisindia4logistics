@@ -17,7 +17,22 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def opener_for(base_url: str):
+    """No proxy for a local server; the environment's proxy settings for anything else.
+
+    A machine-wide HTTP(S)_PROXY without NO_PROXY would otherwise send requests
+    for localhost to the proxy, which answers 400 instead of reaching the server.
+    """
+    host = (urllib.parse.urlsplit(base_url).hostname or "").lower()
+    if host in LOOPBACK_HOSTS:
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener()
 
 CALLS = [
     ("gis_get_district_scorecard", {"district_name_or_code": "Pune"}, "text"),
@@ -34,6 +49,7 @@ def main() -> int:
     parser.add_argument("base_url", help="e.g. http://localhost:8080 or https://<service>.run.app")
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
+    opener = opener_for(base)
     token = os.environ.get("GIS4LOGISTICS_MCP_TOKEN", "")
     if not token:
         raise SystemExit("set GIS4LOGISTICS_MCP_TOKEN")
@@ -46,7 +62,7 @@ def main() -> int:
                                          method="POST")
         started = time.time()
         try:
-            with urllib.request.urlopen(request, timeout=180) as response:
+            with opener.open(request, timeout=180) as response:
                 body = response.read()
                 return response.status, json.loads(body) if body else None, time.time() - started
         except urllib.error.HTTPError as error:
