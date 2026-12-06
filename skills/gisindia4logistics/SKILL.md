@@ -1,127 +1,109 @@
 ---
 name: gisindia4logistics
 description: >-
-  Provides logistics intelligence, spatial infrastructure queries, highway routing,
-  and multi-modal freight cost optimization across all 36 Indian States/UTs, 780 districts,
-  and 658,000+ villages.
+  Logistics intelligence for India from the gisindia4logistics MCP server: place search, district
+  scorecards, rankings and comparisons, port options and catchments, highway routes with toll plazas,
+  drive-time matrices, freight cost by mode, underserved villages, and district or village maps,
+  across all 36 States/UTs, 780 districts and 658,000+ villages.
 ---
 
-# GISIndia4Logistics Skill Guide
+# GISIndia4Logistics skill guide
 
-Use this skill when you need to answer questions, generate reports, or run simulations on:
-1. **District Logistics Scorecards & Demographics**: Proximity to National Highways, Railway Stations, Toll Plazas, ICDs, Ports, and MMLPs across India's 780 current LGD districts.
-2. **Multi-Modal Freight Cost Optimization**: Comparing Road Trucking vs Conventional Indian Railways vs Dedicated Freight Corridor (DFC) with custom freight rates, toll outlays, and transit delays.
-3. **Nearest Logistics Infrastructure**: Finding the closest Sea Ports, ICDs, MMLPs, Air Cargo terminals, Inland Waterways, Cold Chain storages, APMC e-NAM Mandis, or Toll Plazas to any coordinate.
-4. **Highway Route & Toll Friction**: Computing road driving distance, driving hours, toll plaza counts, and a modelled toll estimate (not FASTag/NHAI tariffs).
-5. **Port Hinterland Gravity & Contestability**: Modeling cargo catchment and market share across India's 12 Major Commercial Ports.
-6. **Village Accessibility Mapping**: Generating interactive Leaflet web maps or 300 DPI PNG choropleths of district villages.
+Use the `gisindia4logistics` MCP tools for questions about logistics, connectivity and freight in India:
+where things are, how far and how long, which district or port is better, and where access is poor.
 
----
+## Pick the tool
 
-## Tool Reference & Usage Examples
+| The user wants | Call |
+|---|---|
+| The exact name or code of a place ("Gurgaon or Gurugram?", "which Aurangabad?") | `gis_search_places` first, then the tool they need |
+| What district a coordinate is in | `gis_locate_point` |
+| A profile of one district | `gis_get_district_scorecard` (+ `gis_get_port_options` for ports and freight mode) |
+| A profile of a state | `gis_get_state_profile` |
+| "Which districts are best/worst at ..." | `gis_rank_districts` (metric keys: resource `gis4l://metrics`) |
+| Compare candidate locations | `gis_compare_districts` (2-50 districts, optional weights) |
+| A map of a metric across districts | `gis_plot_district_map` |
+| A map of villages in one district | `gis_plot_villages_map` |
+| Villages far from a station, highway, ICD, ... | `gis_find_underserved_villages` |
+| Which port for a district; who a port serves | `gis_get_port_options`; `gis_get_facility_catchment` |
+| Lists of facilities (ICDs in Gujarat, toll plazas on NH48, NSG2 stations) | `gis_list_facilities` |
+| Facilities near a point | `gis_find_nearest_facilities` |
+| A route, its time and its toll plazas | `gis_route_toll_plazas` (or `gis_plan_highway_route` for geometry) |
+| Closest of several origins to several destinations | `gis_distance_matrix` |
+| Road vs rail vs DFC cost to a port | `gis_calculate_intermodal_freight_cost` |
+| Port hinterland shares under other assumptions | `gis_simulate_port_catchment` |
+| Sub-district figures | `gis_get_subdistrict_profile`, `gis_get_subdistrict_census` |
+| Rail loading, port throughput, road length by year | `gis_get_freight_statistics` |
+| Where a number comes from, its licence or vintage | `gis_get_dataset_info` |
 
-### 1. `gis_get_district_scorecard`
-Use to retrieve full logistics and demographic indicators for any Indian district:
+The server also has prompts for common jobs (`district_logistics_brief`, `port_selection`, `compare_districts`,
+`underserved_villages`, `route_check`) and resources (`gis4l://metrics`, `gis4l://limitations`,
+`gis4l://catalog`, `gis4l://licence`, `gis4l://version`, `gis4l://states/{state}`).
+
+## Arguments that trip people up
+
+Route tools take location objects, not strings:
 ```json
-{
-  "district_name_or_code": "Pune"
-}
+{"type": "district", "district": "Pune", "state": "Maharashtra"}
+{"type": "district", "district_code": 490}
+{"type": "hub", "hub_type": "port", "name": "JNPT"}
+{"type": "hub", "hub_type": "port", "code": "INNSA"}
+{"type": "coordinate", "latitude": 18.52, "longitude": 73.86}
+```
+`hub_type` is required for hubs (port, icd, mmlp, freight_terminal, rail_station, air_cargo, iw_terminal, icp,
+fci_depot, cold_chain, mandi).
+
+Toll plazas along a route, for a 20-tonne truck:
+```json
+{"origin": {"type": "district", "district": "Pune", "state": "Maharashtra"},
+ "destination": {"type": "hub", "hub_type": "port", "code": "INNSA"},
+ "vehicle_type": "MAV_20T", "buffer_m": 200}
 ```
 
-### 2. `gis_calculate_intermodal_freight_cost`
-Use to simulate financial freight cost (INR/tonne) and transit time across Road vs Rail vs DFC:
+Compare districts with custom weights (weights are normalised):
 ```json
-{
-  "origin_district": "Indore",
-  "target_port": "Jawaharlal Nehru Port (JNPT/Navi Mumbai)",
-  "payload_tons": 24.0,
-  "road_linehaul_rate": 3.60,
-  "toll_cost_per_plaza": 400.0,
-  "rail_base_class_rate": 1.50,
-  "dfc_linehaul_rate": 1.10
-}
+{"districts": [{"district": "Pune", "state": "Maharashtra"}, {"district_code": 484},
+               {"district": "Indore", "state": "Madhya Pradesh"}],
+ "metrics": ["port_drive_time_hours", "freight_terminal_drive_time_hours", "rail_village_share_10km"],
+ "weights": {"port_drive_time_hours": 0.5, "freight_terminal_drive_time_hours": 0.3, "rail_village_share_10km": 0.2}}
 ```
 
-### 3. `gis_find_nearest_facilities`
-Use to locate the closest logistics infrastructure to any coordinate:
+Rank a state's districts (worst first):
 ```json
-{
-  "latitude": 28.6139,
-  "longitude": 77.2090,
-  "top_k": 3
-}
+{"metric": "rail_village_share_10km", "state": "Bihar", "order": "worst", "limit": 10}
 ```
 
-### 4. `gis_highway_route_and_tolls`
-Use to calculate commercial highway distance, driving hours, and a modelled toll estimate (not an official tariff):
+Freight cost by mode:
 ```json
-{
-  "origin_lat": 18.5204,
-  "origin_lon": 73.8567,
-  "dest_lat": 18.9500,
-  "dest_lon": 72.9500,
-  "vehicle_type": "MAV_20T"
-}
+{"origin_district": "Indore", "target_port": "Jawaharlal Nehru Port (JNPT/Navi Mumbai)", "payload_tons": 24.0,
+ "road_linehaul_rate": 3.60}
 ```
 
-### 5. `gis_simulate_port_catchment`
-Use to model national port contestability under custom gravity parameters:
+Villages far from a railway station, and a village map:
 ```json
-{
-  "alpha": 0.85,
-  "beta": 1.65
-}
+{"state": "Bihar", "district": "Gaya", "facility": "rail_station", "min_distance_km": 25}
+{"state": "Bihar", "district": "Gaya", "metric": "dist_rail_station_km", "output_format": "png"}
 ```
 
-### 6. `gis_plot_villages_map`
-Use to render village-level accessibility choropleths:
-```json
-{
-  "state": "Haryana",
-  "district": "Ambala",
-  "metric": "dist_rail_station_km",
-  "output_format": "html"
-}
-```
+Facilities: `{"facility_type": "toll_plaza", "state": "Gujarat", "category": "48"}` lists plazas on NH48;
+`{"facility_type": "icd", "query": "Dadri"}` finds an ICD by name.
 
-### 7. `gis_plan_highway_route`
-Use for a canonical highway route with quality warnings, provenance and optional geometry:
-```json
-{
-  "origin": {"type": "district", "district_code": 490},
-  "destination": {"type": "hub", "hub_type": "port", "name": "JNPT"},
-  "vehicle_type": "LCV",
-  "geometry_detail": "none"
-}
-```
+## When a call fails
 
-### 8. `gis_get_subdistrict_profile`
-Query sub-district infrastructure access metrics and official LGD directory linkage (preserves alphanumeric SoI ABDB carveouts such as `00285N001`):
-```json
-{
-  "state": "Uttarakhand",
-  "district": "Chamoli",
-  "limit": 25
-}
-```
+The first content block is a fixed error (`status`, `code`, `message`). A second block starting with `Hint:`
+says what to fix (a missing field, an unknown metric, an unknown state). For `location_not_found`, search
+with `gis_search_places` and retry with the exact name or LGD code; for `ambiguous_location`, pick from the
+candidates or add the state.
 
-### 9. `gis_get_subdistrict_census`
-Query Census 2011 sub-district PCA and Table A-01 demographic/area indicators (ORGI GODL-India):
-```json
-{
-  "state": "Jammu and Kashmir",
-  "district": "Kupwara",
-  "limit": 10
-}
-```
+## Say what the numbers are
 
-### 10. `gis_get_freight_statistics`
-Query reconciled annual Indian Railways loading, major port throughput, and MoRTH road length series:
-```json
-{
-  "series": "rail",
-  "fy": "2024-25",
-  "commodity_group": "coal",
-  "limit": 20
-}
-```
+- Village and facility distances are straight-line (geodesic). Drive times and road distances are modelled
+  National Highway routes without congestion, port gates or border waits; not navigation.
+- A result with a `caveat` (`long_detour`) has a modelled route over 3x the straight line: hills, water, the
+  Siliguri corridor, or a gap in the highway graph. Repeat the caveat; do not present the figure as exact.
+- Tolls are modelled per-plaza rates, not NHAI or FASTag tariffs. Freight costs use illustrative parameters.
+- Port hinterlands come from an uncalibrated gravity model. Population is Census 2011 allocated to current
+  districts.
+- Some facility points are town or city approximations (`coord_precision`).
+- Boundaries follow the Survey of India depiction of India and are indicative. Credit road and toll data to
+  © OpenStreetMap contributors (ODbL).

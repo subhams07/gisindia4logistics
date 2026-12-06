@@ -359,6 +359,8 @@ class DistrictMetricResult(BaseModel):
     national_percentile: Optional[float] = Field(None, ge=0.0, le=100.0)
     state_percentile: Optional[float] = Field(None, ge=0.0, le=100.0)
     score: Optional[float] = Field(None, ge=0.0, le=100.0, description="Direction-adjusted score (0-100, higher is better)")
+    caveat: Optional[str] = Field(None, description="Set when the value needs care, e.g. a modelled route over 3x "
+                                                    "the straight line")
 
 
 class DistrictComparisonItem(BaseModel):

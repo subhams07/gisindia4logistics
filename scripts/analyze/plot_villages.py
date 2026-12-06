@@ -330,6 +330,7 @@ def plot_villages_static(gdf: gpd.GeoDataFrame, state: str, district: str, metri
 
     ax.set_title(f"{district.upper()} ({state.title()}) — Village Accessibility\n{metric_title}", fontsize=14, fontweight="bold", pad=12)
     ax.axis("off")
+    fig.text(0.01, 0.01, MAP_FOOTER, fontsize=7, color="#6b6158")
     plt.tight_layout()
     plt.savefig(output_png, bbox_inches="tight")
     plt.close()
@@ -365,6 +366,9 @@ def village_map_paths(state: str, district: str, metric: str, output_format: str
 
 
 _RENDER_LOCK = threading.Lock()
+RENDER_LOCK = _RENDER_LOCK  # shared with plot_districts: one matplotlib map at a time per process
+MAP_FOOTER = ("Boundaries: Survey of India, indicative; not an authoritative depiction of India's boundaries. "
+              "Distances: GISIndia4Logistics village access (straight line).")
 
 
 def render_village_map(state: str, district: str, metric: str = "dist_rail_station_km",

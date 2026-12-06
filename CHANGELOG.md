@@ -4,7 +4,45 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
-### Added
+## [2.2.0] - 2026-12-06
+
+MCP analysis release: 13 new tools (23 in all) that reach the national tables the server already had, plus server instructions, resources, prompts, tool titles, input-error hints, and a caveat on modelled routes much longer than the straight line. The evaluation behind it is `docs/review/mcp_evaluation_2026-12.md`. Existing tools keep their names and arguments. Stage 4 run `linux-2026-12-06-run12` (closure files changed: `server/models/phase1.py` and the version); its seven artifacts are identical to run11. Data version stays `2026.11`.
+
+### Added — MCP analysis tools
+
+The analysis lives in `server/services/logistics_insights.py` (outside the Stage 4 closure, reusable by the REST API and SDK); it reads the published tables or calls the existing routing engine. Tool vocabulary (metric keys, facility and place types) is in `server/models/insight_vocabulary.py`, which imports only Pydantic, so `initialize` and `tools/list` still load no pandas or data.
+
+- **`gis_search_places`**: states, districts, sub-districts, villages (within a state), facilities, railway stations and toll plazas by name, part of a name, a district's Census 2011 name (Gurgaon finds GURUGRAM; 75 districts renamed since 2011), an alias (`location_aliases.yaml`, e.g. Nhava Sheva) or a code (LGD district, sub-district or village code, station, hub or toll code, UN/LOCODE); with `place_type: "district"` and a state and no query, the state's districts. Text inputs of the new tools are capped at 200 characters.
+- **`gis_locate_point`**: a coordinate's state, district (LGD code), sub-district and nearest village.
+- **`gis_list_facilities`**: 14 facility types filtered by state, text and category (toll plazas by NH number, stations by NSG category), with codes, coordinate precision, operator and source; paged.
+- **`gis_get_state_profile`** (also resource `gis4l://states/{state}`): population, districts, facilities by type, population-weighted village access, best- and worst-connected districts.
+- **`gis_rank_districts`**: rank districts nationally or within a state by one of 47 registered metrics (resource `gis4l://metrics`), with national and state percentiles.
+- **`gis_compare_districts`**: 2-50 districts scored on registered metrics with optional weights (the Phase 1 `DistrictComparisonRequest`/`Response` contract); strengths and gaps per district.
+- **`gis_get_port_options`**: one district's drive time and road distance to the 12 major ports, the nearest of all 22 ports, its gravity-model hinterland and modelled road, rail and DFC cost to its target port.
+- **`gis_get_facility_catchment`**: districts and population within a drive time of a major port (Stage 4 port matrix) or an MMLP (4/8/12/24 h isochrones).
+- **`gis_find_underserved_villages`**: a district's villages farthest from a facility type, with the count and share beyond a distance.
+- **`gis_route_toll_plazas`**: highway route plus the OpenStreetMap toll plazas within `buffer_m` of it, in order along the route, priced at modelled vehicle-class rates (the Phase 1 `TollSummary` contract). Plazas mapped as several points within 1.5 km along the route count once (`also_matched`).
+- **`gis_distance_matrix`**: drive time and road distance for up to 10 x 10 origins and destinations (50 pairs), with the nearest origin per destination.
+- **`gis_plot_district_map`**: PNG choropleth of a registered metric by district for a state or all India, returned inline; no-data districts hatched; Survey of India indicative-boundary note.
+- **`gis_get_dataset_info`**: catalogue entries (source, licence, vintage, quality status) for citing data.
+
+### Added — MCP protocol
+
+- **Server instructions** in the `initialize` result (what the server covers, which tool to start with, what the figures mean).
+- **Resources:** `gis4l://metrics`, `gis4l://limitations`, `gis4l://catalog`, `gis4l://licence`, `gis4l://version` and the template `gis4l://states/{state}` (`resources/list`, `resources/templates/list`, `resources/read`; unknown URIs answer `-32002`).
+- **Prompts:** `district_logistics_brief`, `port_selection`, `compare_districts`, `underserved_villages`, `route_check` (`prompts/list`, `prompts/get`; missing or unknown arguments answer `-32602`).
+- **Tool titles** (`title` and `annotations.title`) on all 23 tools; `serverInfo.title`.
+- **Input-error hints:** the first content block keeps the fixed `{"status","code","message"}` contract; a second block `Hint: ...` names the field or rule to fix (missing field, unknown metric, unknown state, `hub_type` missing from a hub location). Hints never echo submitted values. Analysis input errors answer `422 invalid_request`.
+
+### Changed
+
+- **Long-detour caveat:** where a modelled road route is over 3x the straight line and more than 100 km longer, rankings, comparisons (`DistrictMetricResult.caveat`, a new optional field), port options and matrix cells carry a `caveat`, and district maps count the affected districts. Port options and matrix cells also give `straight_line_km`. Some of these routes are real geography (Arunachal, Tripura via the Siliguri corridor); others are gaps in the National Highway graph (North Goa to Mormugao 546 km modelled for 22 km straight), listed in the evaluation as a follow-up.
+- **`gis_find_nearest_facilities`** takes an optional `facility_types` filter.
+- **Village map PNGs** carry the Survey of India indicative-boundary note (`plot_villages.MAP_FOOTER`).
+- **`gis_highway_route_and_tolls`** and **`gis_find_nearest_facilities`** descriptions say what they return and point to the newer tools.
+- **Docs:** README MCP table, User Manual section 7, the skill guide (`skills/gisindia4logistics/SKILL.md`) and `scripts/audit/smoke_mcp_http.py` (now also checks search, comparison, toll plazas, a district map, a resource and a prompt) cover the 23 tools.
+
+### Added — server
 
 - **`gisindia4logistics serve --env-file .env`** loads settings such as `GIS4LOGISTICS_MCP_API_KEYS` from a KEY=value file before anything reads them; variables already set in the environment win. Uses python-dotenv, which pydantic-settings already installs.
 

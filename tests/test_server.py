@@ -150,12 +150,16 @@ def test_mcp_tools_rpc(tmp_path, monkeypatch):
     res_list = handle_rpc_request(req_list)
     assert "result" in res_list
     tools = res_list["result"]["tools"]
-    assert len(tools) == 10
+    assert len(tools) == 23
     assert {tool["name"] for tool in tools} == {
         "gis_get_district_scorecard", "gis_highway_route_and_tolls",
         "gis_calculate_intermodal_freight_cost", "gis_find_nearest_facilities",
         "gis_simulate_port_catchment", "gis_plot_villages_map", "gis_plan_highway_route",
         "gis_get_subdistrict_profile", "gis_get_subdistrict_census", "gis_get_freight_statistics",
+        "gis_search_places", "gis_locate_point", "gis_list_facilities", "gis_get_state_profile",
+        "gis_rank_districts", "gis_compare_districts", "gis_get_port_options", "gis_get_facility_catchment",
+        "gis_find_underserved_villages", "gis_route_toll_plazas", "gis_distance_matrix",
+        "gis_plot_district_map", "gis_get_dataset_info",
     }
 
     # 2. tools/call gis_get_district_scorecard

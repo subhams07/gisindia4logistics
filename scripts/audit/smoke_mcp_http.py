@@ -41,6 +41,12 @@ CALLS = [
     ("gis_get_subdistrict_profile", {"sub_district_code": "05330N001"}, "text"),
     ("gis_get_freight_statistics", {"series": "port", "fy": "2023-24", "limit": 3}, "text"),
     ("gis_plot_villages_map", {"state": "Sikkim", "district": "Gangtok"}, "image"),
+    ("gis_search_places", {"query": "Gaya"}, "text"),
+    ("gis_compare_districts", {"districts": [{"district": "Pune", "state": "Maharashtra"},
+                                             {"district": "Nagpur", "state": "Maharashtra"}]}, "text"),
+    ("gis_route_toll_plazas", {"origin": {"type": "district", "district": "Pune", "state": "Maharashtra"},
+                               "destination": {"type": "hub", "hub_type": "port", "code": "INNSA"}}, "text"),
+    ("gis_plot_district_map", {"metric": "port_drive_time_hours", "state": "Goa"}, "image"),
 ]
 
 
@@ -84,7 +90,15 @@ def main() -> int:
           f"{took:.2f}s {reply and reply['result']['serverInfo']}")
     check("initialized notification (202)", post({"jsonrpc": "2.0", "method": "notifications/initialized"})[0] == 202)
     status, reply, took = post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-    check("tools/list", status == 200 and len(reply["result"]["tools"]) >= 10, f"{took:.3f}s")
+    check("tools/list", status == 200 and len(reply["result"]["tools"]) >= 23, f"{took:.3f}s")
+    status, reply, took = post({"jsonrpc": "2.0", "id": 2, "method": "resources/read",
+                                "params": {"uri": "gis4l://version"}})
+    contents = ((reply or {}).get("result") or {}).get("contents") or [{}]
+    check("resources/read gis4l://version", status == 200 and "server_version" in contents[0].get("text", ""),
+          f"{took:.3f}s")
+    status, reply, took = post({"jsonrpc": "2.0", "id": 2, "method": "prompts/get",
+                                "params": {"name": "route_check", "arguments": {"origin": "Pune", "destination": "JNPT"}}})
+    check("prompts/get route_check", status == 200 and "result" in (reply or {}), f"{took:.3f}s")
     for i, (name, arguments, expect) in enumerate(CALLS, start=3):
         status, reply, took = post({"jsonrpc": "2.0", "id": i, "method": "tools/call",
                                     "params": {"name": name, "arguments": arguments}})

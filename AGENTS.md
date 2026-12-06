@@ -1,7 +1,7 @@
 # AGENTS.md — Project Context & Build Log
 
 Context file for AI agents (and humans) working on GIS4Logistics India.
-Read this before making changes. Last updated: 2026-12-02.
+Read this before making changes. Last updated: 2026-12-06.
 
 ## What this repository is
 
@@ -846,11 +846,48 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
     - Cloud Run deployment and the colleague installers belong in the separate
       private repository, which pins a release tag of this one.
 
+### Phase AB: release 2.2.0 — MCP analysis tools (2026-12-06)
+63. Evaluated the 10-tool MCP server from an assistant's point of view
+    (`docs/review/mcp_evaluation_2026-12.md`) and added 13 tools (23 in all):
+    place search, point lookup, facility listing, state profile, district
+    ranking and comparison (47 registered metrics), port options, port and
+    MMLP catchments, underserved villages, toll plazas along a route,
+    drive-time matrix, district choropleth and dataset info; plus server
+    instructions, five resources and a state template, five prompts, tool
+    titles and input-error hints. Stage 4 run `linux-2026-12-06-run12`
+    (closure edits: `server/models/phase1.py` and the version). Rules:
+    - Analysis for agents goes in `server/services/logistics_insights.py`
+      (outside the closure); the names tools accept (metric keys, facility and
+      place types) live in `server/models/insight_vocabulary.py`, which imports
+      only Pydantic. `mcp_server.server` must not import pandas, geopandas,
+      matplotlib, fastapi, `server.dependencies` or `mcp_server.tools` before
+      `tools/call`; `server/services/__init__.py` imports the routing modules,
+      so nothing the tool listing needs may live under `server/services/`.
+    - `ToolInputError` and `PlaceNotFoundError` messages reach the client as
+      hints: write them here, never echo submitted values (Pydantic errors are
+      rendered with `include_input=False`).
+    - A road figure over 3x the straight line and more than 100 km longer
+      carries a `caveat`. Several are gaps in the NH graph (North Goa to
+      Mormugao 546 km modelled for 22 km straight; Alappuzha and Kottayam to
+      Cochin, Chengalpattu to Chennai, Nellore to Krishnapatnam, Narmada to
+      Hazira); fixing them is a Stage 4 producer change (backlog).
+    - Check a district code against `lgd_districts.csv` before using it in an
+      example: Nagpur is LGD 484; 505 is Nagpur's Census code and East
+      Godavari's LGD code.
+    - A new tool also goes into the tool lists pinned in
+      `tests/test_mcp_transport_regressions.py`, `test_server.py`,
+      `test_mcp_http.py` and `test_mcp_sharing_improvements.py`.
+
 ## Enhancement backlog (suggested next steps)
 
 - Per-state GeoPackage bundles (boundaries + villages + analysis layers, one
   file per state) for QGIS users (Initiative 5).
-- Choropleth visualization and catchment map generation.
+- Close the NH graph gaps behind the long-detour caveats (Goa NH66/NH748,
+  Kerala NH66, Chennai, Nellore, Narmada): add the missing links from OSM,
+  add an audit check on road/straight ratios, regenerate Stage 4.
+- REST and SDK routes for the 2.2.0 analysis tools (thin routers over
+  `logistics_insights`); catchment maps (tables and district
+  choropleths exist since 2.2.0).
 - Official population projections (NCP/MoHFW) to complement Census 2011
   weights in accessibility summaries.
 - Maintainer roadmap: keep canonical public repo https://github.com/subhams07/gisindia4logistics synchronized; consider Zenodo DOI release for datasets.

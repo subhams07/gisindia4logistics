@@ -138,7 +138,7 @@ def test_lifecycle_notifications_get_202_and_get_is_405(env):
     assert init.json()["result"]["protocolVersion"] == "2025-06-18"
     assert note.status_code == 202 and note.content == b""
     assert reply.status_code == 202
-    assert len(listed.json()["result"]["tools"]) == 10
+    assert len(listed.json()["result"]["tools"]) == 23
     assert get.status_code == 405 and get.headers["allow"] == "POST"
 
 
