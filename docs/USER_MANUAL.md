@@ -355,17 +355,54 @@ claude mcp add --transport http gisindia4logistics https://<host>/mcp --header "
 ```
 Over HTTP, `gis_plot_villages_map` returns the map as an inline PNG image only (the default format there; HTML is refused) and keeps no files on the server.
 
-### The 10 Agent Tools:
-1. `gis_get_district_scorecard`: Retrieves full demographic, nearest NH, rail, ICD, and port connectivity.
-2. `gis_calculate_intermodal_freight_cost`: Simulates Road vs Rail vs DFC freight rates and modal shift savings.
-3. `gis_find_nearest_facilities`: Finds closest infrastructure to any latitude/longitude coordinate.
-4. `gis_highway_route_and_tolls`: Calculates strategic driving distance, modelled hours and distance-based toll estimates, not verified FASTag/NHAI tariffs.
-5. `gis_simulate_port_catchment`: Models port market contestability under the Huff gravity model.
-6. `gis_plot_villages_map`: Generates interactive Leaflet HTML or PNG maps for a district.
-7. `gis_plan_highway_route`: Canonical highway route with quality warnings, provenance and optional geometry.
-8. `gis_get_subdistrict_profile`: Sub-district access metrics with the LGD sub-district directory (keeps alphanumeric ABDB codes such as `05330N001`).
-9. `gis_get_subdistrict_census`: Census 2011 sub-district PCA and Table A-01 indicators.
-10. `gis_get_freight_statistics`: Annual rail loading, major-port throughput and road-length series.
+Over HTTP, `gis_plot_district_map` also returns only an inline PNG.
+
+### The 23 agent tools
+Every tool has a display title and annotations (all read-only except the two map tools, which write a file over stdio).
+
+**Find places**
+1. `gis_search_places`: states, districts, sub-districts, villages (with a state), facilities, railway stations or toll plazas by name, part of a name, a district's Census 2011 name (Gurgaon finds GURUGRAM), an alias (Nhava Sheva, Kandla) or a code (LGD district, sub-district or village code, station, hub or toll code, UN/LOCODE). Use it first when a name may be misspelt: results carry the exact names and codes the other tools accept.
+2. `gis_locate_point`: the state, district (LGD code), sub-district and nearest village for a coordinate.
+3. `gis_list_facilities`: one of 14 facility types (port, icd, icp, air_cargo, mmlp, iw_terminal, fci_depot, industrial_node, pm_mitra_park, cold_chain, enam_mandi, freight_terminal, rail_station, toll_plaza), filtered by state, text (name, code, town) or category (for toll plazas, the NH number), with paging.
+4. `gis_find_nearest_facilities`: closest infrastructure of every type to a coordinate; `facility_types` (e.g. `["ports", "icds"]`) keeps only some groups.
+
+**Districts and states**
+5. `gis_get_district_scorecard`: full demographic, nearest NH, rail, ICD and port connectivity.
+6. `gis_get_state_profile`: a state's population, districts, facility counts, population-weighted village access and best/worst districts.
+7. `gis_rank_districts`: districts ranked by one of 47 registered metrics (resource `gis4l://metrics`), nationally or within a state, with national and state percentiles.
+8. `gis_compare_districts`: the Phase 1 comparison contract: 2-50 districts, chosen metrics and weights, a missing-value policy; scores are national percentiles (100 = best), with strengths and gaps per district.
+9. `gis_plot_district_map`: a PNG choropleth of one metric by district for a state or India (quantile classes, hatched districts without data, Survey of India boundaries with the indicative-boundary note).
+10. `gis_get_subdistrict_profile`: sub-district access metrics with the LGD sub-district directory (keeps alphanumeric ABDB codes such as `05330N001`).
+11. `gis_get_subdistrict_census`: Census 2011 sub-district PCA and Table A-01 indicators.
+
+**Ports, freight and villages**
+12. `gis_get_port_options`: the 12 major ports by drive time and road distance from a district (with straight-line distance), its gravity-model hinterland and the modelled road/rail/DFC cost to its target port.
+13. `gis_get_facility_catchment`: districts and population within a drive time of a major port (Stage 4 matrix) or an MMLP (4, 8, 12 or 24 h isochrone).
+14. `gis_simulate_port_catchment`: port market contestability under the Huff gravity model.
+15. `gis_calculate_intermodal_freight_cost`: Road vs Rail vs DFC freight rates and modal shift savings.
+16. `gis_find_underserved_villages`: a district's villages farthest from a facility type, with the count and share beyond a distance.
+17. `gis_plot_villages_map`: interactive Leaflet HTML or PNG village map for a district (with the boundary disclaimer).
+18. `gis_get_freight_statistics`: annual rail loading, major-port throughput and road-length series.
+
+**Routes**
+19. `gis_plan_highway_route`: canonical highway route with quality warnings, provenance and optional geometry.
+20. `gis_route_toll_plazas`: the route plus the OpenStreetMap toll plazas within `buffer_m` (25-500 m, default 200) of it, in order, each at the modelled vehicle-class rate (the Phase 1 `TollSummary` contract; not NHAI tariffs). OSM often maps one plaza as several points; points within 1.5 km along the route count once (`also_matched`).
+21. `gis_distance_matrix`: drive time, road distance and straight-line distance for up to 10 x 10 origin-destination pairs (at most 50), with the nearest origin per destination; a pair that cannot be routed carries its own error.
+22. `gis_highway_route_and_tolls`: coordinate route with a distance-based toll estimate (one plaza per 65 km), not verified FASTag/NHAI tariffs.
+
+**Sources**
+23. `gis_get_dataset_info`: catalogue entries (source, licence, vintage, resolution, quality status).
+
+Locations in route tools are objects: `{"type": "district", "district": "Pune", "state": "Maharashtra"}` (or `"district_code": 490`), `{"type": "hub", "hub_type": "port", "name": "JNPT"}` (or `"code": "INNSA"`), or `{"type": "coordinate", "latitude": 18.52, "longitude": 73.86}`.
+
+**Caveats in results.** A modelled road distance more than 3x the straight line and over 100 km longer carries a `caveat` (`long_detour: ...`), in rankings, comparisons, port options and the distance matrix. It marks hills, water, the Siliguri corridor, or a gap in the highway graph (North Goa to Mormugao: 546 km modelled for 22 km straight); treat the figure as indicative.
+
+**Errors.** Every failure keeps the fixed contract in the first content block (`{"status", "code", "message"}`); when the server knows what to fix, a second block starts with `Hint:` (for example `districts: List should have at least 2 items` or `Unknown state or UT. Use gis_search_places to find the exact name or LGD code.`). Hints name fields and rules, never echo submitted values.
+
+### Instructions, resources and prompts
+- **Instructions**: `initialize` returns a short guide that clients add to the assistant's context (resolve names first, what the numbers are, attribution).
+- **Resources**: `gis4l://metrics` (the metric registry), `gis4l://limitations`, `gis4l://catalog`, `gis4l://licence`, `gis4l://version`, and the template `gis4l://states/{state}` (a state profile). In Claude Code, attach one with `@gisindia4logistics:gis4l://metrics`.
+- **Prompts**: `district_logistics_brief`, `port_selection`, `compare_districts`, `underserved_villages`, `route_check`. Claude Code lists them as `/mcp__gisindia4logistics__<name>`.
 
 #### Example Agent Prompt:
 > *"Compare the freight cost of shipping 25 tonnes of automotive parts from Pune to JNPT using Road trucking vs DFC Rail assuming a trucking rate of ₹3.80/tonne-km."*

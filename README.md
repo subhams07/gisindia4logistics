@@ -1,6 +1,6 @@
 # 🇮🇳 GISIndia4Logistics
 
-[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-blue.svg)](CHANGELOG.md)
 [![Hobby project](https://img.shields.io/badge/project-hobby%20%C2%B7%20as--is-lightgrey.svg)](#about-this-project)
 [![Python](https://img.shields.io/badge/python-3.11%20tested-blue.svg?logo=python)](pyproject.toml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
@@ -272,18 +272,40 @@ claude mcp add --transport http gisindia4logistics http://localhost:8080/mcp --h
 
 Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes the server refuse to start instead, and `GIS4LOGISTICS_MCP_ONLY=true` hides the REST API. Over HTTP, village maps come back as inline PNG images only (no files are kept). `scripts/audit/smoke_mcp_http.py <url>` checks a running server end to end. Settings: [`.env.example`](.env.example) and the [User Manual](docs/USER_MANUAL.md).
 
+23 tools, each with a title and annotations (all read-only except the two map tools, which write image files on a local install). Bad input comes back with the fixed error contract plus a `Hint:` block naming what to fix.
+
 | Tool | What it does |
 |---|---|
+| **Find places** | |
+| `gis_search_places` | States, districts, sub-districts, villages, facilities, stations or toll plazas by name, part of a name, former (2011) name, alias or code |
+| `gis_locate_point` | The state, district (LGD code), sub-district and nearest village for a coordinate |
+| `gis_list_facilities` | Facilities of one type (14 types) by state, text or category, with codes, coordinate precision and sources |
+| `gis_find_nearest_facilities` | Nearest ports, ICDs, MMLPs, other hubs and toll plazas to a point (optionally only some types) |
+| **Districts and states** | |
 | `gis_get_district_scorecard` | Logistics and demographic profile for any district |
-| `gis_plan_highway_route` | Canonical route with quality warnings and provenance |
-| `gis_highway_route_and_tolls` | Route plus modelled toll estimate |
-| `gis_calculate_intermodal_freight_cost` | Road vs rail vs DFC comparison |
-| `gis_find_nearest_facilities` | Nearest ports, ICDs, MMLPs, other hubs and toll plazas to a point |
-| `gis_simulate_port_catchment` | Gravity-based port contestability |
-| `gis_plot_villages_map` | Leaflet HTML or 300 DPI PNG accessibility map (returns inline PNG image block) |
+| `gis_get_state_profile` | A state's population, facilities, village access and best/worst districts |
+| `gis_rank_districts` | Districts ranked by one of 47 registered metrics, nationally or within a state |
+| `gis_compare_districts` | Weighted scores, strengths and gaps for 2-50 districts |
+| `gis_plot_district_map` | PNG map of a metric by district for a state or India (inline image) |
 | `gis_get_subdistrict_profile` | Sub-district access metrics + LGD directory linkage (6,636 ABDB sub-districts) |
 | `gis_get_subdistrict_census` | Census 2011 sub-district PCA & Table A-01 demographic/area indicators (5,988 rows) |
+| **Ports, freight and villages** | |
+| `gis_get_port_options` | The 12 major ports by drive time from a district, its hinterland and freight mode |
+| `gis_get_facility_catchment` | Districts and population within a drive time of a major port or an MMLP |
+| `gis_simulate_port_catchment` | Gravity-based port contestability |
+| `gis_calculate_intermodal_freight_cost` | Road vs rail vs DFC comparison |
+| `gis_find_underserved_villages` | A district's villages farthest from a facility type |
+| `gis_plot_villages_map` | Leaflet HTML or 300 DPI PNG accessibility map (returns inline PNG image block) |
 | `gis_get_freight_statistics` | Reconciled annual rail loading, port throughput, and MoRTH road length series (142 records) |
+| **Routes** | |
+| `gis_plan_highway_route` | Canonical route with quality warnings and provenance |
+| `gis_route_toll_plazas` | Route plus the OpenStreetMap toll plazas along it, at modelled rates |
+| `gis_distance_matrix` | Drive time and road distance for up to 10 x 10 origin-destination pairs |
+| `gis_highway_route_and_tolls` | Coordinate route plus a distance-based toll estimate |
+| **Sources** | |
+| `gis_get_dataset_info` | Source, licence, vintage and quality of each dataset |
+
+The server also gives clients **instructions** (how to use the tools and what the numbers are), five **resources** (`gis4l://metrics`, `gis4l://limitations`, `gis4l://catalog`, `gis4l://licence`, `gis4l://version`, plus `gis4l://states/{state}`) and five **prompts** (district brief, port selection, district comparison, underserved villages, route check). Road-route values more than 3x the straight line carry a `caveat`.
 
 ### 6. QGIS, ArcGIS, Kepler.gl or GeoPandas
 

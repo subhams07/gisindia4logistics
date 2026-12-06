@@ -119,20 +119,29 @@ def tool_calculate_intermodal_freight_cost(
     return FreightCostSimulationResponse.model_validate(encoded).model_dump(mode="json")
 
 
-def tool_find_nearest_facilities(latitude: float, longitude: float, top_k: int = 3) -> dict[str, Any]:
+def tool_find_nearest_facilities(latitude: float, longitude: float, top_k: int = 3,
+                                 facility_types: list[str] | None = None) -> dict[str, Any]:
     """
     Finds the nearest logistics infrastructure (Sea Ports, ICDs, MMLPs, Air Cargo,
     Inland Waterway Terminals, Cold Storage, APMC Mandis, and Toll Plazas) to any coordinate.
+    ``facility_types`` keeps only the named result groups (e.g. ["ports", "icds"]).
     """
+    from server.models.insight_vocabulary import NEAREST_FACILITY_GROUPS, ToolInputError
+
     if not -90.0 <= latitude <= 90.0:
         raise ValueError("latitude must be between -90 and 90")
     if not -180.0 <= longitude <= 180.0:
         raise ValueError("longitude must be between -180 and 180")
     if not 1 <= top_k <= 10:
         raise ValueError("top_k must be between 1 and 10")
-    return serialize_nearest_facilities(
-        get_nearest_hubs(latitude=latitude, longitude=longitude, top_k=top_k, store=_get_store()),
-    )
+    if facility_types is not None:
+        unknown = set(facility_types) - set(NEAREST_FACILITY_GROUPS)
+        if unknown or not facility_types:
+            raise ToolInputError(f"facility_types takes one or more of: {', '.join(NEAREST_FACILITY_GROUPS)}")
+    result = get_nearest_hubs(latitude=latitude, longitude=longitude, top_k=top_k, store=_get_store())
+    if facility_types is not None:
+        result = {group: items for group, items in result.items() if group in facility_types}
+    return serialize_nearest_facilities(result)
 
 
 def tool_highway_route_and_tolls(
@@ -396,3 +405,96 @@ def tool_get_freight_statistics(
         "truncated": total_matches > len(records),
         "records": records,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Analysis tools over the national tables (server/services/logistics_insights)
+# --------------------------------------------------------------------------- #
+
+def _insights():
+    from server.services import logistics_insights
+    return logistics_insights
+
+
+def tool_search_places(query: str | None = None, place_type: str = "any", state: str | None = None,
+                       limit: int = 10) -> dict[str, Any]:
+    """Find states, districts, sub-districts, villages, facilities, stations or toll plazas by name or code."""
+    return serialize_result(_insights().search_places(_get_store(), query, place_type, state, limit))
+
+
+def tool_locate_point(latitude: float, longitude: float) -> dict[str, Any]:
+    """The state, district, sub-district and nearest village for a coordinate."""
+    return serialize_result(_insights().locate_point(_get_store(), latitude, longitude))
+
+
+def tool_list_facilities(facility_type: str, state: str | None = None, query: str | None = None,
+                         category: str | None = None, limit: int = 25, offset: int = 0) -> dict[str, Any]:
+    """Facilities of one type with codes, coordinates, coordinate precision and sources."""
+    return serialize_result(_insights().list_facilities(_get_store(), facility_type, state, query, category,
+                                                        limit, offset))
+
+
+def tool_get_state_profile(state: str) -> dict[str, Any]:
+    """A state's population, districts, facilities, access figures and best/worst districts."""
+    return serialize_result(_insights().state_profile(_get_store(), state))
+
+
+def tool_rank_districts(metric: str, state: str | None = None, order: str = "best", limit: int = 10) -> dict[str, Any]:
+    """Districts ranked by one registered metric, nationally or within a state."""
+    return serialize_result(_insights().rank_districts(_get_store(), metric, state, order, limit))
+
+
+def tool_compare_districts(districts: list[dict[str, Any]], metrics: list[str] | None = None,
+                           weights: dict[str, float] | None = None,
+                           missing_value_policy: str = "exclude_metric") -> dict[str, Any]:
+    """Score and rank 2-50 districts on registered metrics (Phase 1 district comparison contract)."""
+    request = {"districts": districts, "metrics": metrics, "weights": weights,
+               "missing_value_policy": missing_value_policy}
+    return serialize_result(_insights().compare_districts(_get_store(), request))
+
+
+def tool_get_port_options(district: str, state: str | None = None) -> dict[str, Any]:
+    """All 12 major ports by drive time from a district, with its hinterland and modal split."""
+    return serialize_result(_insights().port_options(_get_store(), district, state))
+
+
+def tool_get_facility_catchment(facility: str, max_hours: float, facility_type: str = "port",
+                                limit: int = 50) -> dict[str, Any]:
+    """Districts and population within a drive time of a major port or an MMLP."""
+    return serialize_result(_insights().facility_catchment(_get_store(), facility, max_hours, facility_type, limit))
+
+
+def tool_find_underserved_villages(state: str, district: str, facility: str = "rail_station",
+                                   min_distance_km: float = 25.0, limit: int = 20) -> dict[str, Any]:
+    """A district's villages farthest from a facility type, with the share beyond a distance."""
+    return serialize_result(_insights().underserved_villages(_get_store(), state, district, facility,
+                                                             min_distance_km, limit))
+
+
+def tool_route_toll_plazas(origin: dict[str, Any], destination: dict[str, Any], vehicle_type: str = "MAV_20T",
+                           buffer_m: float = 200.0) -> dict[str, Any]:
+    """Highway route plus the OpenStreetMap toll plazas along it, priced at modelled rates."""
+    return serialize_result(_insights().route_toll_plazas(_get_store(), origin, destination, vehicle_type, buffer_m))
+
+
+def tool_distance_matrix(origins: list[dict[str, Any]], destinations: list[dict[str, Any]],
+                         vehicle_type: str = "MAV_20T") -> dict[str, Any]:
+    """Highway drive time and distance between up to 10 origins and 10 destinations (50 pairs)."""
+    return serialize_result(_insights().distance_matrix(_get_store(), origins, destinations, vehicle_type))
+
+
+def tool_plot_district_map(metric: str, state: str | None = None, output_dir=None) -> dict[str, Any]:
+    """PNG choropleth of one registered metric by district, for a state or all India.
+
+    ``output_dir`` defaults to <GIS4LOGISTICS_OUTPUT_PATH>/maps (the HTTP
+    transport passes a temporary directory it deletes afterwards).
+    """
+    from scripts.analyze.plot_districts import render_district_map
+
+    output_dir = settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir)
+    return serialize_result(render_district_map(_get_store(), metric, state, output_dir=output_dir))
+
+
+def tool_get_dataset_info(query: str | None = None, category: str | None = None, limit: int = 20) -> dict[str, Any]:
+    """Catalogue entries (source, licence, vintage, quality) for the datasets behind the answers."""
+    return serialize_result(_insights().dataset_info(_get_store(), query, category, limit))

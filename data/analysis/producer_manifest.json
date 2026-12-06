@@ -220,7 +220,7 @@
     }
   },
   "code_hashes": {
-    "gisindia4logistics/__init__.py": "a7068fcfb756a24ceb892fefae79befbf80262269b5399eaed2877615eb8dd52",
+    "gisindia4logistics/__init__.py": "8438dbd1c5b926163677a243475c40f3b11b3e985d67c90fa09302556e5767a6",
     "scripts/analyze/freight_cost_core.py": "402b4325e38c5cceb206e1f93bd7a48ad648a78c92f0647b686716dff230f8c6",
     "scripts/analyze/generate_isochrones.py": "2e5d9f8f77eee86df11a5c5fe37617f830efede2b4fde332894f7947530808a5",
     "scripts/analyze/highway_pair_kernel.py": "c55198289a564a3a6a5fe42337d2a03b00110f435b3580fad1521ebc4f259c79",
@@ -236,10 +236,10 @@
     "scripts/clean/graph_builder.py": "d0513ffee4062e51893628308cc6e139e184ec962eafaf4ee7fe95e73910c7c4",
     "scripts/clean/standardize.py": "f2a50b59d9251c38a7be4b9d2b0af366c3a5d98007e247849ff765243e29ed57",
     "server/__init__.py": "ae56c8bf0ece6f23e24f7a19f105d641dd99c95aeb186c1d162a2c7b0a5a8713",
-    "server/config.py": "db686c2e7c04299c22891496355fd23942da77897ebe74067317c9af77115f64",
+    "server/config.py": "44ab13d7562d2068d2cf0f52c3dbc8ca363ec3587d2b94c8f4dc16687bcceb41",
     "server/dependencies.py": "866c738049f26b875f85ece0f3c52eee49174af95853ca1bdeedaa35bfe3098c",
     "server/models/__init__.py": "21aa90a7c527b5e1c9c819edc528a08370a72458faa06030a16e066d79780646",
-    "server/models/phase1.py": "1dbe4e46718a8422fdcce25bf188adc4751190042a8986385dba45f3e29dd59a",
+    "server/models/phase1.py": "544b81a58cb120fa42c6aedf84cb35eb4611e58fbc3c34a5d1d489cf5d682632",
     "server/models/schemas.py": "aab5fd340497a958ee10e44ad71ffc6e68d157a938caeed3a92e06882b5d19d3",
     "server/services/__init__.py": "98f669904aeefbb80e1b5c0903ed6d31394364de8a3ed61ce548a12fc637a99d",
     "server/services/error_contract.py": "bdfa20bc633f1d78528d04a93c2f70eaf3bd76119aa7ddef949f273ae973fc9e",
@@ -397,10 +397,10 @@
     "shapely": "2.2.0"
   },
   "resources": {
-    "elapsed_seconds": 1172.9437027410002,
-    "peak_memory_bytes": 631656448
+    "elapsed_seconds": 1132.951157176,
+    "peak_memory_bytes": 621248512
   },
-  "run_id": "linux-2026-12-02-run11",
+  "run_id": "linux-2026-12-06-run12",
   "schema_version": 1,
   "vintage_statement": "Recomputation does not upgrade source vintage, copyright or licensing claims."
 }

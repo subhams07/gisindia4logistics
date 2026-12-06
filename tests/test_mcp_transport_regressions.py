@@ -23,6 +23,19 @@ TOOL_NAMES = {
     "gis_get_subdistrict_profile",
     "gis_get_subdistrict_census",
     "gis_get_freight_statistics",
+    "gis_search_places",
+    "gis_locate_point",
+    "gis_list_facilities",
+    "gis_get_state_profile",
+    "gis_rank_districts",
+    "gis_compare_districts",
+    "gis_get_port_options",
+    "gis_get_facility_catchment",
+    "gis_find_underserved_villages",
+    "gis_route_toll_plazas",
+    "gis_distance_matrix",
+    "gis_plot_district_map",
+    "gis_get_dataset_info",
 }
 
 
@@ -602,4 +615,5 @@ def test_mcp_server_info_reports_the_package_version():
     import gisindia4logistics
     from mcp_server.server import handle_rpc_request
     init = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-    assert init["result"]["serverInfo"] == {"name": "gisindia4logistics", "version": gisindia4logistics.__version__}
+    assert init["result"]["serverInfo"] == {"name": "gisindia4logistics", "title": "GISIndia4Logistics",
+                                         "version": gisindia4logistics.__version__}

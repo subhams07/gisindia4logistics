@@ -13,6 +13,11 @@ import sys
 from contextlib import redirect_stdout
 from typing import Any
 from pydantic import ValidationError
+from mcp_server import resources_prompts
+from mcp_server.insight_catalog import (
+    ARGUMENT_MODELS, INSIGHT_HANDLERS, NEAREST_FACILITY_TYPES_SCHEMA, TOOL_TITLES, insight_tools,
+)
+from server.models.insight_vocabulary import metric_registry
 from server.models.phase1 import HighwayRoutePlanRequest, VehicleType
 from server.models.schemas import CostParametersOverride, FreightCostSimulationRequest, PortGravitySimulationRequest, RouteRequest
 
@@ -55,7 +60,7 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_find_nearest_facilities",
-        "description": "Finds nearest multi-modal logistics infrastructure (Sea Ports, ICDs, MMLPs, Air Cargo, Inland Waterway Terminals, Cold Storages, APMC Mandis, and Toll Plazas) to any coordinate in India.",
+        "description": "Finds the nearest logistics facilities of every type (sea ports, ICDs, MMLPs, air cargo, land-border ICPs, inland waterway terminals, FCI depots, industrial nodes, PM MITRA parks, cold storage, e-NAM mandis, toll plazas) to a coordinate in India, by straight-line distance; facility_types keeps only some groups.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -68,7 +73,7 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_highway_route_and_tolls",
-        "description": "Strategic National Highway graph distance/time and modelled distance-based toll count/outlay; not encountered plazas, official FASTag tariffs or turn-by-turn navigation.",
+        "description": "Quick coordinate-to-coordinate National Highway distance/time with a modelled distance-based toll count/outlay (one plaza per 65 km). For the toll plazas actually along a route use gis_route_toll_plazas; for districts or hubs as ends use gis_plan_highway_route. Not official FASTag tariffs or navigation.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -194,6 +199,10 @@ TOOLS_METADATA.extend([
 ])
 
 
+TOOLS_METADATA.extend(insight_tools())
+PLOT_TOOLS = frozenset({"gis_plot_villages_map", "gis_plot_district_map"})
+
+
 def _freight_input_schema() -> dict[str, Any]:
     # Reuse REST field descriptions/constraints, never import the SDK (which
     # eagerly imports plotting). MCP flattens the same economic overrides.
@@ -214,17 +223,17 @@ def _freight_input_schema() -> dict[str, Any]:
 
 for _tool in TOOLS_METADATA:
     _tool["inputSchema"]["additionalProperties"] = False
-    _tool["annotations"] = (
-        dict(_PLOT_ANNOTATIONS)
-        if _tool["name"] == "gis_plot_villages_map"
-        else dict(_READ_ONLY_ANNOTATIONS)
-    )
+    _tool["title"] = TOOL_TITLES[_tool["name"]]
+    _tool["annotations"] = dict(_PLOT_ANNOTATIONS if _tool["name"] in PLOT_TOOLS else _READ_ONLY_ANNOTATIONS)
+    _tool["annotations"]["title"] = _tool["title"]  # 2025-03-26 clients read the title here
     if _tool["name"] == "gis_calculate_intermodal_freight_cost":
         _tool["inputSchema"] = _freight_input_schema()
     elif _tool["name"] == "gis_get_district_scorecard":
         _tool["inputSchema"]["properties"]["state"] = {
             "type": ["string", "null"], "description": "State to disambiguate district names",
         }
+    elif _tool["name"] == "gis_find_nearest_facilities":
+        _tool["inputSchema"]["properties"]["facility_types"] = dict(NEAREST_FACILITY_TYPES_SCHEMA)
 
 
 def _has_filter_value(val: Any) -> bool:
@@ -240,7 +249,7 @@ def _validate_tool_arguments(schema: dict[str, Any], args: dict[str, Any]) -> No
     properties = schema["properties"]
     unknown = args.keys() - properties.keys()
     if unknown:
-        raise ValueError(f"Unknown arguments: {', '.join(sorted(unknown))}")
+        raise ValueError(f"Unknown arguments; this tool takes: {', '.join(sorted(properties))}")
     missing = set(schema.get("required", [])) - args.keys()
     if missing:
         raise ValueError(f"Missing arguments: {', '.join(sorted(missing))}")
@@ -257,6 +266,16 @@ def _validate_tool_arguments(schema: dict[str, Any], args: dict[str, Any]) -> No
         for variant in variants:
             kind = variant.get("type")
             types.extend(kind if isinstance(kind, list) else [kind])
+        if type(value) is list and "array" in types:
+            # A list of enumerated strings (facility_types); richer arrays use an argument model.
+            items = field.get("items", {})
+            if not field.get("minItems", 0) <= len(value) <= field.get("maxItems", len(value)):
+                raise ValueError(f"{name} must have at least {field.get('minItems', 0)} item(s)")
+            if any(type(item) is not str or item not in items.get("enum", [item]) for item in value):
+                raise ValueError(f"{name} items must be among {items.get('enum')}")
+            if field.get("uniqueItems") and len(set(value)) != len(value):
+                raise ValueError(f"{name} items must be unique")
+            continue
         if type(value) is dict and "object" in types:
             # A name -> positive number mapping (custom_port_capacities).
             for key, item in value.items():
@@ -282,6 +301,8 @@ def _validate_tool_arguments(schema: dict[str, Any], args: dict[str, Any]) -> No
         ):
             if key in constraints and not compare(value, constraints[key]):
                 raise ValueError(f"{name} violates {key} {constraints[key]}")
+        if type(value) is str and len(value) > constraints.get("maxLength", len(value)):
+            raise ValueError(f"{name} violates maxLength {constraints['maxLength']}")
 
 
 def _package_version() -> str:
@@ -302,6 +323,7 @@ _LAZY_TOOL_ATTRS = frozenset({
     "tool_plan_highway_route",
     "tool_plot_villages_map",
     "tool_simulate_port_catchment",
+    *INSIGHT_HANDLERS.values(),
 })
 
 
@@ -315,15 +337,16 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def _http_village_map(req_id: Any, handler, args: dict[str, Any], _tools) -> dict[str, Any]:
+def _http_map(req_id: Any, tool_name: str, handler, args: dict[str, Any], _tools) -> dict[str, Any]:
     import tempfile
 
-    args = {**args, "output_format": args.get("output_format", "png")}  # PNG is the HTTP default
-    if args["output_format"] not in HTTP_MAP_FORMATS:
-        return _tool_failure(req_id, {
-            "status": 422, "code": "invalid_request",
-            "message": "The hosted server returns village maps as PNG images only; use output_format 'png'.",
-        })
+    if tool_name == "gis_plot_villages_map":
+        args = {**args, "output_format": args.get("output_format", "png")}  # PNG is the HTTP default
+        if args["output_format"] not in HTTP_MAP_FORMATS:
+            return _tool_failure(req_id, {
+                "status": 422, "code": "invalid_request",
+                "message": "The hosted server returns village maps as PNG images only; use output_format 'png'.",
+            })
     serialize_fn = globals().get("serialize_tool_result") or _tools.serialize_tool_result
     with tempfile.TemporaryDirectory(prefix="gis4l-map-") as tmp:
         res = handler(**args, output_dir=tmp)
@@ -339,17 +362,52 @@ def _http_village_map(req_id: Any, handler, args: dict[str, Any], _tools) -> dic
     ]}}
 
 
-def _tool_failure(req_id: Any, contract: dict[str, Any]) -> dict[str, Any]:
-    return {"jsonrpc": "2.0", "id": req_id, "result": {
-        "isError": True,
-        "content": [{"type": "text", "text": json.dumps(contract, allow_nan=False)}],
-    }}
+def _tool_failure(req_id: Any, contract: dict[str, Any], hint: str | None = None) -> dict[str, Any]:
+    """An isError result: the fixed error contract first, then (if any) a hint the caller can act on."""
+    content = [{"type": "text", "text": json.dumps(contract, allow_nan=False)}]
+    if hint:
+        content.append({"type": "text", "text": f"Hint: {hint}"})
+    return {"jsonrpc": "2.0", "id": req_id, "result": {"isError": True, "content": content}}
+
+
+def _input_hint(error: Exception) -> str | None:
+    """What was wrong with the arguments: field paths and rule text only, never the submitted values."""
+    if isinstance(error, ValidationError):
+        parts = []
+        for item in error.errors(include_url=False, include_input=False)[:4]:
+            loc = ".".join(str(part) for part in item.get("loc", ())) or "arguments"
+            parts.append(f"{loc}: {item.get('msg')}")
+        return "; ".join(parts) or None
+    if isinstance(error, ValueError):  # raised by this module's checks, worded here
+        return str(error) or None
+    return None
+
+
+def _runtime_hint(error: Exception) -> str | None:
+    """A hint for a failed call: our own analysis messages, or the fixed note on finding names."""
+    from server.models.insight_vocabulary import NOT_FOUND_NOTE, ToolInputError
+    from server.services.exceptions import AmbiguousLocationError, LocationNotFoundError
+    from server.services.logistics_insights import PlaceNotFoundError
+
+    if isinstance(error, PlaceNotFoundError):
+        return f"{error} {NOT_FOUND_NOTE}"
+    if isinstance(error, ToolInputError):
+        return str(error)
+    if isinstance(error, (LocationNotFoundError, AmbiguousLocationError)):
+        return NOT_FOUND_NOTE
+    return None
 
 
 def _validate_input(tool_name: str, schema: dict[str, Any], args: dict[str, Any]) -> None:
     """Complete input-only validation before any store access or calculation."""
     if tool_name == "gis_plan_highway_route":
         HighwayRoutePlanRequest.model_validate_json(json.dumps(args, allow_nan=False))
+        return
+    if tool_name in ARGUMENT_MODELS:
+        ARGUMENT_MODELS[tool_name].model_validate_json(json.dumps(args, allow_nan=False))
+        unknown = sorted(set(args.get("metrics") or []) - set(metric_registry()))
+        if unknown:
+            raise ValueError("metrics: unknown metric key; the registered keys are in the resource gis4l://metrics")
         return
     _validate_tool_arguments(schema, args)
     if tool_name == "gis_highway_route_and_tolls":
@@ -425,8 +483,14 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             "id": req_id,
             "result": {
                 "protocolVersion": negotiated_version,
-                "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "gisindia4logistics", "version": _package_version()},
+                "capabilities": {
+                    "tools": {"listChanged": False},
+                    "resources": {"listChanged": False, "subscribe": False},
+                    "prompts": {"listChanged": False},
+                },
+                "serverInfo": {"name": "gisindia4logistics", "title": "GISIndia4Logistics",
+                               "version": _package_version()},
+                "instructions": resources_prompts.SERVER_INSTRUCTIONS,
             },
         }
 
@@ -439,6 +503,9 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             "id": req_id,
             "result": {"tools": TOOLS_METADATA}
         }
+
+    if method in ("resources/list", "resources/templates/list", "resources/read", "prompts/list", "prompts/get"):
+        return _resources_and_prompts(req_id, method, params)
 
     elif method == "tools/call":
         tool_name = params.get("name")
@@ -457,11 +524,11 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             }
         try:
             _validate_input(tool_name, metadata["inputSchema"], args)
-        except (ValueError, TypeError, OverflowError):
+        except (ValueError, TypeError, OverflowError) as error:
             LOGGER.exception("MCP tool call failed input validation: %s", tool_name)
             return _tool_failure(req_id, {
                 "status": 422, "code": "invalid_request", "message": "Request input is invalid.",
-            })
+            }, _input_hint(error))
 
         from fastapi import HTTPException
         from gisindia4logistics.data_root import DataNotFoundError, data_not_found_contract, require_data_root
@@ -474,6 +541,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             if isinstance(_tools.store, _tools._LazyDataStore) and DataStore._instance is None:
                 require_data_root()
             handler_names = {
+                **INSIGHT_HANDLERS,
                 "gis_get_district_scorecard": "tool_get_district_scorecard",
                 "gis_calculate_intermodal_freight_cost": "tool_calculate_intermodal_freight_cost",
                 "gis_find_nearest_facilities": "tool_find_nearest_facilities",
@@ -487,8 +555,8 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             }
             attr_name = handler_names[tool_name]
             handler = globals().get(attr_name) or getattr(_tools, attr_name)
-            if transport == "http" and tool_name == "gis_plot_villages_map":
-                return _http_village_map(req_id, handler, args, _tools)
+            if transport == "http" and tool_name in PLOT_TOOLS:
+                return _http_map(req_id, tool_name, handler, args, _tools)
             res = handler(**args)
 
             serialize_fn = globals().get("serialize_tool_result") or _tools.serialize_tool_result
@@ -496,7 +564,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                 "type": "text",
                 "text": json.dumps(serialize_fn(res), indent=2, allow_nan=False),
             }]
-            if tool_name == "gis_plot_villages_map":
+            if tool_name in PLOT_TOOLS:
                 png_path = (res.get("outputs") or {}).get("png_map_path")
                 if png_path and Path(png_path).is_file():
                     content.append({
@@ -514,6 +582,11 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             LOGGER.exception("MCP tool call failed: %s", tool_name)
             if isinstance(e, DataNotFoundError):
                 return _tool_failure(req_id, data_not_found_contract())
+            from server.models.insight_vocabulary import ToolInputError
+            if isinstance(e, ToolInputError):
+                return _tool_failure(req_id, {
+                    "status": 422, "code": "invalid_request", "message": "Request input is invalid.",
+                }, _runtime_hint(e))
             if isinstance(e, HTTPException):
                 bridged = domain_error_from_status(e.status_code)
                 if isinstance(bridged, AmbiguousLocationError) and isinstance(e.detail, dict):
@@ -521,7 +594,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                 e = bridged
             elif isinstance(e, ValidationError):
                 e = DataIntegrityError("Calculated response is invalid.")
-            return _tool_failure(req_id, route_error_contract(e))
+            return _tool_failure(req_id, route_error_contract(e), _runtime_hint(e))
 
     else:
         return {
@@ -529,6 +602,43 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             "id": req_id,
             "error": {"code": -32601, "message": f"Method '{method}' not supported"}
         }
+
+
+def _resources_and_prompts(req_id: Any, method: str, params: dict[str, Any]) -> dict[str, Any]:
+    """resources/list, resources/templates/list, resources/read, prompts/list and prompts/get."""
+    def ok(result):
+        return {"jsonrpc": "2.0", "id": req_id, "result": result}
+
+    def invalid(code, message):
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+    if method == "resources/list":
+        return ok({"resources": resources_prompts.STATIC_RESOURCES})
+    if method == "resources/templates/list":
+        return ok({"resourceTemplates": resources_prompts.RESOURCE_TEMPLATES})
+    if method == "prompts/list":
+        return ok({"prompts": resources_prompts.PROMPTS})
+    if method == "prompts/get":
+        try:
+            return ok(resources_prompts.get_prompt(params.get("name"), params.get("arguments")))
+        except resources_prompts.PromptError as error:
+            return invalid(-32602, f"Invalid params: {error}")
+    uri = params.get("uri")
+    if not isinstance(uri, str) or not uri:
+        return invalid(-32602, "Invalid params: uri must be a string")
+    from gisindia4logistics.data_root import DataNotFoundError
+    try:
+        return ok(resources_prompts.read_resource(uri))
+    except resources_prompts.ResourceNotFound:
+        return {"jsonrpc": "2.0", "id": req_id,
+                "error": {"code": -32002, "message": "Resource not found", "data": {"uri": uri}}}
+    except DataNotFoundError:
+        LOGGER.exception("MCP resource needs the data: %s", uri)
+        return invalid(-32603, "The GISIndia4Logistics data is not available on this server.")
+    except Exception as error:
+        LOGGER.exception("MCP resource read failed: %s", uri)
+        hint = _runtime_hint(error)
+        return invalid(-32603, f"Resource could not be read.{' ' + hint if hint else ''}")
 
 
 def run_stdio_server():

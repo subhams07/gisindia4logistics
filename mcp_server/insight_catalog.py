@@ -1,0 +1,292 @@
+"""
+mcp_server/insight_catalog.py
+Tool metadata for the analysis tools added in 2.2.0, their argument models,
+and display titles for every tool.
+
+Only Pydantic and the fixed vocabulary are imported here, so listing tools
+never loads pandas or the data; the work happens in mcp_server/tools.py and
+server/services/logistics_insights.py.
+"""
+
+from __future__ import annotations
+
+from typing import Any, List
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from server.models.insight_vocabulary import (
+    FACILITY_TYPES, NEAREST_FACILITY_GROUPS, PLACE_TYPES, VILLAGE_FACILITIES, metric_registry,
+)
+from server.models.phase1 import DistrictComparisonRequest, LocationReference, VehicleType
+
+TOOL_TITLES = {
+    "gis_get_district_scorecard": "District logistics scorecard",
+    "gis_calculate_intermodal_freight_cost": "Freight cost by mode (road, rail, DFC)",
+    "gis_find_nearest_facilities": "Nearest facilities to a point",
+    "gis_highway_route_and_tolls": "Highway route with distance-based tolls",
+    "gis_simulate_port_catchment": "Port hinterland simulation",
+    "gis_plot_villages_map": "Village access map",
+    "gis_plan_highway_route": "Plan a highway route",
+    "gis_get_subdistrict_profile": "Sub-district access profile",
+    "gis_get_subdistrict_census": "Sub-district Census 2011 figures",
+    "gis_get_freight_statistics": "Freight statistics",
+    "gis_search_places": "Search places and facilities",
+    "gis_locate_point": "Locate a coordinate",
+    "gis_list_facilities": "List facilities",
+    "gis_get_state_profile": "State profile",
+    "gis_rank_districts": "Rank districts by a metric",
+    "gis_compare_districts": "Compare districts",
+    "gis_get_port_options": "Port options for a district",
+    "gis_get_facility_catchment": "Port or MMLP catchment",
+    "gis_find_underserved_villages": "Underserved villages",
+    "gis_route_toll_plazas": "Toll plazas along a route",
+    "gis_distance_matrix": "Drive-time matrix",
+    "gis_plot_district_map": "District map of a metric",
+    "gis_get_dataset_info": "Dataset sources and licences",
+}
+
+# Tools whose arguments are validated by a Pydantic model instead of the scalar checker.
+_VEHICLE = {"type": "string", "enum": [v.value for v in VehicleType], "description": "Modelled vehicle class (default: MAV_20T)"}
+
+
+class CompareDistrictsArgs(DistrictComparisonRequest):
+    """gis_compare_districts arguments: the Phase 1 comparison request, unknown keys refused."""
+    model_config = ConfigDict(extra="forbid")
+
+
+class RouteTollPlazasArgs(BaseModel):
+    """gis_route_toll_plazas arguments."""
+    model_config = ConfigDict(extra="forbid")
+    origin: LocationReference = Field(..., description="Start: {type: coordinate|district|hub, ...}")
+    destination: LocationReference = Field(..., description="End: {type: coordinate|district|hub, ...}")
+    vehicle_type: VehicleType = Field(VehicleType.MAV_20T, description="Modelled vehicle class")
+    buffer_m: float = Field(200.0, ge=25, le=500, allow_inf_nan=False,
+                            description="Distance from the route within which a toll plaza counts (metres)")
+
+
+class DistanceMatrixArgs(BaseModel):
+    """gis_distance_matrix arguments."""
+    model_config = ConfigDict(extra="forbid")
+    origins: List[LocationReference] = Field(..., min_length=1, max_length=10,
+                                             description="1-10 locations ({type: coordinate|district|hub, ...})")
+    destinations: List[LocationReference] = Field(..., min_length=1, max_length=10,
+                                                  description="1-10 locations ({type: coordinate|district|hub, ...})")
+    vehicle_type: VehicleType = Field(VehicleType.MAV_20T, description="Modelled vehicle class")
+
+
+ARGUMENT_MODELS: dict[str, type[BaseModel]] = {
+    "gis_compare_districts": CompareDistrictsArgs,
+    "gis_route_toll_plazas": RouteTollPlazasArgs,
+    "gis_distance_matrix": DistanceMatrixArgs,
+}
+
+LOCATION_HELP = (
+    "Locations are objects: {\"type\": \"district\", \"district\": \"Pune\", \"state\": \"Maharashtra\"} "
+    "(or \"district_code\": 490), {\"type\": \"hub\", \"hub_type\": \"port\", \"name\": \"JNPT\"} (or \"code\": "
+    "\"INNSA\"), or {\"type\": \"coordinate\", \"latitude\": 18.52, \"longitude\": 73.86}."
+)
+
+
+def _text(description: str, nullable: bool = True) -> dict[str, Any]:
+    return {"type": ["string", "null"] if nullable else "string", "maxLength": 200, "description": description}
+
+
+def _int(low: int, high: int, default: int, what: str) -> dict[str, Any]:
+    return {"type": "integer", "minimum": low, "maximum": high, "description": f"{what} (default: {default})"}
+
+
+def _metric_schema() -> dict[str, Any]:
+    return {"type": "string", "enum": list(metric_registry()),
+            "description": "Registered metric key, e.g. 'port_drive_time_hours', 'rail_village_share_10km', "
+                           "'population'. The resource gis4l://metrics describes each one."}
+
+
+def _compare_schema() -> dict[str, Any]:
+    schema = CompareDistrictsArgs.model_json_schema()
+    metrics = schema["properties"]["metrics"]
+    for variant in metrics.get("anyOf", [metrics]):
+        if variant.get("type") == "array":
+            variant["items"] = {"type": "string", "enum": list(metric_registry())}
+    schema["properties"]["metrics"]["description"] = (
+        "Metric keys to compare (default: port and cargo-terminal drive time, highway access, rail access of "
+        "villages, population). See gis4l://metrics.")
+    return schema
+
+
+def insight_tools() -> list[dict[str, Any]]:
+    """Metadata (name, title, description, inputSchema) of the 2.2.0 analysis tools."""
+    return [
+        {
+            "name": "gis_search_places",
+            "description": "Find Indian states, districts, sub-districts, villages, logistics facilities, railway "
+                           "stations or toll plazas by name, part of a name, a district's Census 2011 name ('Gurgaon'), "
+                           "an alias ('Nhava Sheva', 'Kandla') or a code (LGD district, sub-district or village "
+                           "code, station code, hub code, UN/LOCODE). "
+                           "Use it first when a name may be misspelt or ambiguous: results carry the exact names "
+                           "and codes the other tools accept. Villages need a state.",
+            "inputSchema": {"type": "object", "properties": {
+                "query": _text("Name, part of a name or code, e.g. 'Gaya', 'Nhava Sheva', 'Mulshi', '490'. With "
+                               "place_type 'district' and a state, leave empty to list the state's districts."),
+                "place_type": {"type": "string", "enum": list(PLACE_TYPES),
+                               "description": "What to search (default: 'any'; 'village' needs a state)"},
+                "state": _text("State or UT to search within, e.g. 'Bihar'"),
+                "limit": _int(1, 50, 10, "Maximum results"),
+            }},
+        },
+        {
+            "name": "gis_locate_point",
+            "description": "Reverse lookup of a latitude/longitude in India: the state, district (with LGD code), "
+                           "sub-district and nearest village, on the Survey of India boundaries.",
+            "inputSchema": {"type": "object", "properties": {
+                "latitude": {"type": "number", "minimum": -90, "maximum": 90, "description": "Latitude, e.g. 18.5204"},
+                "longitude": {"type": "number", "minimum": -180, "maximum": 180,
+                              "description": "Longitude, e.g. 73.8567"},
+            }, "required": ["latitude", "longitude"]},
+        },
+        {
+            "name": "gis_list_facilities",
+            "description": "List facilities of one type (ports, ICDs, land-border ICPs, air cargo airports, MMLPs, "
+                           "inland waterway terminals, FCI depots, industrial nodes, PM MITRA parks, cold storage, "
+                           "e-NAM mandis, Gati Shakti cargo terminals, railway stations, toll plazas), filtered by "
+                           "state, text (name, code, town) or category (for toll plazas, the NH number). Returns "
+                           "codes, coordinates with their precision, operator and source.",
+            "inputSchema": {"type": "object", "properties": {
+                "facility_type": {"type": "string", "enum": list(FACILITY_TYPES),
+                                  "description": "Facility type, e.g. 'icd', 'mmlp', 'rail_station', 'toll_plaza'"},
+                "state": _text("State or UT, e.g. 'Gujarat'"),
+                "query": _text("Text in the name, code or town, e.g. 'Dadri', 'INNSA', 'Nagpur'"),
+                "category": _text("Category text, e.g. 'NSG2' (stations), 'major_port', '48' (toll plazas on NH48)"),
+                "limit": _int(1, 100, 25, "Maximum facilities"),
+                "offset": {"type": "integer", "minimum": 0, "maximum": 100000,
+                           "description": "Skip this many matches, for paging (default: 0)"},
+            }, "required": ["facility_type"]},
+        },
+        {
+            "name": "gis_get_state_profile",
+            "description": "Summary of a state or UT: population, districts, facilities by type, "
+                           "population-weighted village access, and its best- and worst-connected districts.",
+            "inputSchema": {"type": "object", "properties": {
+                "state": _text("State or UT, e.g. 'Odisha', 'Jammu and Kashmir'", nullable=False),
+            }, "required": ["state"]},
+        },
+        {
+            "name": "gis_rank_districts",
+            "description": "Rank districts, nationally or within a state, by one registered metric (drive time "
+                           "to a port or cargo terminal, share of villages near a railway station, population, "
+                           "...). Values come with national and state percentiles; a road-route value over 3x the "
+                           "straight line carries a 'caveat'.",
+            "inputSchema": {"type": "object", "properties": {
+                "metric": _metric_schema(),
+                "state": _text("Limit to one state or UT"),
+                "order": {"type": "string", "enum": ["best", "worst"],
+                          "description": "'best' (default) or 'worst' first; the metric's direction decides which "
+                                         "end is best"},
+                "limit": _int(1, 100, 10, "Districts to return"),
+            }, "required": ["metric"]},
+        },
+        {
+            "name": "gis_compare_districts",
+            "description": "Score and rank 2 to 50 districts on registered metrics with optional weights. Each "
+                           "metric's score is the district's national percentile (100 = best in India); the "
+                           "overall score is their weighted mean, and each district lists its strengths and gaps. "
+                           "Name districts as {\"district\": \"Pune\", \"state\": \"Maharashtra\"} or "
+                           "{\"district_code\": 490}.",
+            "inputSchema": _compare_schema(),
+        },
+        {
+            "name": "gis_get_port_options",
+            "description": "For one district: drive time and road distance to each of the 12 major ports, the "
+                           "nearest of all 22 ports, its gravity-model hinterland (primary and secondary port, "
+                           "contestability) and the modelled road, rail and DFC freight cost to its target port.",
+            "inputSchema": {"type": "object", "properties": {
+                "district": _text("District name or LGD code, e.g. 'Nagpur' or '484'", nullable=False),
+                "state": _text("State, to disambiguate the district name"),
+            }, "required": ["district"]},
+        },
+        {
+            "name": "gis_get_facility_catchment",
+            "description": "Districts, and their population, within a drive time of a major port (from the "
+                           "Stage 4 port matrix) or of an MMLP (from its 4, 8, 12 or 24 hour isochrone).",
+            "inputSchema": {"type": "object", "properties": {
+                "facility": _text("One of the 12 major ports (name, alias or UN/LOCODE, e.g. 'JNPT', 'Kandla', 'INIXY') "
+                                  "or an MMLP name",
+                                  nullable=False),
+                "max_hours": {"type": "number", "exclusiveMinimum": 0, "maximum": 48,
+                              "description": "Drive time in hours (MMLPs: 4, 8, 12 or 24)"},
+                "facility_type": {"type": "string", "enum": ["port", "mmlp"],
+                                  "description": "'port' (one of the 12 major ports, default) or 'mmlp'"},
+                "limit": _int(1, 200, 50, "Districts to list (totals cover all)"),
+            }, "required": ["facility", "max_hours"]},
+        },
+        {
+            "name": "gis_find_underserved_villages",
+            "description": "A district's villages farthest from a facility type (railway station, National "
+                           "Highway, ICD, port, ...), with the count and share beyond min_distance_km. Distances "
+                           "are straight-line geodesic, from the village access tables.",
+            "inputSchema": {"type": "object", "properties": {
+                "state": _text("State or UT, e.g. 'Bihar'", nullable=False),
+                "district": _text("District name, e.g. 'Gaya'", nullable=False),
+                "facility": {"type": "string", "enum": list(VILLAGE_FACILITIES),
+                             "description": "Facility type (default: 'rail_station'; 'nh' is a National Highway)"},
+                "min_distance_km": {"type": "number", "exclusiveMinimum": 0, "maximum": 2000,
+                                    "description": "Villages farther than this count as underserved (default: 25)"},
+                "limit": _int(1, 100, 20, "Villages to list, farthest first"),
+            }, "required": ["state", "district"]},
+        },
+        {
+            "name": "gis_route_toll_plazas",
+            "description": "Highway route between two locations plus the OpenStreetMap toll plazas within "
+                           "buffer_m of it, in order along the route, each priced at the modelled vehicle-class "
+                           "rate (not NHAI tariffs). " + LOCATION_HELP,
+            "inputSchema": RouteTollPlazasArgs.model_json_schema(),
+        },
+        {
+            "name": "gis_distance_matrix",
+            "description": "Modelled highway drive time and road distance for every origin-destination pair (up "
+                           "to 10 x 10, at most 50 pairs), with the nearest origin for each destination. Use it "
+                           "to pick the closest depot, port or plant. " + LOCATION_HELP,
+            "inputSchema": DistanceMatrixArgs.model_json_schema(),
+        },
+        {
+            "name": "gis_plot_district_map",
+            "description": "PNG map of one registered metric by district for a state or all India, on the "
+                           "Survey of India boundaries (indicative), returned as an image.",
+            "inputSchema": {"type": "object", "properties": {
+                "metric": _metric_schema(),
+                "state": _text("State or UT; omit for all India"),
+            }, "required": ["metric"]},
+        },
+        {
+            "name": "gis_get_dataset_info",
+            "description": "Catalogue entries for the datasets behind the answers: source, licence, vintage, "
+                           "resolution and quality status. Use it to cite sources or check how current data is.",
+            "inputSchema": {"type": "object", "properties": {
+                "query": _text("Text in the dataset name, description or path, e.g. 'toll', 'census'"),
+                "category": _text("Catalogue category, e.g. 'administrative', 'rail', 'logistics_hubs'"),
+                "limit": _int(1, 50, 20, "Entries to return"),
+            }},
+        },
+    ]
+
+
+INSIGHT_HANDLERS = {
+    "gis_search_places": "tool_search_places",
+    "gis_locate_point": "tool_locate_point",
+    "gis_list_facilities": "tool_list_facilities",
+    "gis_get_state_profile": "tool_get_state_profile",
+    "gis_rank_districts": "tool_rank_districts",
+    "gis_compare_districts": "tool_compare_districts",
+    "gis_get_port_options": "tool_get_port_options",
+    "gis_get_facility_catchment": "tool_get_facility_catchment",
+    "gis_find_underserved_villages": "tool_find_underserved_villages",
+    "gis_route_toll_plazas": "tool_route_toll_plazas",
+    "gis_distance_matrix": "tool_distance_matrix",
+    "gis_plot_district_map": "tool_plot_district_map",
+    "gis_get_dataset_info": "tool_get_dataset_info",
+}
+
+NEAREST_FACILITY_TYPES_SCHEMA = {
+    "type": "array", "items": {"type": "string", "enum": list(NEAREST_FACILITY_GROUPS)}, "minItems": 1,
+    "uniqueItems": True,
+    "description": "Only these result groups, e.g. [\"ports\", \"icds\"] (default: all)",
+}
