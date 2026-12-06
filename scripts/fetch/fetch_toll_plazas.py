@@ -29,7 +29,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from scripts.clean.standardize import DATA_DIR, http_session
+from scripts.clean.standardize import DATA_DIR, http_session, national_highways_only
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 OVERPASS_QUERY = """[out:json][timeout:120];
@@ -262,7 +262,7 @@ def build_plazas_from_elements(
     nh_path = DATA_DIR / "roads" / "india_nh_network.geojson"
     if nh_path.exists():
         print("Snapping Toll Plazas to National Highway network to determine NH numbers ...")
-        nh = gpd.read_file(nh_path).to_crs(7755)
+        nh = national_highways_only(gpd.read_file(nh_path)).to_crs(7755)  # no routing links
         p_gdf = gpd.GeoDataFrame(
             plazas_df,
             geometry=gpd.points_from_xy(plazas_df["longitude"], plazas_df["latitude"]),

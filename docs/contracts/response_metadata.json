@@ -1,10 +1,10 @@
 {
-  "api_version": "2.2.0",
-  "package_version": "2.2.0",
+  "api_version": "2.3.0",
+  "package_version": "2.3.0",
   "model_version": "phase1-decision-workbench",
   "data_version": "2026.11",
   "generated_at_utc": "2026-08-29T12:00:00Z",
-  "road_network_vintage": "2026-08",
+  "road_network_vintage": "2026-08 (gap fill 2026-12)",
   "port_capacity_vintage": "FY 2019-20 to FY 2023-24",
   "population_vintage": "Census 2011 geometrically allocated to 780 current districts (LGD codes)",
   "assumptions_url": "https://github.com/subhams07/gisindia4logistics/blob/main/docs/model_assumptions.md",

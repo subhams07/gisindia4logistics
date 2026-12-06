@@ -34,7 +34,7 @@ def config():
     from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA
     return dict(units=dict(distance="km", time="hours", cost="INR/tonne"),
         objectives=dict(hub_selection="minimum_lmv_time", snap="closest_compatible", distance="time_predecessor_path"),
-        speeds=dict(motorway=90., trunk=70., primary=55., default=50.), feeder_speed_kmh=35.,
+        speeds=dict(motorway=90., trunk=70., primary=55., secondary=45., tertiary=35., default=50.), feeder_speed_kmh=35.,
         snap_limit_km=150., lmv_factor=1., chunk_size=32, thresholds_hours=dict(major_port=[4., 8., 12., 24.], mmlp=[4., 8., 12.]),
         buffer_m=8000., simplify_m=500., alpha=.85, beta=1.65, capacities={name: cap for name, cap in PORT_MATRIX_DATA.values()},
         freight_parameters=asdict(FreightCostParameters()))
@@ -391,7 +391,7 @@ def test_manifest_thresholds_not_blind_defaults(bundle):
 @pytest.mark.parametrize("fast", [True, False])
 def test_actual_graph_wrapper_registration_only_full(bundle, monkeypatch, fast):
     source, root, cache, _ = bundle
-    names = ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_villages", "audit_analysis", "audit_roads", "audit_producers_fast"]
+    names = ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_villages", "audit_analysis", "audit_roads", "audit_producers_fast", "audit_route_detours"]
     for name in names:
         monkeypatch.setattr(audit, name, lambda *args, **kwargs: None)
     results = audit.AuditRunner(fast=fast, source_root=source, artifact_root=root, cache_dir=cache).run()
@@ -1354,7 +1354,7 @@ def test_n1c_legacy_availability_for_a_real_version_one_sidecar(bundle):
 @pytest.mark.parametrize("fast", [True, False])
 def test_n1c_public_wrapper_registers_coverage_only_in_the_full_run_and_last(bundle, monkeypatch, fast):
     source, root, cache, _ = bundle
-    for name in ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_villages", "audit_analysis", "audit_roads", "audit_producers_fast"]:
+    for name in ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_villages", "audit_analysis", "audit_roads", "audit_producers_fast", "audit_route_detours"]:
         monkeypatch.setattr(audit, name, lambda *args, **kwargs: None)
     results = audit.AuditRunner(fast=fast, source_root=source, artifact_root=root, cache_dir=cache).run()
     datasets = [r["dataset"] for r in results]

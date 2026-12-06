@@ -34,7 +34,7 @@ import pyproj
 import shapely
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
-from standardize import DATA_DIR  # noqa: E402
+from standardize import DATA_DIR, national_highways_only  # noqa: E402
 
 ANALYSIS_DIR = DATA_DIR / "analysis"
 DISTRICTS_PATH = DATA_DIR / "administrative" / "india_districts_lgd.parquet"
@@ -190,7 +190,7 @@ def load_facilities(kinds: list[str]) -> dict[str, gpd.GeoDataFrame]:
             continue
         if path.suffix == ".geojson":
             if _ROADS_CACHE is None:
-                _ROADS_CACHE = gpd.read_file(path)
+                _ROADS_CACHE = national_highways_only(gpd.read_file(path))  # no routing links
             if kind == "nh":
                 gdf = _ROADS_CACHE.copy()
                 gdf["fac_name"] = gdf["nh"].fillna(gdf["name"]).fillna("NH")

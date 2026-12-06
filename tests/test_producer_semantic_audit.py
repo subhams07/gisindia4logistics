@@ -25,7 +25,7 @@ def test_semantic_coercion_order_nullmask():
 @pytest.mark.parametrize("fast", [True, False])
 def test_registration_roots_and_report_separation(tmp_path, monkeypatch, fast):
     seen = []
-    names = ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_villages", "audit_analysis", "audit_roads", "audit_producers_fast", "audit_producers_full"]
+    names = ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_villages", "audit_analysis", "audit_roads", "audit_producers_fast", "audit_route_detours", "audit_producers_full"]
     for name in names:
         def spy(*args, _name=name, **kwargs):
             seen.append((_name, args, kwargs))
@@ -41,6 +41,7 @@ def test_registration_roots_and_report_separation(tmp_path, monkeypatch, fast):
     calls = {n: (args, kw) for n, args, kw in seen}
     assert calls["audit_roads"] == ((source,), {"fast": fast})
     assert calls["audit_producers_fast"] == ((artifacts,), {})
+    assert calls["audit_route_detours"] == ((artifacts, source), {})
     assert ("audit_producers_full" in calls) is not fast
     if not fast:
         assert calls["audit_producers_full"] == ((source, artifacts, cache), {})
@@ -51,7 +52,7 @@ def test_registration_roots_and_report_separation(tmp_path, monkeypatch, fast):
 
 
 def test_parallel_result_sinks(tmp_path, monkeypatch):
-    names = ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_roads", "audit_producers_fast"]
+    names = ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_roads", "audit_producers_fast", "audit_route_detours"]
     for name in names:
         monkeypatch.setattr(audit, name, lambda *a, **k: audit.check("synthetic", "one", "FAIL", True))
     runners = [audit.AuditRunner(fast=True, source_root=tmp_path / str(i)) for i in range(2)]
@@ -229,7 +230,7 @@ def test_roads_fast_preferred_parquet_metadata(tmp_path, monkeypatch):
 
 
 def test_required_manifest_registration(tmp_path, monkeypatch):
-    for name in ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_roads", "audit_producers_fast"]:
+    for name in ["audit_boundaries", "audit_rail", "audit_hubs", "audit_freight", "audit_demographics", "audit_geoparquet", "audit_catalog", "check_baseline", "audit_roads", "audit_producers_fast", "audit_route_detours"]:
         monkeypatch.setattr(audit, name, lambda *a, **k: None)
     runner = audit.AuditRunner(fast=True, source_root=tmp_path, require_manifest=True)
     assert runner.run()[0]["status"] == "FAIL"
@@ -316,7 +317,7 @@ def test_nondefault_manifest_freight_parameters_explicit(semantic_bundle, tmp_pa
     frame.to_csv(path, index=False)
     config = {"units": {"distance": "km", "time": "hours", "cost": "INR/tonne"},
               "objectives": {"hub_selection": "minimum_lmv_time", "snap": "closest_compatible", "distance": "time_predecessor_path"},
-              "speeds": {"motorway": 90., "trunk": 70., "primary": 55., "default": 50.},
+              "speeds": {"motorway": 90., "trunk": 70., "primary": 55., "secondary": 45., "tertiary": 35., "default": 50.},
               "feeder_speed_kmh": 35., "snap_limit_km": 150., "lmv_factor": 1., "chunk_size": 32,
               "thresholds_hours": {"major_port": [4., 8., 12., 24.], "mmlp": [4., 8., 12.]},
               "buffer_m": 8000., "simplify_m": 500., "alpha": .85, "beta": 1.65,
@@ -391,7 +392,7 @@ def valid_config(alpha=.85, beta=1.65, capacities=None):
     from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA
     return {"units": {"distance": "km", "time": "hours", "cost": "INR/tonne"},
             "objectives": {"hub_selection": "minimum_lmv_time", "snap": "closest_compatible", "distance": "time_predecessor_path"},
-            "speeds": {"motorway": 90., "trunk": 70., "primary": 55., "default": 50.},
+            "speeds": {"motorway": 90., "trunk": 70., "primary": 55., "secondary": 45., "tertiary": 35., "default": 50.},
             "feeder_speed_kmh": 35., "snap_limit_km": 150., "lmv_factor": 1., "chunk_size": 32,
             "thresholds_hours": {"major_port": [4., 8., 12., 24.], "mmlp": [4., 8., 12.]},
             "buffer_m": 8000., "simplify_m": 500., "alpha": alpha, "beta": beta,

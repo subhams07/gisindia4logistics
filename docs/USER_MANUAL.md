@@ -102,8 +102,10 @@ haryana_villages_gdf = gpd.read_parquet("data/administrative/villages_parquet/ha
 
 ### 3.2 Loading Highway Network & Toll Plazas
 ```python
-# Load 141,990 National Highway segments (~634 NH routes)
+# Load 141,990 National Highway segments (~634 NH routes); rows with gap_fill are routing-only
+# additions (NH stretches the 2026-08 snapshot lacks, links of real roads that join the graph)
 nh_gdf = gpd.read_parquet("data/roads/india_nh_network.parquet")
+nh_gdf = nh_gdf[~nh_gdf["gap_fill"]]
 
 # Filter NH-48 (Delhi-Mumbai-Chennai Golden Quadrilateral corridor)
 nh48_gdf = nh_gdf[nh_gdf["ref"].str.contains("NH48", na=False)]
@@ -395,7 +397,7 @@ Every tool has a display title and annotations (all read-only except the two map
 
 Locations in route tools are objects: `{"type": "district", "district": "Pune", "state": "Maharashtra"}` (or `"district_code": 490`), `{"type": "hub", "hub_type": "port", "name": "JNPT"}` (or `"code": "INNSA"`), or `{"type": "coordinate", "latitude": 18.52, "longitude": 73.86}`.
 
-**Caveats in results.** A modelled road distance more than 3x the straight line and over 100 km longer carries a `caveat` (`long_detour: ...`), in rankings, comparisons, port options and the distance matrix. It marks hills, water, the Siliguri corridor, or a gap in the highway graph (North Goa to Mormugao: 546 km modelled for 22 km straight); treat the figure as indicative.
+**Caveats in results.** A modelled road distance more than 3x the straight line and over 100 km longer carries a `caveat` (`long_detour: ...`), in rankings, comparisons, port options and the distance matrix. It marks hills, water, the Siliguri corridor, or a limit of the strategic graph (Kottayam to Cochin needs state roads); treat the figure as indicative. Every such route in the published tables is listed with a reason in `docs/review/nh_long_detours.csv`; 2.3.0 closed most of the graph's gaps (North Goa to Mormugao went from 546 km modelled to 51 km).
 
 **Errors.** Every failure keeps the fixed contract in the first content block (`{"status", "code", "message"}`); when the server knows what to fix, a second block starts with `Hint:` (for example `districts: List should have at least 2 items` or `Unknown state or UT. Use gis_search_places to find the exact name or LGD code.`). Hints name fields and rules, never echo submitted values.
 

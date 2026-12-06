@@ -4,6 +4,32 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-06
+
+Highway graph release: the routing graph behind every drive time and road distance now closes the gaps that made modelled routes detour for hundreds of kilometres (North Goa to Mormugao was 546 km for 22 km straight; it is 51 km). Stage 4 run `linux-2026-12-06-run13`. Data version `2026.12`.
+
+### Added — gap filling (`scripts/fetch/fill_nh_gaps.py`)
+
+The NH layer keeps OSM ways whose `ref` names an NH (2026-08 snapshot). Bridges without the ref (the Zuari bridge of NH66), stretches tagged with another ref (NH66 at the Kerala–Tamil Nadu border runs on ways tagged MDR928 and M928), NHs mapped since the snapshot and unnumbered trunk and primary roads left the graph in 413 pieces. From an OSM India extract of 2026-12 (download.openstreetmap.fr), the script appends `gap_fill` rows to `data/roads/india_nh_network.{geojson,parquet}`:
+
+- **801 NH stretches** (1,427 km) the snapshot lacks: NH-referenced ways more than 150 m (median) from every layer line. Nearer uncovered ways (8,700 km, the other carriageway or a redrawn line) are left out.
+- **4,217 links** joining the graph's loose ends (nodes with one physical neighbour) to graph nodes that are close in a straight line but far, or unreachable, on the graph (more than 5x the straight line and 5 km): **2,637 local links** within 5 km on any main road (motorway to tertiary, at most 2x the straight line or +2 km, 10 km), and **1,580 major-road links** within 30 km on motorway, trunk and primary roads only (at most 1.5x or +3 km, 45 km). Only real roads that join the two points are added, so nothing crosses water without a bridge.
+- Rows keep the OSM way id, name, `ref` and class (slip roads take their road's class); `nh` comes only from the way's own ref, so a state road is never labelled an NH. About 17,500 km of road in 24,754 rows; the review list of every stretch and link is `docs/review/nh_gap_links.csv`.
+- Existing rows are byte-identical; re-running the script replaces the earlier `gap_fill` rows. Needs pyosmium for this script only.
+
+### Changed
+
+- **Routing graph**: 316,930 → 506,214 nodes, 413 → 61 connected pieces. Speeds gain `secondary` 45 km/h and `tertiary` 35 km/h (links only; NH rows are motorway, trunk or primary); the Stage 4 manifest's fixed speeds follow.
+- **Stage 4** (run13 against run12): districts with a long detour to their nearest facility 188 → 68 (pairs 346 → 125). Median drive time to the nearest port 12.44 → 10.40 h, ICD 3.72 → 3.00 h, MMLP 5.18 → 4.00 h, air cargo 4.57 → 3.51 h, cargo terminal 3.11 → 2.54 h; 8,894 of 9,360 port-matrix cells faster by more than 0.1 h. Examples: Alappuzha to Cochin 303 → 75 km, Chengalpattu to Chennai 334 → 79 km, Kancheepuram to Chennai 298 → 88 km, Nellore to Krishnapatnam 294 → 116 km, Narmada to Hazira 535 → 212 km.
+- **Slower in 22 districts** (63 district–facility pairs by more than 0.3 h): Stage 4 connects a district to the nearest node of each separate network piece, which let some districts reach a cut-off piece directly; once the pieces join elsewhere, a gap the method cannot close shows. Largest: Tawang, West Kameng and Bichom (up to +6 h; the Bhalukpong–Bomdila road is primary without an NH ref in OSM and has no loose end to start from), Ujjain (+5 h to the NH752D expressway), Mandsaur (+3.5 h), Mangan (+1.6 h). They are in the backlog.
+- **What counts as a National Highway**: village distance to an NH and the expressway layer (`nearest_facility.py`), Stage 4 expressway targets, the audit's oracle and the toll fetcher's NH numbers skip `gap_fill` rows (`standardize.national_highways_only`); village access tables are unchanged.
+- Long-detour caveat text: "a road missing from the strategic highway graph" instead of "a gap in the highway graph".
+
+### Added — audit
+
+- `audit_route_detours`: every district whose route to its nearest facility is over 3x the straight line and more than 100 km longer (the MCP caveat rule) must be in `docs/review/nh_long_detours.csv` with a reason; a new one fails the audit, a resolved one warns. `scripts/audit/review_long_detours.py` writes the list with evidence: the shortest route on the full OSM road network (motorway to tertiary) from the same district point. Of 125 routes, 55 are **real** (the full network is no more than 20% shorter: Mizoram and Tripura via the Siliguri corridor, Ladakh, Manipur), 59 are **network** (state and district roads would shorten them, e.g. Kottayam to Cochin) and 11 are **unverified** (no full-network route found from the district point).
+- NH layer checks: link rows carry a main road class, an OSM way id and an `nh` from their own ref; a layer with link rows needs the reviewed detour list.
+
 ## [2.2.0] - 2026-12-06
 
 MCP analysis release: 13 new tools (23 in all) that reach the national tables the server already had, plus server instructions, resources, prompts, tool titles, input-error hints, and a caveat on modelled routes much longer than the straight line. The evaluation behind it is `docs/review/mcp_evaluation_2026-12.md`. Existing tools keep their names and arguments. Stage 4 run `linux-2026-12-06-run12` (closure files changed: `server/models/phase1.py` and the version); its seven artifacts are identical to run11. Data version stays `2026.11`.

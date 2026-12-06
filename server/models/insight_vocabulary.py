@@ -49,7 +49,7 @@ PLACE_TYPES = ("any", "state", "district", "sub_district", "village", "facility"
 ISOCHRONE_HOURS = (4.0, 8.0, 12.0, 24.0)
 
 # A modelled route this much longer than the straight line is real (hills, water, the Siliguri corridor) or
-# a gap in the highway graph that forces a detour; either way the figure gets a caveat.
+# a road missing from the strategic highway graph; either way the figure gets a caveat.
 DETOUR_RATIO = 3.0
 DETOUR_MIN_EXTRA_KM = 100.0
 

@@ -384,7 +384,7 @@ def detour_caveat(road_km: Any, straight_km: Any) -> Optional[str]:
     road, straight = float(road), float(straight)
     if road > DETOUR_RATIO * straight and road - straight > DETOUR_MIN_EXTRA_KM:
         return (f"long_detour: the modelled road route ({road:,.0f} km) is {road / straight:.1f}x the straight "
-                f"line ({straight:,.0f} km); terrain, water, a border or a gap in the highway graph. "
+                f"line ({straight:,.0f} km); terrain, water, a border or a road missing from the strategic highway graph. "
                 "Treat as indicative.")
     return None
 

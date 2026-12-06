@@ -157,7 +157,10 @@ def _load_hubs(root, nh, sources):
                 major_ports.append((slot, _port_key(row[name_col])))
     invalid["expressway"] = 0
     if "highway" in nh:
-        for source_order, (_, row) in enumerate(nh.loc[nh.highway == "motorway"].iterrows()):
+        motorway = nh.highway == "motorway"
+        if "gap_fill" in nh:  # routing links (fill_nh_gaps.py) are not expressways
+            motorway &= ~nh["gap_fill"].eq(True).fillna(False).astype(bool)
+        for source_order, (_, row) in enumerate(nh.loc[motorway].iterrows()):
             geom = row.geometry
             if geom is None or geom.is_empty or not geom.is_valid:
                 invalid["expressway"] += 1

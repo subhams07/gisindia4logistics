@@ -217,19 +217,23 @@ datasets:
     + coordinate rounding
 - name: National Highway network (numbered)
   category: roads
-  description: All OSM ways with clean NH route refs (~142k segments, 634 routes)
+  description: "All OSM ways with clean NH route refs (~142k segments, 634 routes), plus 24,754 gap_fill rows
+    for the routing graph: 801 NH stretches the 2026-08 snapshot lacks and 4,217 links of real OSM roads
+    (bridges without an NH ref, slip roads, unnumbered trunk and primary roads) that join its loose ends"
   provider: OpenStreetMap contributors
   source_url: https://www.openstreetmap.org
   license: ODbL
-  vintage: 2026-08 snapshot
+  vintage: "2026-08 snapshot (NH routes); 2026-12 extract (gap_fill links)"
   resolution: national
   access: committed
   path: data/roads/india_nh_network.geojson
-  fetch_script: scripts/fetch/fetch_nh_network.py
+  fetch_script: scripts/fetch/fetch_nh_network.py; scripts/fetch/fill_nh_gaps.py
   quality_status: verified
-  quality_notes: 141,990 segments, 634 distinct routes, refs normalized (Old NH prefixes, junk dropped);
+  quality_notes: "141,990 NH segments, 634 distinct routes, refs normalized (Old NH prefixes, junk dropped);
     NH44/NH27/NH48 correctly the longest; summed length overcounts official ~146k km because dual carriageways
-    are separate ways — use for geometry/routing, not length statistics
+    are separate ways — use for geometry/routing, not length statistics. gap_fill rows (~17,500 km) are for
+    routing only (nh from their own ref, often blank; review list docs/review/nh_gap_links.csv): anything
+    that means a National Highway (village distance to an NH, expressways, toll NH numbers) skips them."
 - name: Clustered OSM Toll Locations (not an official plaza register)
   category: roads
   description: 1,585 clustered toll plazas across India with a stable toll_id, representative OSM element id (osm_node_id), NH number, LGD district join, coordinates, booth counts and a per-row OSM URL
