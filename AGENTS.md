@@ -28,7 +28,7 @@ datasets produced by fetch scripts.
 | States + districts (2011) | joins to Census tables | 36 / 640 | DataMeet maps | CC BY 4.0 |
 | Villages | polygons, all 36 states/UTs (GeoJSON + Parquet) | 658,248 | Survey of India (27 via SoI portal, 9 via NWDP) | SoI public data (attributed) / GODL (NWDP) |
 | Talukas (OSM sample) | Pune district | 14 | OSM | ODbL |
-| Roads — NH network | numbered NH routes | 141,990 segments | OSM/Overpass | ODbL |
+| Roads — NH network | numbered NH routes + `gap_fill` routing rows (Phase AC) | 141,990 segments + 24,754 | OSM/Overpass + 2026-12 extract | ODbL |
 | Toll plazas | clustered OSM toll points (`toll_id`, `osm_node_id`, per-row OSM URL) | 1,585 | OSM | ODbL |
 | Rail stations | codes/names/coords; state from polygons (`source_state` kept; 2 international `DSN`/`DHCA` excluded) | 8,697 | DataMeet railways (2016) | none declared (reference) |
 | Station categories | NSG1-6 (+P variants) | 5,938 | community (railway-stations-classification.pages.dev) | unclear — flagged |
@@ -878,13 +878,41 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
       `tests/test_mcp_transport_regressions.py`, `test_server.py`,
       `test_mcp_http.py` and `test_mcp_sharing_improvements.py`.
 
+### Phase AC: release 2.3.0 — highway graph gaps (2026-12-06)
+64. `scripts/fetch/fill_nh_gaps.py` appends `gap_fill` rows to the NH layer from an OSM India extract
+    (2026-12, download.openstreetmap.fr; Overpass mirrors and Geofabrik were unreachable from the cloud
+    session, api.openstreetmap.org was): 801 NH stretches the 2026-08 snapshot lacks and 4,217 links of
+    real roads joining loose ends of the graph (2,637 local within 5 km on any main road, 1,580 major
+    within 30 km on motorway/trunk/primary). Graph 316,930 → 506,214 nodes, 413 → 61 pieces; long
+    detours 188 → 68 districts (Stage 4 run `linux-2026-12-06-run13`, data version 2026.12).
+    `audit_route_detours` fails on any long detour missing from `docs/review/nh_long_detours.csv`
+    (written with full-network evidence by `scripts/audit/review_long_detours.py`). Rules:
+    - `gap_fill` rows are routing-only: anything that means "a National Highway" (village distance to
+      an NH, expressways, toll NH numbers, Stage 4 expressway targets, the oracle) goes through
+      `standardize.national_highways_only`. Their `nh` comes only from their own OSM ref.
+    - Re-run order after a new extract: `fill_nh_gaps.py` → `stage4_generate` → publish →
+      `review_long_detours.py` → `audit_all.py --update-baseline` → national audit.
+    - Uncovered NH-referenced ways within ~150 m of the layer are the other carriageway or a redrawn
+      line (8,700 km of them); adding them blew the graph up with loose ends. Keep FAR_M.
+    - Match graph nodes to OSM nodes by nearest node (12 m), not by snapping cell: the layer's 1 m
+      rounding moves ~15% of nodes into the next 15 m cell. Links end on the graph's own node
+      (cell centre), so they always attach.
+    - Merging pieces can make a district slower: Stage 4 connects a district to the nearest node of
+      each separate piece, so a cut-off piece could be reached directly before. 22 districts got
+      slower (Tawang/West Kameng/Bichom up to +6 h: Bhalukpong–Bomdila is primary without an NH ref
+      and has no loose end to start from). Compare run against run before publishing.
+    - scipy `dijkstra` with many sources returns a dense matrix: batch sources (100) on 300k+ nodes.
+
 ## Enhancement backlog (suggested next steps)
 
 - Per-state GeoPackage bundles (boundaries + villages + analysis layers, one
   file per state) for QGIS users (Initiative 5).
-- Close the NH graph gaps behind the long-detour caveats (Goa NH66/NH748,
-  Kerala NH66, Chennai, Nellore, Narmada): add the missing links from OSM,
-  add an audit check on road/straight ratios, regenerate Stage 4.
+- Highway graph, after 2.3.0: (a) shortcuts where no loose end exists (Bhalukpong–Bomdila for
+  Tawang/West Kameng/Bichom; NH752D near Ujjain and Mandsaur; Mangan) — a search from junction
+  nodes, not only loose ends; (b) state highways for the 59 "network" detours in
+  `docs/review/nh_long_detours.csv` (Kottayam to Cochin); (c) refresh the NH snapshot itself from
+  a current extract and fold the 801 NH stretches into the NH rows (village NH distances then need
+  regenerating).
 - REST and SDK routes for the 2.2.0 analysis tools (thin routers over
   `logistics_insights`); catchment maps (tables and district
   choropleths exist since 2.2.0).

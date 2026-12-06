@@ -95,7 +95,7 @@ listing, ranking, port options and catchments under 0.1 s.
 
 | Proposal | Why not now | Suggested approach |
 |---|---|---|
-| Fix the highway-graph gaps behind the long detours | A Stage 4 producer change with national regeneration and its own validation; outside an MCP release | Audit check on road/straight ratios per facility; bridge or add the missing NH links (Goa NH66/NH748, Kerala NH66, Chennai NH32/NH48, Nellore) from OSM; rerun Stage 4 and compare |
+| Fix the highway-graph gaps behind the long detours | Done in 2.3.0 (`scripts/fetch/fill_nh_gaps.py`, Stage 4 run13): long-detour districts 188 → 68; the rest are reviewed in `docs/review/nh_long_detours.csv` and enforced by the audit | Remaining: state highways (Kottayam to Cochin) and shortcuts with no loose end (Bhalukpong–Bomdila) |
 | `structuredContent` and `outputSchema` | Several clients pass both the text block and the structured copy to the model, doubling every answer's tokens; without an output schema there is little gain | Add once clients prefer `structuredContent`; start with the Phase 1 response models as output schemas |
 | Official NHAI toll tariffs | No open, licensed national tariff table | Keep modelled rates; add per-plaza tariffs only from a source with clear terms |
 | Door-to-door road routing | Needs the full OSM road network and a routing engine (OSRM or Valhalla), not the strategic NH graph | Separate service; keep the NH graph for national comparisons |

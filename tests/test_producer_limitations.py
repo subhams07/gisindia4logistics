@@ -25,7 +25,7 @@ def configuration():
     from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA
     return {"units": {"distance": "km", "time": "hours", "cost": "INR/tonne"},
             "objectives": {"hub_selection": "minimum_lmv_time", "snap": "closest_compatible", "distance": "time_predecessor_path"},
-            "speeds": {"motorway": 90., "trunk": 70., "primary": 55., "default": 50.},
+            "speeds": {"motorway": 90., "trunk": 70., "primary": 55., "secondary": 45., "tertiary": 35., "default": 50.},
             "feeder_speed_kmh": 35., "snap_limit_km": 150., "lmv_factor": 1.,
             "chunk_size": 32, "thresholds_hours": {"major_port": [4., 8., 12., 24.], "mmlp": [4., 8., 12.]}, "buffer_m": 8000., "simplify_m": 500.,
             "alpha": .85, "beta": 1.65, "capacities": {name: cap for name, cap in PORT_MATRIX_DATA.values()},

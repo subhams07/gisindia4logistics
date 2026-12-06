@@ -247,23 +247,29 @@ def test_list_facilities_filters(store):
 
 
 def test_rank_flags_long_detours(store):
-    ranked = payload(call("gis_rank_districts", {"metric": "port_drive_time_hours", "state": "Goa", "limit": 5}))
-    rows = {r["district"]: r for r in ranked["districts"]}
-    assert set(rows) == {"NORTH GOA", "SOUTH GOA", "KUSHAVATI"}
-    assert rows["NORTH GOA"]["caveat"].startswith("long_detour:") and "caveat" not in rows["SOUTH GOA"]
+    # Tripura reaches its nearest port (Kolkata) through the Siliguri corridor: a real long detour
+    ranked = payload(call("gis_rank_districts", {"metric": "port_drive_time_hours", "state": "Tripura", "limit": 8}))
+    assert len(ranked["districts"]) == 8
+    assert all(r["caveat"].startswith("long_detour:") for r in ranked["districts"])
     assert any("carry a 'caveat'" in note for note in ranked["notes"])
+    # Goa's gap (NH66 over the Zuari bridge has no ref in OSM) was closed in 2.3.0: no caveat any more
+    goa = payload(call("gis_rank_districts", {"metric": "port_drive_time_hours", "state": "Goa", "limit": 5}))
+    rows = {r["district"]: r for r in goa["districts"]}
+    assert set(rows) == {"NORTH GOA", "SOUTH GOA", "KUSHAVATI"}
+    assert not any("caveat" in r for r in rows.values())
+    assert not any("carry a 'caveat'" in note for note in goa["notes"])
 
 
 def test_compare_districts_contract(store):
     result = payload(call("gis_compare_districts", {"districts": [
-        {"district": "Pune", "state": "Maharashtra"}, {"district_code": 484}, {"district": "North Goa", "state": "Goa"}]}))
+        {"district": "Pune", "state": "Maharashtra"}, {"district_code": 484}, {"district": "West Tripura", "state": "Tripura"}]}))
     assert result["cohort_size"] == 3 and abs(sum(result["weights_used"].values()) - 1) < 1e-9
-    assert {d["district"] for d in result["districts"]} == {"PUNE", "NAGPUR", "NORTH GOA"}   # 484 is Nagpur in LGD
+    assert {d["district"] for d in result["districts"]} == {"PUNE", "NAGPUR", "WEST TRIPURA"}   # 484 is Nagpur in LGD
     assert [d["rank"] for d in result["districts"]] == [1, 2, 3]
     scores = [d["overall_score"] for d in result["districts"]]
     assert scores == sorted(scores, reverse=True) and all(0 <= s <= 100 for s in scores)
-    goa = next(d for d in result["districts"] if d["district"] == "NORTH GOA")
-    port = next(m for m in goa["metrics"] if m["metric"] == "port_drive_time_hours")
+    tripura = next(d for d in result["districts"] if d["district"] == "WEST TRIPURA")
+    port = next(m for m in tripura["metrics"] if m["metric"] == "port_drive_time_hours")
     assert port["caveat"].startswith("long_detour:")
     duplicate = call("gis_compare_districts", {"districts": [{"district_code": 484}, {"district": "Nagpur"}]})
     assert "listed twice" in duplicate["content"][1]["text"]
@@ -272,7 +278,8 @@ def test_compare_districts_contract(store):
 def test_port_options_and_catchment(store):
     goa = payload(call("gis_get_port_options", {"district": "North Goa", "state": "Goa"}))
     assert len(goa["major_ports_by_drive_time"]) == 12
-    assert goa["nearest_port_any"]["port"] == "Mormugao Port" and "caveat" in goa["nearest_port_any"]
+    assert goa["nearest_port_any"]["port"] == "Mormugao Port" and "caveat" not in goa["nearest_port_any"]
+    assert goa["nearest_port_any"]["road_distance_km"] < 60          # 546 km before the 2.3.0 gap fill
     times = [p["drive_time_hours"] for p in goa["major_ports_by_drive_time"]]
     assert times == sorted(times)
     jnpt = payload(call("gis_get_facility_catchment", {"facility": "INNSA", "max_hours": 6}))
@@ -309,13 +316,13 @@ def test_nearest_facilities_filter(store):
 
 def test_distance_matrix_flags_and_isolates_failures(store):
     result = payload(call("gis_distance_matrix", {
-        "origins": [{"type": "district", "district": "North Goa", "state": "Goa"},
+        "origins": [{"type": "district", "district": "West Tripura", "state": "Tripura"},
                     {"type": "coordinate", "latitude": 11.62, "longitude": 92.73}],   # Port Blair: no road route
-        "destinations": [{"type": "hub", "hub_type": "port", "name": "Mormugao Port"}]}))
-    goa, island = result["pairs"]
-    assert goa["straight_line_km"] < 40 and goa["caveat"].startswith("long_detour:")
+        "destinations": [{"type": "hub", "hub_type": "port", "code": "INCCU"}]}))
+    tripura, island = result["pairs"]
+    assert tripura["straight_line_km"] < 400 and tripura["caveat"].startswith("long_detour:")   # via Siliguri
     assert island["error"]["status"] == 422 and "distance_km" not in island
-    assert result["nearest_origin_by_destination"][0]["origin"] == goa["origin"]
+    assert result["nearest_origin_by_destination"][0]["origin"] == tripura["origin"]
 
 
 def test_route_toll_plazas_are_ordered_and_modelled(store):
@@ -381,7 +388,9 @@ def test_district_map_over_both_transports(store, monkeypatch, tmp_path):
     path = Path(json.loads(local["content"][0]["text"])["outputs"]["png_map_path"])
     assert path.is_file() and path.parent == tmp_path / "maps"
     assert [b["type"] for b in local["content"]] == ["text", "image"]
-    assert json.loads(local["content"][0]["text"])["caveats"]["long_detour_districts"] == 1
+    assert "caveats" not in json.loads(local["content"][0]["text"])           # Goa's gap closed in 2.3.0
+    tripura = call("gis_plot_district_map", {"metric": "port_drive_time_hours", "state": "Tripura"})
+    assert json.loads(tripura["content"][0]["text"])["caveats"]["long_detour_districts"] == 8
 
 
 def test_village_map_carries_the_boundary_disclaimer():

@@ -345,7 +345,7 @@ def _category_columns(kind):
 
 
 def _expressway_hubs(nh):
-    """Motorway-row midpoints from the selected projected highway frame, in source order.
+    """Motorway-row midpoints (gap-fill links excluded) from the selected projected highway frame, in source order.
 
     Invalid/empty geometries are skipped (their enumeration index is kept); the name is the existing
     name, else "NE " + nh, else "Expressway".
@@ -353,7 +353,10 @@ def _expressway_hubs(nh):
     hubs = []
     if "highway" not in nh:
         return hubs
-    for order, (_, row) in enumerate(nh.loc[nh.highway == "motorway"].iterrows()):
+    motorway = nh.highway == "motorway"
+    if "gap_fill" in nh:  # routing links (fill_nh_gaps.py) are not expressways
+        motorway &= ~nh["gap_fill"].eq(True).fillna(False).astype(bool)
+    for order, (_, row) in enumerate(nh.loc[motorway].iterrows()):
         geometry = row.geometry
         if not hasattr(geometry, "is_empty") or geometry.is_empty or not geometry.is_valid:  # Missing (None/NaN), empty or invalid.
             continue

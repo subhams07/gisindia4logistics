@@ -110,7 +110,8 @@ def validate_config(config):
     fixed = {"units": {"distance": "km", "time": "hours", "cost": "INR/tonne"},
              "objectives": {"hub_selection": "minimum_lmv_time", "snap": "closest_compatible",
                             "distance": "time_predecessor_path"},
-             "speeds": {"motorway": 90.0, "trunk": 70.0, "primary": 55.0, "default": 50.0},
+             "speeds": {"motorway": 90.0, "trunk": 70.0, "primary": 55.0, "secondary": 45.0,
+                        "tertiary": 35.0, "default": 50.0},
              "feeder_speed_kmh": 35.0, "snap_limit_km": 150.0, "lmv_factor": 1.0,
              "chunk_size": 32, "buffer_m": 8000.0, "simplify_m": 500.0}
     for key, value in fixed.items():

@@ -100,7 +100,8 @@ candidates or add the state.
 - Village and facility distances are straight-line (geodesic). Drive times and road distances are modelled
   National Highway routes without congestion, port gates or border waits; not navigation.
 - A result with a `caveat` (`long_detour`) has a modelled route over 3x the straight line: hills, water, the
-  Siliguri corridor, or a gap in the highway graph. Repeat the caveat; do not present the figure as exact.
+  Siliguri corridor, or a limit of the strategic highway graph. Repeat the caveat; do not present the figure as
+  exact.
 - Tolls are modelled per-plaza rates, not NHAI or FASTag tariffs. Freight costs use illustrative parameters.
 - Port hinterlands come from an uncalibrated gravity model. Population is Census 2011 allocated to current
   districts.

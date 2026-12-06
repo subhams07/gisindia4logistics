@@ -27,7 +27,7 @@ from pyproj import Geod, Transformer
 LOGGER = logging.getLogger(__name__)
 
 PROJ_EPSG = 7755
-SPEEDS = {"motorway": 90.0, "trunk": 70.0, "primary": 55.0}
+SPEEDS = {"motorway": 90.0, "trunk": 70.0, "primary": 55.0, "secondary": 45.0, "tertiary": 35.0}
 DEFAULT_SPEED = 50.0
 BRIDGE_SPEED = 35.0
 BRIDGE_MAX_METERS = 350.0  # projected separation (~343-357 m on the ground)

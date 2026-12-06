@@ -136,6 +136,17 @@ def to_wgs84(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return gdf
 
 
+def national_highways_only(nh_gdf):
+    """Drop the routing links fill_nh_gaps.py added to the NH layer (rows with gap_fill true).
+
+    Those links (bridges without an NH ref, connecting state roads) belong in the
+    routing graph, not in anything that means "a National Highway".
+    """
+    if "gap_fill" not in nh_gdf.columns:
+        return nh_gdf
+    return nh_gdf[~nh_gdf["gap_fill"].eq(True).fillna(False).astype(bool)]
+
+
 def classify_osm_road(highway: str | None, ref: str | None) -> str | None:
     """Map OSM highway tag (+ ref) to Indian road classification."""
     if ref:

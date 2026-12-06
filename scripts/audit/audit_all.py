@@ -708,14 +708,33 @@ def audit_roads(source_root=DATA_DIR, *, fast=False):
     print("\n== roads ==")
     parquet = source_root / "roads" / "india_nh_network.parquet"
     if parquet.exists():
-        nh = pd.read_parquet(parquet, columns=["nh"]) if fast else gpd.read_parquet(parquet)
+        if fast:
+            import pyarrow.parquet as pq
+            present = set(pq.read_schema(parquet).names)
+            nh = pd.read_parquet(parquet, columns=[c for c in ("nh", "highway", "osm_id", "gap_fill") if c in present])
+        else:
+            nh = gpd.read_parquet(parquet)
     else:
         nh = gpd.read_file(source_root / "roads" / "india_nh_network.geojson", ignore_geometry=fast)
     if not fast:
         check("nh_network", "valid geometries", "FAIL", bool(nh.geometry.is_valid.all()))
-    bad_nh = (~nh.nh.str.fullmatch(r"(\d{1,4}[A-Z]?)(;\d{1,4}[A-Z]?)*", na=False)).sum()
+    links = nh["gap_fill"].eq(True).fillna(False).astype(bool) if "gap_fill" in nh.columns else pd.Series(False, index=nh.index)
+    nh_pattern = r"(\d{1,4}[A-Z]?)(;\d{1,4}[A-Z]?)*"
+    bad_nh = (~nh.nh[~links].str.fullmatch(nh_pattern, na=False)).sum()
     check("nh_network", "NH numbers clean", "FAIL", bad_nh == 0, f"{int(bad_nh)} odd values")
-    n_routes = nh.nh.str.split(";").explode().replace("", None).dropna().nunique()
+    # Routing links from fill_nh_gaps.py: real OSM roads; nh only from their own ref (may be blank).
+    link_rows = nh[links]
+    if len(link_rows):
+        check("nh_network", "gap-fill links come with the reviewed long-detour list", "FAIL",
+              detour_review_path(source_root).exists(), str(detour_review_path(source_root).name))
+    bad_link_nh = (~(link_rows.nh.fillna("").eq("") | link_rows.nh.str.fullmatch(nh_pattern, na=False))).sum()
+    if len(link_rows):
+        bad_link_class = (~link_rows.highway.isin(["motorway", "trunk", "primary", "secondary", "tertiary"])).sum()
+        bad_link_osm = (~(pd.to_numeric(link_rows.osm_id, errors="coerce") > 0)).sum()
+        check("nh_network", "gap-fill links: NH from own ref, main road class, OSM way id", "FAIL",
+              bad_link_nh + bad_link_class + bad_link_osm == 0,
+              f"{len(link_rows)} links; {int(bad_link_nh)} odd nh, {int(bad_link_class)} odd class, {int(bad_link_osm)} bad osm_id")
+    n_routes = nh.nh[~links].str.split(";").explode().replace("", None).dropna().nunique()
     check("nh_network", "500-800 distinct routes", "WARN", 500 <= n_routes <= 800, f"{n_routes}")
     pune = source_root / "roads" / "pune_sample_roads.geojson"
     check("pune_sample", "exists", "FAIL", pune.exists())
@@ -1364,6 +1383,60 @@ def _national_fast_checks(root, manifest):
     check(DISCLOSURE_DATASET, "sidecar format validation", "FAIL", not issues, "; ".join(issues))
 
 
+DETOUR_REVIEW = REPO_ROOT / "docs" / "review" / "nh_long_detours.csv"
+
+
+def detour_review_path(source_root) -> pathlib.Path:
+    """The reviewed long-detour list of a source tree (data/ -> docs/review/nh_long_detours.csv)."""
+    return pathlib.Path(source_root).parent / "docs" / "review" / DETOUR_REVIEW.name
+DETOUR_FACILITIES = ("rail_station", "freight_terminal", "port", "icd", "mmlp", "air_cargo", "icp",
+                     "toll_plaza", "expressway")
+
+
+def long_detours(summary: pd.DataFrame) -> pd.DataFrame:
+    """Districts whose modelled route to the nearest facility is over DETOUR_RATIO x the straight line
+    and more than DETOUR_MIN_EXTRA_KM longer: the rule behind the MCP tools' long_detour caveat."""
+    from server.models.insight_vocabulary import DETOUR_MIN_EXTRA_KM, DETOUR_RATIO
+    rows = []
+    for fac in DETOUR_FACILITIES:
+        road_col, straight_col = f"{fac}_road_distance_km", f"{fac}_straight_km"
+        if road_col not in summary.columns or straight_col not in summary.columns:
+            continue
+        road = pd.to_numeric(summary[road_col], errors="coerce")
+        straight = pd.to_numeric(summary[straight_col], errors="coerce")
+        hit = (straight > 0) & (road > DETOUR_RATIO * straight) & (road - straight > DETOUR_MIN_EXTRA_KM)
+        part = summary.loc[hit, ["state", "district"]].copy()
+        part["facility"] = fac
+        part["road_km"], part["straight_km"] = road[hit].round(1), straight[hit].round(1)
+        rows.append(part)
+    cols = ["state", "district", "facility", "road_km", "straight_km"]
+    return pd.concat(rows, ignore_index=True)[cols] if rows else pd.DataFrame(columns=cols)
+
+
+def audit_route_detours(artifact_root, source_root=DATA_DIR):
+    """A long modelled detour is either real (terrain, water, a border) or a limit of the strategic graph:
+    every one must be in docs/review/nh_long_detours.csv with a reason (scripts/audit/review_long_detours.py).
+    A source tree without the list (test fixtures) is skipped; audit_roads requires it once the network
+    carries gap-fill links."""
+    summary_path = pathlib.Path(artifact_root) / "nh_district_travel_time_summary.csv"
+    review_path = detour_review_path(source_root)
+    if not summary_path.exists() or not review_path.exists():
+        return
+    flagged = long_detours(pd.read_csv(summary_path))
+    review = pd.read_csv(review_path, dtype=str, keep_default_na=False)
+    key = ["state", "district", "facility"]
+    listed = set(map(tuple, review[key].to_numpy()))
+    reasons_ok = bool(review["reason"].str.strip().ne("").all()) if "reason" in review else False
+    check("route_detours", "every reviewed detour has a reason", "FAIL", reasons_ok)
+    unreviewed = [k for k in map(tuple, flagged[key].astype(str).to_numpy()) if k not in listed]
+    check("route_detours", "long detours (road > 3x straight, > 100 km longer) are all reviewed", "FAIL",
+          not unreviewed, f"{len(flagged)} flagged; unreviewed: " + "; ".join(" / ".join(k) for k in unreviewed[:5]))
+    current = set(map(tuple, flagged[key].astype(str).to_numpy()))
+    stale = [k for k in listed if k not in current]
+    check("route_detours", "reviewed list has no resolved entries", "WARN", not stale,
+          f"{len(stale)} no longer flagged" + (": " + "; ".join(" / ".join(k) for k in stale[:5]) if stale else ""))
+
+
 def audit_producers_fast(artifact_root, *, national=False):
     """No graph build or Dijkstra. All rows, both isochrones, strict metadata."""
     from scripts.analyze.producer_io import is_island_state
@@ -1900,7 +1973,8 @@ class AuditRunner:
             national = {"national": True} if self.national else {}
             calls += [(check_baseline, (self.source_root, self.artifact_root), {}),
                       (audit_roads, (self.source_root,), {"fast": self.fast}),
-                      (audit_producers_fast, (self.artifact_root,), dict(national))]
+                      (audit_producers_fast, (self.artifact_root,), dict(national)),
+                      (audit_route_detours, (self.artifact_root, self.source_root), {})]
             if not self.fast:
                 calls += [(audit_villages, (self.source_root,), {}), (audit_analysis, (self.source_root, self.artifact_root), {}),
                           (audit_producers_full, (self.source_root, self.artifact_root, self.cache_dir), dict(national))]

@@ -1,6 +1,6 @@
 # 🇮🇳 GISIndia4Logistics
 
-[![Version](https://img.shields.io/badge/version-2.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-blue.svg)](CHANGELOG.md)
 [![Hobby project](https://img.shields.io/badge/project-hobby%20%C2%B7%20as--is-lightgrey.svg)](#about-this-project)
 [![Python](https://img.shields.io/badge/python-3.11%20tested-blue.svg?logo=python)](pyproject.toml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
@@ -100,7 +100,7 @@ The licence column is an inventory, not a grant. [DATA_LICENSE.md](DATA_LICENSE.
 | 🏛️ **Districts** | 2024–25 administrative polygons | **780** | Survey of India ABDB | Survey of India public data (attributed; indicative) |
 | 🏛️ **Sub-districts** | Taluka/tehsil polygons | **6,636** | Survey of India ABDB | Survey of India public data (attributed; indicative) |
 | 🏡 **Villages** | LGD-coded village polygons | **658,248** in all 36 States/UTs (72,097 of them in the 9 border/NE States/UTs, via the National Water Data Portal) | Survey of India | Survey of India public data (attributed; indicative; NWDP files: government open data) |
-| 🛣️ **National Highways** | Topological network (motorway/trunk/primary) | **141,990 segments** | OpenStreetMap | ODbL |
+| 🛣️ **National Highways** | Topological network (motorway/trunk/primary), plus `gap_fill` routing rows (NH stretches the snapshot lacks, links of real roads joining it) | **141,990 segments** + 24,754 routing rows | OpenStreetMap | ODbL |
 | 🏷️ **Toll plazas** | Clustered OSM toll points (`toll_id`, `osm_node_id`, per-row OSM URL); not an NHAI register | **1,585** | OpenStreetMap | ODbL |
 | 🚂 **Railway stations** | 2016 base with zone/division enrichment & OSM coordinate cleanup (8,695 in India + 2 international) | **8,697** (5,938 category records) | DataMeet + community classification | Unclear; redistribution unresolved |
 | ⚡ **Dedicated Freight Corridors** | Surveyed OSM alignments for WDFC, EDFC and the Dadri–Khurja link (GeoJSON + GeoParquet) | **3 corridors, 54 stations** | OpenStreetMap / DFCCIL | ODbL / GODL-India |
@@ -312,7 +312,7 @@ The server also gives clients **instructions** (how to use the tools and what th
 ```python
 import geopandas as gpd, pandas as pd
 districts = gpd.read_file("data/administrative/india_districts_lgd.geojson")   # 780 districts
-nh = gpd.read_parquet("data/roads/india_nh_network.parquet")                    # 141,990 segments
+nh = gpd.read_parquet("data/roads/india_nh_network.parquet")                    # 141,990 NH segments + 24,754 gap_fill rows
 dfc = gpd.read_file("data/rail/dfc_network.geojson")                            # WDFC, EDFC, link
 ports = pd.read_csv("data/logistics_hubs/ports.csv")                            # lat/lon columns
 ```

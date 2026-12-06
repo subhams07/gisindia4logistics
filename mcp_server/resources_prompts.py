@@ -39,7 +39,7 @@ LIMITATIONS_MD = """\
 - Road distances and drive times come from a strategic National Highway graph (OpenStreetMap, class speeds, \
 no congestion, no turn restrictions, no port gates or border waits). They are not navigation.
 - A modelled route more than 3x the straight line (and over 100 km longer) carries a `caveat`: hills, water, \
-the Siliguri corridor, or a gap in the highway graph. Treat those figures as indicative.
+the Siliguri corridor, or a road missing from the strategic highway graph. Treat those figures as indicative.
 - Island districts (Andaman and Nicobar, Lakshadweep) have no mainland road routes.
 
 ## Tolls and costs
