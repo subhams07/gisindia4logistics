@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gisindia4logistics"
-version = "2.3.0"
+version = "2.4.0"
 description = "GISIndia4Logistics — Curated Geospatial Data, Multimodal Routing, and Freight Analytics Platform for India"
 readme = "README.md"
 authors = [
@@ -39,6 +39,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+fetch = [
+    "osmium>=4.0",  # scripts/fetch/osm_extract.py: the OSM extract behind the NH layer and gap fill
+]
 dev = [
     "pytest>=7.0.0",
     "black>=23.0.0",

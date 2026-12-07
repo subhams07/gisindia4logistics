@@ -102,8 +102,8 @@ haryana_villages_gdf = gpd.read_parquet("data/administrative/villages_parquet/ha
 
 ### 3.2 Loading Highway Network & Toll Plazas
 ```python
-# Load 141,990 National Highway segments (~634 NH routes); rows with gap_fill are routing-only
-# additions (NH stretches the 2026-08 snapshot lacks, links of real roads that join the graph)
+# Load 141,382 National Highway segments (641 NH and NE routes); rows with gap_fill are routing-only
+# additions (links of real roads that join the graph, corridor shortcuts)
 nh_gdf = gpd.read_parquet("data/roads/india_nh_network.parquet")
 nh_gdf = nh_gdf[~nh_gdf["gap_fill"]]
 

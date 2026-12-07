@@ -169,7 +169,7 @@ def _load_hubs(root, nh, sources):
             name = row.get("name")
             if pd.isna(name):
                 ref = row.get("nh")
-                name = "NE " + str(ref) if pd.notna(ref) else "Expressway"
+                name = (str(ref) if str(ref).startswith("NE") else "NE " + str(ref)) if pd.notna(ref) else "Expressway"
             usable = bool(np.isfinite([point.x, point.y]).all())
             if not usable:
                 invalid["expressway"] += 1

@@ -33,13 +33,11 @@ expressway layer) skip `gap_fill` rows; the routing graph uses them.
 The review list of every link goes to docs/review/nh_gap_links.csv (graph_km_before blank:
 no route within NH_LIMIT_KM on the graph before the link).
 
-Source: OpenStreetMap (ODbL), a country extract in PBF format, e.g.
-https://download.openstreetmap.fr/extracts/asia/india-latest.osm.pbf
-(Overpass, which fetch_nh_network.py uses, is too slow for the full road net).
-Needs pyosmium (`pip install osmium`), for this script only.
+Source: OpenStreetMap (ODbL), the India extract that osm_extract.py downloads and caches
+(download.openstreetmap.fr; Overpass cannot serve the full road network). Needs pyosmium.
 
 Usage:
-    python scripts/fetch/fill_nh_gaps.py --pbf data/raw/osm/india-latest.osm.pbf
+    python scripts/fetch/fill_nh_gaps.py            # downloads the extract on first use (osm_extract.py)
 Re-running replaces the earlier links (rows with gap_fill) rather than adding to them.
 """
 from __future__ import annotations
@@ -61,10 +59,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "clean"))
 sys.path.insert(0, str(ROOT / "scripts" / "fetch"))
 import graph_builder as gb  # noqa: E402
-from fetch_nh_network import nh_from_ref  # noqa: E402
+from fetch_nh_network import foreign_mask, nh_from_ref  # noqa: E402
 from standardize import DATA_DIR  # noqa: E402
+from osm_extract import ROAD_CLASSES, OsmRoads, ensure_extract, road_class  # noqa: E402,F401
 
-ROAD_CLASSES = ("motorway", "trunk", "primary", "secondary", "tertiary")
 MAJOR_CLASSES = ("motorway", "trunk", "primary")
 STRANDED_RATIO = 5.0
 STRANDED_EXTRA_KM = 5.0
@@ -79,6 +77,20 @@ TIERS = {
 }
 NH_LIMIT_KM = STRANDED_RATIO * max(t["radius_km"] for t in TIERS.values())  # graph search far enough to tell
 MAX_ROUNDS = 6
+# Corridor shortcuts: between pairs of origin/destination points (district points as Stage 4 takes them,
+# and the logistics hubs) at most max_straight_km apart, the shortest route on motorway, trunk, primary and
+# secondary roads (state highways are mostly primary or secondary in OSM) is compared with the graph's; when
+# the graph's is over `ratio` times longer and at least min_saving_km longer, the parts of the OSM route the
+# graph lacks are added. This reaches gaps no loose end points to (Bhalukpong-Bomdila) and the state roads
+# a strategic route needs (Kottayam-Ernakulam). Ratio 2: at 1.3 the step added ~70,600 km (most of the state
+# highway grid between district headquarters), at 1.5 ~45,000 km; at 2 it keeps the clear detours.
+SHORTCUT_CLASSES = ("motorway", "trunk", "primary", "secondary")
+SHORTCUT = dict(max_straight_km=150.0, ratio=2.0, min_saving_km=30.0, graph_limit_km=600.0, osm_limit_km=300.0)
+SHORTCUT_POINT_FILES = ("logistics_hubs/ports.csv", "logistics_hubs/icds.csv", "logistics_hubs/icps.csv",
+                        "logistics_hubs/mmlps.csv", "logistics_hubs/air_cargo.csv", "rail/freight_terminals.csv")
+ISLAND_STATES = ("Andaman and Nicobar Islands", "Lakshadweep")
+WORKERS = 4
+SHORTCUT_PASSES = 4
 MATCH_M = 12.0  # graph node to OSM node
 SAMPLE_M = 50.0  # NH-referenced OSM ways are sampled this often ...
 COVER_M = 30.0  # ... and a sample further than this from every layer line is uncovered
@@ -90,115 +102,6 @@ GEOJSON = DATA_DIR / "roads" / "india_nh_network.geojson"
 PARQUET = DATA_DIR / "roads" / "india_nh_network.parquet"
 REVIEW = ROOT / "docs" / "review" / "nh_gap_links.csv"
 GEOD = Geod(ellps="WGS84")
-
-
-def road_class(highway: str) -> str:
-    """'trunk_link' -> 'trunk'; slip roads take their road's class."""
-    return highway[:-5] if highway.endswith("_link") else highway
-
-
-# --------------------------------------------------------------------------- OSM road network
-class OsmRoads:
-    """Undirected OSM road graph: nodes are OSM nodes, edges consecutive way nodes."""
-
-    @classmethod
-    def from_pbf(cls, pbf: pathlib.Path, work: pathlib.Path) -> "OsmRoads":
-        import osmium
-
-        filtered = work / f"{pbf.stem}.roads.osm.pbf"
-        wanted = [c + s for c in ROAD_CLASSES for s in ("", "_link")]
-        if not filtered.exists() or filtered.stat().st_mtime < pbf.stat().st_mtime:
-            print(f"Filtering {pbf.name} to {', '.join(ROAD_CLASSES)} roads ...")
-            tmp = filtered.with_suffix(".tmp.pbf")
-            with osmium.BackReferenceWriter(str(tmp), ref_src=str(pbf), overwrite=True) as writer:
-                tag_filter = osmium.filter.TagFilter(*[("highway", c) for c in wanted])
-                for way in osmium.FileProcessor(str(pbf), osmium.osm.WAY).with_filter(tag_filter):
-                    writer.add_way(way)
-            tmp.replace(filtered)
-        cache = work / f"{pbf.stem}.roads.npz"
-        if cache.exists() and cache.stat().st_mtime >= filtered.stat().st_mtime:
-            with np.load(cache, allow_pickle=False) as data:
-                return cls(data["way_ids"], json.loads(str(data["way_tags"])), data["starts"],
-                           data["node_ids"], data["lons"], data["lats"])
-        print(f"Reading {filtered.name} ...")
-        ways = []
-        for obj in osmium.FileProcessor(str(filtered)).with_locations():
-            if obj.is_way():
-                nodes = [(n.ref, n.lon, n.lat) for n in obj.nodes if n.location.valid()]
-                ways.append((obj.id, (obj.tags.get("highway", ""), obj.tags.get("name"), obj.tags.get("ref")), nodes))
-        roads = cls.from_ways(ways)
-        np.savez(cache, way_ids=roads._arrays[0], way_tags=json.dumps(roads._arrays[1]), starts=roads._arrays[2],
-                 node_ids=roads._arrays[3], lons=roads._arrays[4], lats=roads._arrays[5])
-        return roads
-
-    @classmethod
-    def from_ways(cls, ways) -> "OsmRoads":
-        """ways: iterable of (way id, (highway, name, ref), [(node id, lon, lat), ...])."""
-        way_ids, way_tags, starts, node_ids, lons, lats = [], [], [0], [], [], []
-        for way_id, tags, nodes in ways:
-            if len(nodes) < 2:
-                continue
-            way_ids.append(way_id)
-            way_tags.append(list(tags))
-            for ref, lon, lat in nodes:
-                node_ids.append(ref)
-                lons.append(lon)
-                lats.append(lat)
-            starts.append(len(node_ids))
-        return cls(np.array(way_ids, dtype=np.int64), way_tags, np.array(starts, dtype=np.int64),
-                   np.array(node_ids, dtype=np.int64), np.array(lons), np.array(lats))
-
-    def __init__(self, way_ids, way_tags, starts, node_ids, lons, lats):
-        """Arrays: one entry per way (ids, [highway, name, ref]); node ids/lon/lat of all ways
-        concatenated, way k holding positions starts[k]:starts[k + 1]."""
-        self._arrays = (way_ids, way_tags, starts, node_ids, lons, lats)
-        self.way_ids = np.asarray(way_ids, dtype=np.int64)
-        self.way_tags = [tuple(t) for t in way_tags]
-        node_ids = np.asarray(node_ids, dtype=np.int64)
-        lons, lats = np.asarray(lons, dtype=np.float64), np.asarray(lats, dtype=np.float64)
-        self.osm_node_ids, first, inverse = np.unique(node_ids, return_index=True, return_inverse=True)
-        self.lon = lons[first]
-        self.lat = lats[first]
-        starts = np.asarray(starts, dtype=np.int64)
-        self.way_starts, self.way_node_index = starts, inverse  # way k: way_node_index[starts[k]:starts[k + 1]]
-        # consecutive node pairs within each way
-        pos = np.arange(len(node_ids) - 1)
-        way_of_pos = np.searchsorted(starts, pos, side="right") - 1
-        same_way = pos + 1 < starts[way_of_pos + 1]
-        u, v, w = inverse[pos[same_way]], inverse[pos[same_way] + 1], way_of_pos[same_way]
-        keep = u != v
-        u, v, w = u[keep], v[keep], w[keep]
-        length = GEOD.inv(self.lon[u], self.lat[u], self.lon[v], self.lat[v])[2] / 1000.0
-        lo, hi = np.minimum(u, v), np.maximum(u, v)
-        # one edge per node pair: the shortest (they are equal for a shared segment)
-        order = np.lexsort((length, hi, lo))
-        lo, hi, w, length = lo[order], hi[order], w[order], length[order]
-        first_of_pair = np.ones(len(lo), dtype=bool)
-        first_of_pair[1:] = (lo[1:] != lo[:-1]) | (hi[1:] != hi[:-1])
-        lo, hi, w, length = lo[first_of_pair], hi[first_of_pair], w[first_of_pair], length[first_of_pair]
-        n = len(self.osm_node_ids)
-        rows, cols = np.concatenate([lo, hi]), np.concatenate([hi, lo])
-        self.graph = sp.csr_matrix((np.concatenate([length, length]), (rows, cols)), shape=(n, n))
-        self.edge_way = sp.csr_matrix((np.concatenate([w, w]) + 1, (rows, cols)), shape=(n, n))
-        to_proj = Transformer.from_crs(4326, gb.PROJ_EPSG, always_xy=True)
-        x, y = to_proj.transform(self.lon, self.lat)
-        self.xy = np.column_stack([x, y])
-        self.tree = cKDTree(self.xy)
-        print(f"OSM roads: {len(self.way_ids):,} ways, {n:,} nodes, {len(lo):,} segments")
-
-    def subset(self, classes) -> "OsmRoads":
-        """The same network restricted to ways of these road classes (slip roads included)."""
-        way_ids, way_tags, starts, node_ids, lons, lats = self._arrays
-        starts = np.asarray(starts)
-        keep = np.array([road_class(t[0]) in classes for t in way_tags])
-        lengths = np.diff(starts)
-        pos = np.repeat(keep, lengths)
-        new_starts = np.concatenate([[0], np.cumsum(lengths[keep])])
-        return OsmRoads(np.asarray(way_ids)[keep], [t for t, k in zip(way_tags, keep) if k], new_starts,
-                        np.asarray(node_ids)[pos], np.asarray(lons)[pos], np.asarray(lats)[pos])
-
-    def way_between(self, a: int, b: int) -> int:
-        return int(self.edge_way[a, b]) - 1
 
 
 # --------------------------------------------------------------------------- one round
@@ -220,7 +123,7 @@ def missing_nh_stretches(nh_gdf, osm: OsmRoads, next_id: int):
     features, rows = [], []
     for k, (highway, name, ref) in enumerate(osm.way_tags):
         nh = nh_from_ref(ref)
-        if not nh or road_class(highway) not in ROAD_CLASSES:
+        if not nh or highway not in ROAD_CLASSES:  # slip roads stay out, as in the NH layer
             continue
         nodes = osm.way_node_index[osm.way_starts[k]:osm.way_starts[k + 1]]
         line = LineString(osm.xy[nodes])
@@ -261,6 +164,21 @@ def missing_nh_stretches(nh_gdf, osm: OsmRoads, next_id: int):
                          "osm_way_ids": str(int(osm.way_ids[k])), "road_classes": road_class(highway),
                          "names": name or ""})
     return features, rows, next_id
+
+
+def simplify_coords(coords: list) -> list:
+    """Simplify a piece like the NH layer (SIMPLIFY_DEG, 1e-5 grid); its two ends stay exactly where they are."""
+    import shapely
+    from shapely.geometry import LineString
+
+    if len(coords) <= 2:
+        return coords
+    line = shapely.set_precision(LineString(coords).simplify(SIMPLIFY_DEG, preserve_topology=False), 1e-5)
+    out = [[round(x, 5), round(y, 5)] for x, y in line.coords] if not line.is_empty else []
+    if len(out) < 2:
+        out = [coords[0], coords[-1]]
+    out[0], out[-1] = coords[0], coords[-1]
+    return [c for k, c in enumerate(out) if k == 0 or c != out[k - 1]]
 
 
 def find_links(nh_gdf, networks: dict, round_no: int):
@@ -367,6 +285,7 @@ def link_features(links, next_id: int, used: set | None = None):
             coords = [c for i, c in enumerate(coords) if i == 0 or c != coords[i - 1]]
             if len(coords) < 2:  # both nodes fell on the same graph node: nothing to add
                 continue
+            coords = simplify_coords(coords)
             key = (int(osm.way_ids[w]), tuple(map(tuple, coords)))
             if key in used or (key[0], tuple(map(tuple, coords[::-1]))) in used:
                 continue
@@ -376,6 +295,7 @@ def link_features(links, next_id: int, used: set | None = None):
                 "properties": {"id": str(next_id), "osm_id": int(osm.way_ids[w]), "name": name, "ref": ref,
                                "nh": nh_from_ref(ref), "highway": road_class(highway), "gap_fill": True},
                 "geometry": {"type": "LineString", "coordinates": coords},
+                "_nodes": [int(osm.osm_node_ids[n]) for n in nodes],  # OSM node ids, for keep_junctions()
             })
             next_id += 1
         a, b = path[0], path[-1]
@@ -393,6 +313,312 @@ def link_features(links, next_id: int, used: set | None = None):
     return features, rows, next_id
 
 
+def od_points(data_dir: pathlib.Path = DATA_DIR):
+    """Origin/destination points for the shortcut search: (n, 2) EPSG:7755 coordinates and labels.
+
+    District points are the representative points of the LGD polygons (as Stage 4 takes them); hubs come
+    from SHORTCUT_POINT_FILES. Island UTs are left out (no road reaches them).
+    """
+    import geopandas as gpd
+    import pandas as pd
+
+    districts = gpd.read_parquet(data_dir / "administrative" / "india_districts_lgd.parquet")
+    districts = districts[~districts["state"].isin(ISLAND_STATES)]
+    rep = districts.to_crs(gb.PROJ_EPSG).geometry.representative_point()
+    xy = [np.column_stack([rep.x, rep.y])]
+    labels = [f"{s} / {d}" for s, d in zip(districts["state"], districts["district"])]
+    to_proj = Transformer.from_crs(4326, gb.PROJ_EPSG, always_xy=True)
+    for relative in SHORTCUT_POINT_FILES:
+        frame = pd.read_csv(data_dir / relative).dropna(subset=["latitude", "longitude"])
+        if "state" in frame:
+            frame = frame[~frame["state"].isin(ISLAND_STATES)]
+        x, y = to_proj.transform(frame["longitude"].to_numpy(), frame["latitude"].to_numpy())
+        xy.append(np.column_stack([x, y]))
+        labels += [f"{pathlib.Path(relative).stem}: {n}" for n in frame["name"]]
+    return np.vstack(xy), labels
+
+
+_SC = {}  # shortcut network for the worker processes (set before the fork)
+
+
+def _shortcut_worker(task):
+    """One source point: OSM distances to its targets and, for those the graph detours, the path."""
+    src, targets = task
+    osm = _SC["osm"]
+    dist, pred = dijkstra(osm.graph, indices=src, limit=SHORTCUT["osm_limit_km"], return_predecessors=True)
+    out = []
+    for j, dst, g_total, snaps in targets:
+        o_total = float(dist[dst]) + snaps
+        if not np.isfinite(o_total):
+            continue
+        if g_total > SHORTCUT["ratio"] * o_total and g_total - o_total >= SHORTCUT["min_saving_km"]:
+            path = [dst]
+            while path[-1] != src:
+                path.append(int(pred[path[-1]]))
+            out.append((j, o_total, path[::-1]))
+    return src, out
+
+
+def corridor_shortcuts(nh_gdf, osm_sc: OsmRoads, points_xy, labels, round_no: int):
+    """Shortcut paths (OSM node lists on osm_sc) between point pairs the graph detours; see SHORTCUT."""
+    from concurrent.futures import ProcessPoolExecutor
+    import multiprocessing
+
+    graph_time, graph_dist, xy, labels_cc, tree, bridge_mask = gb.build_canonical_highway_graph(nh_gdf)
+    g_snap, g_node = tree.query(points_xy)
+    o_snap, o_node = osm_sc.tree.query(points_xy)
+    g_snap_km = gb.geodesic_m(points_xy, xy[g_node]) / 1000
+    o_snap_km = gb.geodesic_m(points_xy, osm_sc.xy[o_node]) / 1000
+    pair_tree = cKDTree(points_xy)
+    pairs = pair_tree.query_pairs(SHORTCUT["max_straight_km"] * 1000 * gb.SCALE_MARGIN, output_type="ndarray")
+    straight = gb.geodesic_m(points_xy[pairs[:, 0]], points_xy[pairs[:, 1]]) / 1000
+    pairs = pairs[straight <= SHORTCUT["max_straight_km"]]
+    sources = np.unique(pairs[:, 0])
+    g = {}
+    for b0 in range(0, len(sources), 50):
+        batch = sources[b0:b0 + 50]
+        dist = dijkstra(graph_dist, indices=g_node[batch], limit=SHORTCUT["graph_limit_km"])
+        for k, i in enumerate(batch):
+            for j in pairs[pairs[:, 0] == i, 1]:
+                g[(i, j)] = float(dist[k, g_node[j]]) + g_snap_km[i] + g_snap_km[j]
+    tasks = {}
+    for i, j in pairs:
+        tasks.setdefault(int(i), []).append((int(j), int(o_node[j]), g[(i, j)], o_snap_km[i] + o_snap_km[j]))
+    print(f"round {round_no}: shortcut search over {len(pairs):,} pairs from {len(tasks)} points")
+    _SC["osm"] = osm_sc
+    found = []
+    work = [(i, (int(o_node[i]), targets)) for i, targets in sorted(tasks.items())]
+    with ProcessPoolExecutor(WORKERS, mp_context=multiprocessing.get_context("fork")) as pool:
+        for i, (src, out) in zip([w[0] for w in work], pool.map(_shortcut_worker, [w[1] for w in work], chunksize=4)):
+            for j, o_total, path in out:
+                found.append({"i": i, "j": j, "path": path, "o_km": o_total, "g_km": g[(i, j)],
+                              "straight_km": float(gb.geodesic_m(points_xy[i], points_xy[j]) / 1000)})
+    print(f"round {round_no}: {len(found)} pairs where the graph is over {SHORTCUT['ratio']}x the road network")
+    return found
+
+
+def shortcut_features(found, osm: OsmRoads, nh_gdf, labels, next_id: int, used: set):
+    """Features for the stretches of the shortcut paths the layer does not cover, and review rows.
+
+    An edge is covered when its midpoint lies within COVER_M of a layer line; each run of uncovered
+    edges is extended by one edge at each end so it reaches the layer, and split by OSM way.
+    """
+    import shapely
+
+    tree = shapely.STRtree(nh_gdf.geometry.values)
+    features, rows = [], []
+    for item in sorted(found, key=lambda f: f["g_km"] - f["o_km"], reverse=True):
+        path = item["path"]
+        mids = (osm.xy[path[:-1]] + osm.xy[path[1:]]) / 2
+        covered = np.zeros(len(mids), dtype=bool)
+        covered[np.unique(tree.query(shapely.points(mids), predicate="dwithin", distance=COVER_M)[0])] = True
+        edges = np.flatnonzero(np.diff(np.concatenate([[0], (~covered).astype(int), [0]])))
+        added_km, ways, classes = 0.0, [], []
+        for e0, e1 in zip(edges[::2], edges[1::2] - 1):  # inclusive runs of uncovered edges
+            lo, hi = max(e0 - 1, 0), min(e1 + 1, len(mids) - 1)
+            nodes = path[lo:hi + 2]
+            run = []
+            for a, b in zip(nodes[:-1], nodes[1:]):
+                w = osm.way_between(a, b)
+                if run and run[-1][0] == w:
+                    run[-1][1].append(b)
+                else:
+                    run.append([w, [a, b]])
+            for w, piece in run:
+                coords = [[round(float(osm.lon[n]), 5), round(float(osm.lat[n]), 5)] for n in piece]
+                coords = [c for k, c in enumerate(coords) if k == 0 or c != coords[k - 1]]
+                if len(coords) < 2:
+                    continue
+                coords = simplify_coords(coords)
+                key = (int(osm.way_ids[w]), tuple(map(tuple, coords)))
+                highway, name, ref = osm.way_tags[w]
+                ways.append(int(osm.way_ids[w]))
+                classes.append(road_class(highway))
+                if key in used or (key[0], tuple(map(tuple, coords[::-1]))) in used:
+                    continue
+                used.add(key)
+                features.append({
+                    "id": str(next_id), "type": "Feature",
+                    "properties": {"id": str(next_id), "osm_id": int(osm.way_ids[w]), "name": name, "ref": ref,
+                                   "nh": nh_from_ref(ref), "highway": road_class(highway), "gap_fill": True},
+                    "geometry": {"type": "LineString", "coordinates": coords},
+                    "_nodes": [int(osm.osm_node_ids[n]) for n in piece],  # OSM node ids, for keep_junctions()
+                })
+                next_id += 1
+                added_km += float(GEOD.line_length([c[0] for c in coords], [c[1] for c in coords])) / 1000
+        item["added_km"] = added_km
+        if not ways:
+            continue
+        a, b = path[0], path[-1]
+        rows.append({
+            "kind": "shortcut", "round": 0,
+            "from_lat": round(float(osm.lat[a]), 5), "from_lon": round(float(osm.lon[a]), 5),
+            "to_lat": round(float(osm.lat[b]), 5), "to_lon": round(float(osm.lon[b]), 5),
+            "straight_km": round(item["straight_km"], 3), "graph_km_before": round(item["g_km"], 1),
+            "link_km": round(item["o_km"], 3), "osm_way_ids": ";".join(str(x) for x in dict.fromkeys(ways)),
+            "road_classes": ";".join(dict.fromkeys(classes)),
+            "names": f"{labels[item['i']]} -> {labels[item['j']]}",
+        })
+    return features, rows, next_id
+
+
+def keep_junctions(base: list, added: list, osm: OsmRoads) -> int:
+    """Re-simplify NH rows and added pieces so that every OSM node two of them share stays a vertex of both.
+
+    Simplification (SIMPLIFY_DEG) drops interior vertices, and the graph joins lines only at shared
+    vertices: a junction in the middle of a line was lost wherever the simplified line skipped it (an
+    added road beside Cochin airport met NH544 only ~130 km away). Here each line is rebuilt from its OSM
+    nodes, simplified between junction nodes only. NH rows come from their way (osm_id) in the extract,
+    pieces from the nodes their path used, all at exact OSM node coordinates (a link's end becomes the OSM
+    node it was matched to, which its NH row now keeps as a vertex); lines without either (a stretch, or a
+    way no longer in the extract) keep their geometry. Edits the features in place; returns the number of
+    junction nodes.
+    """
+    order = np.argsort(osm.way_ids)
+    sorted_ids = osm.way_ids[order]
+
+    def base_nodes(feature):
+        osm_id = int(feature["properties"]["osm_id"])
+        pos = np.searchsorted(sorted_ids, osm_id)
+        if pos >= len(sorted_ids) or sorted_ids[pos] != osm_id:
+            return None
+        k = order[pos]
+        return osm.way_node_index[osm.way_starts[k]:osm.way_starts[k + 1]]
+
+    def piece_nodes(feature):
+        ids = np.asarray(feature.get("_nodes", []), dtype=np.int64)
+        if len(ids) < 2:
+            return None
+        pos = np.searchsorted(osm.osm_node_ids, ids)
+        ok = (pos < len(osm.osm_node_ids)) & (osm.osm_node_ids[np.minimum(pos, len(osm.osm_node_ids) - 1)] == ids)
+        return pos if ok.all() else None
+
+    lines = [(f, base_nodes(f)) for f in base] + [(f, piece_nodes(f)) for f in added]
+    count = np.zeros(len(osm.osm_node_ids), dtype=np.int32)
+    for _, nodes in lines:
+        if nodes is not None:
+            count[np.unique(nodes)] += 1
+    junction = count >= 2
+    for feature, nodes in lines:
+        if nodes is None:
+            continue
+        keep = junction[nodes].copy()
+        keep[0] = keep[-1] = True
+        full = [[float(osm.lon[n]), float(osm.lat[n])] for n in nodes]
+        cuts = np.flatnonzero(keep)
+        out = []
+        for c0, c1 in zip(cuts[:-1], cuts[1:]):
+            part = simplify_coords([[round(x, 5), round(y, 5)] for x, y in full[c0:c1 + 1]])
+            out.extend(part if not out else part[1:])
+        out = [c for k, c in enumerate(out) if k == 0 or c != out[k - 1]]
+        if len(out) >= 2:
+            feature["geometry"] = {"type": "LineString", "coordinates": out}
+    return int(junction.sum())
+
+
+def prune_spurs(base: list, added: list):
+    """Trim added rows that dead-end: peel loose ends of the graph (one node at a time) for as long as the
+    edge being removed is not part of an NH row; drop networks of added roads that meet the NH rows at one
+    node at most; then keep each added row's surviving stretch.
+
+    A shortcut or link piece whose far end never joined the graph is a spur; Stage 4 connects a district
+    to the nearest node of each network piece, and a spur's free end near a district point drew its
+    routes the whole length of the spur (Dhamtari's nearest station became one 167 km away).
+    Returns (kept added features, removed piece count, trimmed piece count).
+    """
+    import geopandas as gpd
+
+    def keys(features):
+        projected = gpd.GeoDataFrame.from_features(features, crs=4326).to_crs(gb.PROJ_EPSG).geometry
+        out = []
+        for geom in projected:
+            parts = [geom] if geom.geom_type == "LineString" else list(getattr(geom, "geoms", []))
+            out.append([[gb.snap_pt(x, y) for x, y in part.coords] for part in parts])
+        return out
+
+    nh = gpd.GeoDataFrame.from_features(base + added, crs=4326).to_crs(gb.PROJ_EPSG)
+    _, graph_dist, xy, _, _, bridge_mask = gb.build_canonical_highway_graph(nh)
+    node = {(float(x), float(y)): i for i, (x, y) in enumerate(xy)}
+    base_edges = set()
+    for parts in keys(base):
+        for part in parts:
+            ids = [node[k] for k in part]
+            base_edges.update((min(a, b), max(a, b)) for a, b in zip(ids[:-1], ids[1:]) if a != b)
+    on_nh = np.zeros(len(xy), dtype=bool)
+    for a, b in base_edges:
+        on_nh[a] = on_nh[b] = True
+    # A synthetic junction bridge (line ends within 350 m) between two added roads can close a small loop at
+    # a free end and hide it from the peeling: drop those; a bridge to an NH row is a real attachment.
+    bridges = sp.triu(bridge_mask, k=1).tocoo()
+    added_only = ~on_nh[bridges.row] & ~on_nh[bridges.col]
+    drop = sp.csr_matrix((np.ones(int(added_only.sum())), (bridges.row[added_only], bridges.col[added_only])),
+                         shape=graph_dist.shape)
+    drop = (drop + drop.T).astype(bool)
+    graph_dist = (graph_dist - graph_dist.multiply(drop)).tocsr()
+    graph_dist.eliminate_zeros()
+    graph = graph_dist.tolil()
+    neighbours = [set(r) for r in graph.rows]
+    alive = np.ones(len(xy), dtype=bool)
+    queue = [i for i in range(len(xy)) if len(neighbours[i]) == 1]
+    while queue:
+        i = queue.pop()
+        if not alive[i] or len(neighbours[i]) != 1:
+            continue
+        j = next(iter(neighbours[i]))
+        if (min(i, j), max(i, j)) in base_edges:
+            continue
+        alive[i] = False
+        neighbours[i].clear()
+        neighbours[j].discard(i)
+        if len(neighbours[j]) == 1:
+            queue.append(j)
+    # Dead-end networks: added roads that meet the NH rows at one node at most, loops inside them or not
+    # (overlapping pieces can close a small loop at a free end, which the peeling above cannot open).
+    seen = np.zeros(len(xy), dtype=bool)
+    for start in np.flatnonzero(alive & ~on_nh):
+        if seen[start]:
+            continue
+        component, stack, attachments = [], [int(start)], set()
+        seen[start] = True
+        while stack:
+            i = stack.pop()
+            component.append(i)
+            for j in neighbours[i]:
+                if (min(i, j), max(i, j)) in base_edges:
+                    continue
+                if on_nh[j]:
+                    attachments.add(j)
+                elif not seen[j]:
+                    seen[j] = True
+                    stack.append(j)
+        if len(attachments) <= 1:
+            alive[component] = False
+    kept, removed, trimmed = [], 0, 0
+    for feature, parts in zip(added, keys(added)):
+        coords = feature["geometry"]["coordinates"]
+        part = parts[0] if parts else []
+        ok = [alive[node[k]] for k in part] if len(part) == len(coords) else [True] * len(coords)
+        runs, run = [], []
+        for c, good in zip(coords, ok):
+            if good:
+                run.append(c)
+            else:
+                if len(run) >= 2:
+                    runs.append(run)
+                run = []
+        if len(run) >= 2:
+            runs.append(run)
+        if not runs:
+            removed += 1
+            continue
+        best = max(runs, key=len)  # a piece keeps one stretch: the longest that survived
+        if len(best) < len(coords):
+            trimmed += 1
+            feature = {**feature, "geometry": {"type": "LineString", "coordinates": best}}
+        kept.append(feature)
+    return kept, removed, trimmed
+
+
 def write_parquet() -> None:
     """The Parquet twin of the GeoJSON, with gap_fill as a boolean (false for NH rows)."""
     import geopandas as gpd
@@ -407,16 +633,27 @@ def main() -> None:
     import geopandas as gpd
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pbf", required=True, type=pathlib.Path, help="OSM extract of India (.osm.pbf)")
+    ap.add_argument("--pbf", type=pathlib.Path, default=None,
+                    help="OSM extract of India (.osm.pbf); default: downloaded and cached by osm_extract.py")
     ap.add_argument("--work-dir", type=pathlib.Path, default=None,
                     help="where to keep the filtered road extract (default: next to the PBF)")
+    ap.add_argument("--no-shortcuts", action="store_true", help="loose-end links only (no corridor shortcuts)")
+    ap.add_argument("--shortcut-report", type=pathlib.Path, default=None,
+                    help="write every shortcut pair found (straight, graph and road km, road added) to this CSV")
     args = ap.parse_args()
     t0 = time.time()
-    osm = OsmRoads.from_pbf(args.pbf, args.work_dir or args.pbf.parent)
+    osm = OsmRoads.from_pbf(args.pbf, args.work_dir)
+    foreign = foreign_mask(*osm.way_midpoints())  # the extract reaches a few km into Nepal and Myanmar
+    osm = osm.select(~foreign)
+    print(f"Left out {int(foreign.sum()):,} OSM ways across a land border")
 
     collection = json.loads(GEOJSON.read_text())
     base = [f for f in collection["features"] if not f["properties"].get("gap_fill")]
     next_id = max(int(f["properties"]["id"]) for f in base) + 1
+    # Start from the NH rows as their OSM ways give them, junctions between NH roads kept: the result then
+    # does not depend on what an earlier run left in the file.
+    junctions = keep_junctions(base, [], osm)
+    print(f"NH rows rebuilt from the extract with {junctions:,} junction nodes kept")
     stretches, review, next_id = missing_nh_stretches(
         gpd.GeoDataFrame.from_features(base, crs=4326).to_crs(gb.PROJ_EPSG), osm, next_id)
     print(f"NH stretches missing from the layer: {len(stretches)} pieces, "
@@ -424,19 +661,58 @@ def main() -> None:
     networks = {tier: osm if set(rule["classes"]) == set(ROAD_CLASSES) else osm.subset(rule["classes"])
                 for tier, rule in TIERS.items()}
     added, used = list(stretches), set()
-    for round_no in range(1, MAX_ROUNDS + 1):
-        nh = gpd.GeoDataFrame.from_features(base + added, crs=4326).to_crs(gb.PROJ_EPSG)
-        links, _ = find_links(nh, networks, round_no)
-        if not links:
-            break
-        features, rows, next_id = link_features(links, next_id, used)
-        if not features:  # every path is already in the layer (attachment needs no new road): done
-            break
-        added += features
-        review += rows
-        tiers = ", ".join(f"{t} {sum(1 for x in links if x['tier'] == t)}" for t in TIERS)
-        print(f"round {round_no}: {len(links)} links ({tiers}), {len(features)} way pieces, "
-              f"{sum(r['link_km'] for r in rows):.1f} km")
+
+    def link_rounds(first_round: int) -> int:
+        nonlocal next_id
+        round_no = first_round
+        for round_no in range(first_round, first_round + MAX_ROUNDS):
+            nh = gpd.GeoDataFrame.from_features(base + added, crs=4326).to_crs(gb.PROJ_EPSG)
+            links, _ = find_links(nh, networks, round_no)
+            if not links:
+                break
+            features, rows, next_id = link_features(links, next_id, used)
+            if not features:  # every path is already in the layer (attachment needs no new road): done
+                break
+            added.extend(features)
+            review.extend(rows)
+            tiers = ", ".join(f"{t} {sum(1 for x in links if x['tier'] == t)}" for t in TIERS)
+            print(f"round {round_no}: {len(links)} links ({tiers}), {len(features)} way pieces, "
+                  f"{sum(r['link_km'] for r in rows):.1f} km")
+        return round_no + 1
+
+    next_round = link_rounds(1)
+    if not args.no_shortcuts:
+        osm_sc = osm.subset(SHORTCUT_CLASSES)
+        points_xy, labels = od_points()
+        report = []
+        # Repeated until a pass adds nothing: each pass's roads (and the links attaching them) can become the
+        # nearest road to a district point or hub without meeting the NH where that point needs it.
+        for shortcut_pass in range(1, SHORTCUT_PASSES + 1):
+            nh = gpd.GeoDataFrame.from_features(base + added, crs=4326).to_crs(gb.PROJ_EPSG)
+            found = corridor_shortcuts(nh, osm_sc, points_xy, labels, next_round)
+            features, rows, next_id = shortcut_features(found, osm_sc, nh, labels, next_id, used)
+            added.extend(features)
+            review.extend(rows)
+            report.extend((shortcut_pass, f) for f in found)
+            km = sum(GEOD.line_length([c[0] for c in f["geometry"]["coordinates"]],
+                                      [c[1] for c in f["geometry"]["coordinates"]]) for f in features) / 1000
+            print(f"shortcuts, pass {shortcut_pass}: {len(rows)} pairs, {len(features)} way pieces, {km:,.0f} km of road added")
+            next_round = link_rounds(next_round + 1)  # attach the shortcuts' ends
+            if not features:
+                break
+        if args.shortcut_report:  # every pair found, with the road each would add (to set SHORTCUT's limits)
+            with open(args.shortcut_report, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh, lineterminator="\n")
+                w.writerow(["pass", "from", "to", "straight_km", "graph_km", "road_km", "added_km"])
+                for shortcut_pass, f in report:
+                    w.writerow([shortcut_pass, labels[f["i"]], labels[f["j"]], round(f["straight_km"], 1),
+                                round(f["g_km"], 1), round(f["o_km"], 1), round(f.get("added_km", 0.0), 1)])
+    junctions = keep_junctions(base, added, osm)
+    print(f"Kept {junctions:,} junction nodes as vertices")
+    for f in added:
+        f.pop("_nodes", None)
+    added, removed, trimmed = prune_spurs(base, added)
+    print(f"Pruned spurs: {removed} pieces removed, {trimmed} trimmed")
     collection["features"] = base + added
     GEOJSON.write_text(json.dumps(collection, separators=(",", ":")))
     write_parquet()
@@ -445,7 +721,8 @@ def main() -> None:
         writer = csv.DictWriter(fh, fieldnames=list(review[0]) if review else ["round"], lineterminator="\n")
         writer.writeheader()
         writer.writerows(review)
-    print(f"Added {len(added)} rows ({len(stretches)} NH stretches, {len(review) - len(stretches)} links) "
+    kinds = {k: sum(1 for r in review if r["kind"] == k) for k in dict.fromkeys(r["kind"] for r in review)}
+    print(f"Added {len(added)} rows ({', '.join(f'{n} {k}' for k, n in kinds.items())}) "
           f"in {time.time() - t0:.0f}s -> "
           f"{GEOJSON.name}, {PARQUET.name}, {REVIEW.relative_to(ROOT)}")
 

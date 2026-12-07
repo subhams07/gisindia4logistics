@@ -195,6 +195,6 @@ def test_committed_corridor_parity_including_cli(tmp_path, monkeypatch):
     outputs = [response.json(), python, mcp, cli]
     assert all(without_timestamp(value) == without_timestamp(python) for value in outputs)
     assert_timestamps(outputs, before, after)
-    assert python['distance_km'] == 132.99  # Accepted model diagnostic (geodesic edges, 2.3.0 gap fill), not corridor ground truth.
+    assert python['distance_km'] == 132.93  # Accepted model diagnostic (geodesic edges, 2.4.0 road network), not corridor ground truth.
     assert python['route_quality']['synthetic_bridge_count'] == 4
     assert response.headers['X-GIS4L-Data-Version'] == python['metadata']['data_version']

@@ -719,7 +719,7 @@ def audit_roads(source_root=DATA_DIR, *, fast=False):
     if not fast:
         check("nh_network", "valid geometries", "FAIL", bool(nh.geometry.is_valid.all()))
     links = nh["gap_fill"].eq(True).fillna(False).astype(bool) if "gap_fill" in nh.columns else pd.Series(False, index=nh.index)
-    nh_pattern = r"(\d{1,4}[A-Z]?)(;\d{1,4}[A-Z]?)*"
+    nh_pattern = r"(NE\d{1,2}|\d{1,4}[A-Z]?)(;(NE\d{1,2}|\d{1,4}[A-Z]?))*"  # NH numbers, National Expressways
     bad_nh = (~nh.nh[~links].str.fullmatch(nh_pattern, na=False)).sum()
     check("nh_network", "NH numbers clean", "FAIL", bad_nh == 0, f"{int(bad_nh)} odd values")
     # Routing links from fill_nh_gaps.py: real OSM roads; nh only from their own ref (may be blank).

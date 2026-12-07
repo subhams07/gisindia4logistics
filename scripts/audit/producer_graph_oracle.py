@@ -348,7 +348,7 @@ def _expressway_hubs(nh):
     """Motorway-row midpoints (gap-fill links excluded) from the selected projected highway frame, in source order.
 
     Invalid/empty geometries are skipped (their enumeration index is kept); the name is the existing
-    name, else "NE " + nh, else "Expressway".
+    name, else the National Expressway number ('NE4') or "NE " + nh, else "Expressway".
     """
     hubs = []
     if "highway" not in nh:
@@ -366,7 +366,7 @@ def _expressway_hubs(nh):
         name = row.get("name")
         if pd.isna(name):
             ref = row.get("nh")
-            name = "NE " + str(ref) if pd.notna(ref) else "Expressway"
+            name = (str(ref) if str(ref).startswith("NE") else "NE " + str(ref)) if pd.notna(ref) else "Expressway"
         hubs.append(dict(kind="expressway", name=name, source_order=order, point=np.array([point.x, point.y])))
     return hubs
 

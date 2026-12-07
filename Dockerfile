@@ -29,7 +29,7 @@ RUN addgroup --system app && adduser --system --ingroup app app
 # behind a TLS-inspecting proxy trust that proxy (docker build --secret id=extra_ca,src=...).
 COPY requirements.txt .
 RUN --mount=type=secret,id=extra_ca,required=false \
-    grep -vE '^(jupyter|pytest)' requirements.txt > /tmp/requirements-runtime.txt \
+    grep -vE '^(jupyter|pytest|osmium)' requirements.txt > /tmp/requirements-runtime.txt \
     && if [ -f /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca; fi \
     && pip install --no-cache-dir -r /tmp/requirements-runtime.txt \
     && rm /tmp/requirements-runtime.txt
