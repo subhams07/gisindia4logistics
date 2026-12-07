@@ -220,7 +220,7 @@
     }
   },
   "code_hashes": {
-    "gisindia4logistics/__init__.py": "1bd26cc71ccff194fa3919f80ab44a6d2a9f3e88b69c08d1267227b1929ed510",
+    "gisindia4logistics/__init__.py": "26e34ef18d416ba141eaa4cc1008035ba4422306fa08e39de015a1e8326a2818",
     "scripts/analyze/freight_cost_core.py": "402b4325e38c5cceb206e1f93bd7a48ad648a78c92f0647b686716dff230f8c6",
     "scripts/analyze/generate_isochrones.py": "2e5d9f8f77eee86df11a5c5fe37617f830efede2b4fde332894f7947530808a5",
     "scripts/analyze/highway_pair_kernel.py": "c55198289a564a3a6a5fe42337d2a03b00110f435b3580fad1521ebc4f259c79",
@@ -236,7 +236,7 @@
     "scripts/clean/graph_builder.py": "c599cd347607c4d69ab50998832e3b70ba93e7935e86f4cfc808a0c377e81d44",
     "scripts/clean/standardize.py": "62bfd63d5b96a21a512b544a092614b09157365bb69c08125b16b20d6a065500",
     "server/__init__.py": "ae56c8bf0ece6f23e24f7a19f105d641dd99c95aeb186c1d162a2c7b0a5a8713",
-    "server/config.py": "579bae031dd4dd2dd1739b2e67358a4a2082399316c175f5359e9b6fa2e4615b",
+    "server/config.py": "d350825bfe1a8c9ef53d8307e9750d51f32d673fbbbcd93007587bd5d9bade43",
     "server/dependencies.py": "866c738049f26b875f85ece0f3c52eee49174af95853ca1bdeedaa35bfe3098c",
     "server/models/__init__.py": "21aa90a7c527b5e1c9c819edc528a08370a72458faa06030a16e066d79780646",
     "server/models/phase1.py": "544b81a58cb120fa42c6aedf84cb35eb4611e58fbc3c34a5d1d489cf5d682632",
@@ -399,10 +399,10 @@
     "shapely": "2.2.0"
   },
   "resources": {
-    "elapsed_seconds": 1709.239845889002,
-    "peak_memory_bytes": 1059815424
+    "elapsed_seconds": 1736.741426765,
+    "peak_memory_bytes": 796889088
   },
-  "run_id": "linux-2026-12-06-run14",
+  "run_id": "linux-2026-12-07-run15",
   "schema_version": 1,
   "vintage_statement": "Recomputation does not upgrade source vintage, copyright or licensing claims."
 }
