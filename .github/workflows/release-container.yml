@@ -3,7 +3,7 @@ name: Publish server image to GHCR
 # Builds the server image (REST API + MCP over HTTP, data and highway graph cache baked in)
 # for a release tag, checks it answers the MCP smoke test, and pushes it to
 # ghcr.io/<owner>/gisindia4logistics. Users run a release without cloning the git history:
-#   docker run -p 8080:8080 -e GIS4LOGISTICS_MCP_API_KEYS=me:<token> ghcr.io/subhams07/gisindia4logistics:2.4.0
+#   docker run -p 8080:8080 -e GIS4LOGISTICS_MCP_API_KEYS=me:<token> ghcr.io/subhams07/gisindia4logistics:2.5.0
 # The first push creates a private package: make it public once under the package's settings.
 # A tag push runs the workflow file of the tagged commit, so tags made before this file existed
 # (v2.2.0 to v2.4.0) are built by running it by hand: Actions -> this workflow -> Run, with the tag.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Release tag to build (e.g. v2.4.0)"
+        description: "Release tag to build (e.g. v2.5.0)"
         required: true
 
 concurrency:

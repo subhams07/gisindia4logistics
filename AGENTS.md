@@ -1,7 +1,7 @@
 # AGENTS.md — Project Context & Build Log
 
 Context file for AI agents (and humans) working on GIS4Logistics India.
-Read this before making changes. Last updated: 2026-12-06.
+Read this before making changes. Last updated: 2026-12-07.
 
 ## What this repository is
 
@@ -927,12 +927,13 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
       `subdistrict_access.py` → `stage4_generate` → publish → `review_long_detours.py` →
       `audit_all.py --update-baseline` → national audit.
 
-### Phase AE: GHCR image, MCP tool-selection eval (2026-12-07, unreleased)
+### Phase AE: release 2.5.0 — GHCR image, MCP tool-selection eval (2026-12-07)
 66. `.github/workflows/release-container.yml` builds the server image for a `v*` tag, runs
     `smoke_mcp_http.py` against it (read-only root filesystem) and pushes
     `ghcr.io/subhams07/gisindia4logistics`. `scripts/audit/eval_mcp_tools.py` scores tool selection
     (28 user-style questions, answered by an assistant that sees only the catalogue) and answer sizes;
-    results in `docs/review/mcp_tool_eval_2026-12.md`. No Stage 4 closure file changed. Rules:
+    results in `docs/review/mcp_tool_eval_2026-12.md`. The fixes touched no Stage 4 closure file; the
+    version bump did (Stage 4 run `linux-2026-12-07-run15`). Rules:
     - A tag push runs the workflow file of the tagged commit: tags older than the workflow (v2.2.0 to
       v2.4.0) are built by running it by hand with the tag. The first push creates a private package;
       the maintainer makes it public once. Only the highest release tag gets `latest`.
