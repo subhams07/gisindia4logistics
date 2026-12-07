@@ -71,7 +71,9 @@ def get_nearest_hubs(
     top_k: int = Query(3, ge=1, le=10, description="Number of nearest facilities per category"),
     store: DataStore = Depends(get_data_store)
 ):
-    """Find the nearest logistics hubs (every loaded hub category, e.g. Ports, ICDs, MMLPs) and Toll Plazas to any coordinate. Rail stations are not searched."""
+    """Find the nearest logistics hubs (every loaded hub category, e.g. Ports, ICDs, MMLPs), toll plazas,
+    railway stations (Indian Railways; the two Bangladesh stations of the Maitree Express are left out) and
+    Gati Shakti cargo terminals to any coordinate."""
     out = {}
 
     # 1. Hubs search
@@ -113,6 +115,30 @@ def get_nearest_hubs(
                 "longitude": float(r.get("longitude"))
             })
         out["toll_plazas"] = toll_items
+
+    # 3. Railway stations and Gati Shakti cargo terminals
+    point_groups = (
+        ("rail_stations", store.rail_stations_df,
+         {"name": "station_name", "code": "station_code", "category": "category", "zone": "zone",
+          "division": "division", "state": "state"}),
+        ("freight_terminals", store.freight_terminals_df,
+         {"name": "name", "terminal_type": "terminal_type", "zone": "zone", "division": "division",
+          "state": "state", "city": "city"}),
+    )
+    for group, frame, columns in point_groups:
+        if frame is None:
+            continue
+        frame = frame.dropna(subset=["latitude", "longitude"])
+        frame = frame[frame["state"].notna()]  # stations outside India (DSN, DHCA) carry no state
+        dists_km = geodesic_distances_km(longitude, latitude, frame[["longitude", "latitude"]].values)
+        items = []
+        for idx in np.argsort(dists_km)[:top_k]:
+            row = frame.iloc[idx]
+            item = {key: (None if pd.isna(row.get(col)) else row.get(col)) for key, col in columns.items()}
+            item.update(distance_straight_line_km=round(float(dists_km[idx]), 1),
+                        latitude=float(row["latitude"]), longitude=float(row["longitude"]))
+            items.append(item)
+        out[group] = items
 
     return out
 

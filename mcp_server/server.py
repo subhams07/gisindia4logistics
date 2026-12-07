@@ -55,12 +55,12 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_calculate_intermodal_freight_cost",
-        "description": "Simulates and compares generalized freight costs (INR/tonne and total shipment cost) across Road Trucking, Conventional Rail, and Dedicated Freight Corridor (DFC) with custom economic parameter overrides.",
+        "description": "Simulates and compares generalized freight costs (INR/tonne and total shipment cost) across Road Trucking, Conventional Rail, and Dedicated Freight Corridor (DFC) from a district to one of the 12 major ports (name, alias or UN/LOCODE; default: the nearest), with custom economic parameter overrides. Non-major ports such as Mundra are not modelled.",
         "inputSchema": {}
     },
     {
         "name": "gis_find_nearest_facilities",
-        "description": "Finds the nearest logistics facilities of every type (sea ports, ICDs, MMLPs, air cargo, land-border ICPs, inland waterway terminals, FCI depots, industrial nodes, PM MITRA parks, cold storage, e-NAM mandis, toll plazas) to a coordinate in India, by straight-line distance; facility_types keeps only some groups.",
+        "description": "Finds the nearest logistics facilities of every type (sea ports, ICDs, MMLPs, air cargo, land-border ICPs, inland waterway terminals, FCI depots, industrial nodes, PM MITRA parks, cold storage, e-NAM mandis, toll plazas, railway stations, Gati Shakti cargo terminals) to a coordinate in India, by straight-line distance; facility_types keeps only some groups.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -92,7 +92,7 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_simulate_port_catchment",
-        "description": "Simulates national port hinterland market share and captured population across all 12 Major Commercial Ports using the Huff/Reilly gravity model.",
+        "description": "Simulates national port hinterland market share and captured population across all 12 Major Commercial Ports using the Huff/Reilly gravity model. Baseline capacities (MT): Paradip 145.38, Deendayal (Kandla) 132.5, JNPT 86, Visakhapatnam 81, Kolkata incl. Haldia 66, Mumbai 65, Chennai 54.5, Kamarajar (Ennore) 48, New Mangalore 46, V.O. Chidambaranar (Tuticorin) 41.5, Cochin 36.5, Mormugao 20.5.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -101,7 +101,7 @@ TOOLS_METADATA = [
                 "custom_port_capacities": {
                     "type": "object",
                     "additionalProperties": {"type": "number", "exclusiveMinimum": 0},
-                    "description": "Optional capacity overrides in MT keyed by port name, e.g. {\"Paradip Port\": 160}; names as in the results (earlier labels such as 'Jawaharlal Nehru Port (JNPT)' accepted)"
+                    "description": "Optional capacity overrides in MT keyed by major port name, alias or UN/LOCODE, e.g. {\"Paradip\": 290, \"JNPT\": 120}; baselines are in the tool description"
                 }
             }
         }
@@ -133,7 +133,7 @@ TOOLS_METADATA = [
 
 TOOLS_METADATA.append({
     "name": "gis_plan_highway_route",
-    "description": "Canonical strategic highway route with nested location references, geometry, quality and provenance; no route-matched tolls or navigation guarantee.",
+    "description": "Canonical strategic highway route with nested location references, quality and provenance; no route-matched tolls or navigation guarantee. Set geometry_detail to 'simplified' or 'full' for the route line (at most 1,000 points here).",
     "inputSchema": HighwayRoutePlanRequest.model_json_schema(),
 })
 
@@ -190,7 +190,7 @@ TOOLS_METADATA.extend([
                     "description": "Freight series filter: 'all', 'rail', 'port', or 'road' (default: 'all')",
                 },
                 "fy": {"type": ["string", "null"], "description": "Fiscal year filter, e.g. '2024-25', '2023-24'"},
-                "entity_code": {"type": ["string", "null"], "description": "National or port code, e.g. 'ALL_INDIA' (rail, road), 'ALL_MAJOR_PORTS' or a port UN/LOCODE such as 'INPRT'"},
+                "entity_code": {"type": ["string", "null"], "description": "'ALL_INDIA' (rail, road), 'ALL_MAJOR_PORTS', or a major port by name, alias or UN/LOCODE ('Paradip', 'INPRT')"},
                 "commodity_group": {"type": ["string", "null"], "description": "Commodity or road class filter, e.g. 'coal', 'national_highways', 'all'"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "Maximum rows to return (default: 50, max: 200)"},
             },
@@ -357,7 +357,7 @@ def _http_map(req_id: Any, tool_name: str, handler, args: dict[str, Any], _tools
     summary = {key: value for key, value in res.items() if key != "outputs"}
     summary["outputs"] = {"png_map": "inline image (content[1])"}
     return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [
-        {"type": "text", "text": json.dumps(serialize_fn(summary), indent=2, allow_nan=False)},
+        {"type": "text", "text": json.dumps(serialize_fn(summary), separators=(",", ":"), allow_nan=False)},
         {"type": "image", "data": image, "mimeType": "image/png"},
     ]}}
 
@@ -562,7 +562,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
             serialize_fn = globals().get("serialize_tool_result") or _tools.serialize_tool_result
             content: list[dict[str, Any]] = [{
                 "type": "text",
-                "text": json.dumps(serialize_fn(res), indent=2, allow_nan=False),
+                "text": json.dumps(serialize_fn(res), separators=(",", ":"), allow_nan=False),
             }]
             if tool_name in PLOT_TOOLS:
                 png_path = (res.get("outputs") or {}).get("png_map_path")
