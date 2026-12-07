@@ -4,6 +4,40 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-06
+
+Road network release: the NH layer is rebuilt from a current OpenStreetMap extract, keeps real junctions, and the routing graph gains corridor shortcuts on state roads where the NH network alone detours. Stage 4 run `linux-2026-12-06-run14`; village and sub-district access tables regenerated. Data version `2026.12`.
+
+### Changed — the NH layer (`scripts/fetch/fetch_nh_network.py`)
+
+- **Built from the OSM India extract of 2026-12-05** (download.openstreetmap.fr), not the 2026-08 Overpass snapshot: ways with an NH ref on motorway to tertiary roads (no slip roads). `scripts/fetch/osm_extract.py` downloads and caches the extract (`data/raw/osm/`, resumable) and the parsed roads, so the fetch, the gap fill and the detour review need no manual step; pyosmium is in `requirements.txt` (and the `fetch` extra), left out of the server image.
+- **National Expressways** (`NE-4` Delhi–Mumbai, `NE-8` Ahmedabad–Dholera, NE1–NE8) are part of the layer, with `nh` values `NE4`, `NE8`; OSM now tags them NE rather than NH, so an NH-only rule dropped them.
+- **Foreign highways removed**: the 2026-08 Overpass box had taken ~19,900 km of roads outside India, mostly Nepal's highways (numbered NH01–NH80); routes could run through Nepal. Ways more than 1 km outside the Survey of India outline next to a land border are dropped (coastal ones, like NH27 in the Rann of Kutch, stay).
+- **Real junctions**: lines are simplified (0.0005°) only between OSM nodes that two included roads share, so a junction in the middle of a line is a vertex of both and the graph joins them there. Simplification had dropped many such junctions, which caused part of the gaps 2.3.0 closed with links.
+- 141,382 NH segments (179,610 km, 641 routes) against 141,990 (194,128 km, of which ~19,900 km abroad).
+
+### Changed — the routing rows (`scripts/fetch/fill_nh_gaps.py`)
+
+- **Corridor shortcuts**: between district points (as Stage 4 takes them) and logistics hubs up to 150 km apart, the shortest route on motorway, trunk, primary and secondary roads (state highways) is compared with the graph's; where the graph is over **2x** longer and at least 30 km longer, the parts of the road route the graph lacks are added. At 1.3x the step added ~70,600 km (most of the state-highway grid), at 1.5x ~45,000 km; 2x keeps the clear detours. The search repeats until a pass adds nothing (at most 4): each pass's roads can become the nearest road to a district point without meeting the NH where it needs to. This reaches gaps no loose end points to (Bhalukpong–Bomdila for Tawang and West Kameng) and state roads a strategic route needs (Kottayam–Ernakulam).
+- **Dead ends pruned**: added roads that dead-end, and networks of added roads that meet the NH rows at one node at most, are removed. Stage 4 connects a district to the nearest node of each network piece, and a dangling added road near a district point drew its routes along it (Dhamtari's nearest station became one 167 km away; Vizianagaram to Visakhapatnam 4.3 h).
+- Links and shortcuts are simplified like the layer; OSM ways across a land border are kept out of every search.
+- 62,579 routing rows (~57,000 km: trunk 22,700, primary 23,300, secondary 9,000, motorway 1,300, tertiary 600): 12,759 local links, 2,568 major-road links, 802 shortcut pairs, 3 NH stretches (`docs/review/nh_gap_links.csv`). The graph has 561,223 nodes (506,214 in 2.3.0); Stage 4 took 28 min with a 1.06 GB peak.
+
+### Results (Stage 4 run14 against run13)
+
+- **Long detours** (road over 3x the straight line and 100 km longer) to the nearest facility: 125 pairs in 68 districts -> 45 pairs in 32 districts (2.2.0: 346 in 188). The reviewed list (`docs/review/nh_long_detours.csv`) holds 37 real (Siliguri corridor, Ladakh, Manipur), 7 network and 1 unverified (2.3.0: 55, 59, 11).
+- **Median drive time** to the nearest port 10.40 -> 10.02 h, ICD 3.00 -> 2.88 h, MMLP 4.00 -> 3.84 h, air cargo 3.51 -> 3.26 h, expressway 4.89 -> 3.97 h (National Expressways are back); 6,158 of 9,360 port-matrix cells faster by more than 0.1 h, 423 slower.
+- Examples: Kottayam to Cochin 260 -> 74 km; West Kameng to Darranga ICP 560 -> 194 km (8.1 -> 3.9 h); Tawang 740 -> 371 km; Bichom's nearest station 537 -> 196 km; New Delhi to JNPT 20.3 -> 16.7 h (NE-4); North Goa to Mormugao 51 -> 48 km.
+- **Slower**: 146 district–facility pairs in 74 districts by more than 0.3 h, at most 1.4 h (Salumbar to Attari ICP 13.9 -> 15.3 h; Kodagu to Mangaluru ~1.1 h; Hamirpur UP to ICD Kanpur 1.0 h): routes that used Nepal's highways or the 2026-08 layer's simplified geometry, and districts that now attach to a different nearby road. Stage 4's nearest-node snapping is the remaining sensitivity (backlog).
+- Village distance to an NH (NH rows only) changed by more than 0.5 km for 10,490 of 658,248 villages: 9,435 nearer (NHs and National Expressways mapped since 2026-08), 1,055 farther (598 in Bihar near the Nepal border, whose nearest "NH" had been in Nepal).
+
+### Added
+
+- `scripts/fetch/osm_extract.py` (`ensure_extract`, `extract_date`, `OsmRoads` with `select`, `subset`, `way_midpoints`, `way_coords`).
+- `fill_nh_gaps.py --shortcut-report` (every shortcut pair with straight, graph and road km) and `--no-shortcuts`.
+- Audit: NH numbers may be National Expressways (`NE4`).
+- Tests in `tests/test_fill_nh_gaps.py` for the extract rows, the land-border rule, shortcuts, junction keeping and pruning.
+
 ## [2.3.0] - 2026-12-06
 
 Highway graph release: the routing graph behind every drive time and road distance now closes the gaps that made modelled routes detour for hundreds of kilometres (North Goa to Mormugao was 546 km for 22 km straight; it is 51 km). Stage 4 run `linux-2026-12-06-run13`. Data version `2026.12`.

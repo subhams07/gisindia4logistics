@@ -1,8 +1,8 @@
 {
   "data_version": "2026.12",
-  "api_version": "2.3.0",
+  "api_version": "2.4.0",
   "model_version": "phase1-decision-workbench",
-  "generated_at_utc": "2026-12-06T13:47:31Z",
+  "generated_at_utc": "2026-12-07T01:21:23Z",
   "datasets": {
     "states_lgd": {
       "vintage": "2024-25 LGD",
@@ -23,10 +23,10 @@
       "feature_count": 6636
     },
     "national_highway_network": {
-      "vintage": "2026-08 (gap fill 2026-12)",
-      "source": "OpenStreetMap: NH-referenced ways via Overpass (2026-08) plus gap_fill rows from the 2026-12 extract (NH stretches the snapshot lacks and road links that join the routing graph); MoRTH is a separate statistical reference, not the geometry provider",
+      "vintage": "2026-12",
+      "source": "OpenStreetMap India extract of 2026-12-05 (download.openstreetmap.fr): NH and National Expressway ways, plus gap_fill routing rows (links of real roads that join the graph, corridor shortcuts); MoRTH is a separate statistical reference, not the geometry provider",
       "path": "data/roads/india_nh_network.parquet",
-      "feature_count": 166744
+      "feature_count": 203961
     },
     "toll_plazas": {
       "vintage": "2026-08",

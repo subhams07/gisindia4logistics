@@ -66,7 +66,7 @@ def test_metadata_service_loads_manifest():
     assert isinstance(meta, ResponseMetadata)
     assert meta.api_version == manifest["api_version"]
     assert meta.data_version == manifest["data_version"]
-    assert meta.road_network_vintage == "2026-08 (gap fill 2026-12)"
+    assert meta.road_network_vintage == "2026-12"
     assert meta.port_capacity_vintage == "FY 2019-20 to FY 2023-24"
     assert len(meta.limitations) >= 1
 
@@ -256,7 +256,7 @@ def test_frozen_contracts_parse_cleanly():
     with open(CONTRACTS_DIR / "response_metadata.json", "r", encoding="utf-8") as f:
         data = json.load(f)
         meta = ResponseMetadata.model_validate(data)
-        assert meta.api_version == "2.3.0"
+        assert meta.api_version == "2.4.0"
 
     # 2. Corridor Plan Request
     with open(CONTRACTS_DIR / "corridor_plan_request.json", "r", encoding="utf-8") as f:

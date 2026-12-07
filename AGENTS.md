@@ -28,7 +28,7 @@ datasets produced by fetch scripts.
 | States + districts (2011) | joins to Census tables | 36 / 640 | DataMeet maps | CC BY 4.0 |
 | Villages | polygons, all 36 states/UTs (GeoJSON + Parquet) | 658,248 | Survey of India (27 via SoI portal, 9 via NWDP) | SoI public data (attributed) / GODL (NWDP) |
 | Talukas (OSM sample) | Pune district | 14 | OSM | ODbL |
-| Roads — NH network | numbered NH routes + `gap_fill` routing rows (Phase AC) | 141,990 segments + 24,754 | OSM/Overpass + 2026-12 extract | ODbL |
+| Roads — NH network | NH and National Expressway routes + `gap_fill` routing rows (Phases AC, AD) | 141,382 segments + 62,579 | OSM India extract 2026-12-05 | ODbL |
 | Toll plazas | clustered OSM toll points (`toll_id`, `osm_node_id`, per-row OSM URL) | 1,585 | OSM | ODbL |
 | Rail stations | codes/names/coords; state from polygons (`source_state` kept; 2 international `DSN`/`DHCA` excluded) | 8,697 | DataMeet railways (2016) | none declared (reference) |
 | Station categories | NSG1-6 (+P variants) | 5,938 | community (railway-stations-classification.pages.dev) | unclear — flagged |
@@ -903,16 +903,38 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
       and has no loose end to start from). Compare run against run before publishing.
     - scipy `dijkstra` with many sources returns a dense matrix: batch sources (100) on 300k+ nodes.
 
+### Phase AD: release 2.4.0 — NH layer from the extract, junctions, shortcuts (2026-12-06)
+65. `fetch_nh_network.py` builds the NH layer from the OSM India extract (`osm_extract.py` downloads
+    and caches it; pyosmium in requirements, not in the server image): NH and National Expressway refs
+    (`NE4`), motorway to tertiary, foreign ways dropped, simplified keeping shared junction nodes.
+    `fill_nh_gaps.py` adds corridor shortcuts, repeated until a pass adds nothing (district points and hubs <= 150 km apart, graph
+    > 2x the motorway-secondary road route and >= 30 km longer) and prunes dead-end additions. Stage 4
+    run `linux-2026-12-06-run14`; village and sub-district access regenerated. Rules:
+    - The 2026-08 Overpass box query took ~19,900 km of Nepal's highways (Nepal numbers them NH01-NH80).
+      Any layer from a bbox or an extract polygon must go through `fetch_nh_network.foreign_mask`.
+    - OSM tags National Expressways `NE-x`; `nh_from_ref` returns them as `NE4`. Unnamed motorway rows
+      are labelled `NE4` (an NE route) or `NE 752D` (an NH number), identically in Stage 4, the oracle
+      and the detour review.
+    - Simplify roads only between shared OSM nodes (`fill_nh_gaps.keep_junctions`): the graph joins
+      lines at shared vertices, and plain simplification drops mid-line junctions. The fill rebuilds
+      the NH rows from their OSM ways first, so a rerun does not depend on the file's previous state.
+    - Stage 4 takes the nearest node of each network piece: any added road that dead-ends (or a group
+      of added roads meeting the NH rows at one node) near a district point or hub drags routes along
+      it. `prune_spurs` removes both; compare Stage 4 run against run for slowed districts.
+    - Shortcut thresholds were measured (`--shortcut-report`): 1.3x added ~70,600 km, 1.5x ~45,000 km;
+      2x keeps the clear detours. The shortcut search runs on 4 processes (fork).
+    - Run order: `fetch_nh_network.py` → `fill_nh_gaps.py` → `nearest_facility.py --all` →
+      `subdistrict_access.py` → `stage4_generate` → publish → `review_long_detours.py` →
+      `audit_all.py --update-baseline` → national audit.
+
 ## Enhancement backlog (suggested next steps)
 
 - Per-state GeoPackage bundles (boundaries + villages + analysis layers, one
   file per state) for QGIS users (Initiative 5).
-- Highway graph, after 2.3.0: (a) shortcuts where no loose end exists (Bhalukpong–Bomdila for
-  Tawang/West Kameng/Bichom; NH752D near Ujjain and Mandsaur; Mangan) — a search from junction
-  nodes, not only loose ends; (b) state highways for the 59 "network" detours in
-  `docs/review/nh_long_detours.csv` (Kottayam to Cochin); (c) refresh the NH snapshot itself from
-  a current extract and fold the 801 NH stretches into the NH rows (village NH distances then need
-  regenerating).
+- Highway graph, after 2.4.0: Stage 4's snapping takes the nearest node of each network piece; a
+  multi-candidate snap (feeder time + network time over the nearby nodes) would remove the remaining
+  sensitivity to minor roads near district points (see the slowed districts in the 2.4.0 CHANGELOG).
+  The "network" detours in `docs/review/nh_long_detours.csv` need state roads beyond the 2x shortcut rule.
 - REST and SDK routes for the 2.2.0 analysis tools (thin routers over
   `logistics_insights`); catchment maps (tables and district
   choropleths exist since 2.2.0).

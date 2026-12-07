@@ -21,8 +21,8 @@ reason starts with
                district point may snap to a disconnected road, or the route crosses a border).
 audit_all.audit_route_detours fails on any long detour missing from the list.
 
-Usage (after stage4_generate; the PBF is the one fill_nh_gaps.py used):
-    python scripts/audit/review_long_detours.py --pbf data/raw/osm/india-latest.osm.pbf
+Usage (after stage4_generate; reads the extract fill_nh_gaps.py used, cached by osm_extract.py):
+    python scripts/audit/review_long_detours.py
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ from scripts.analyze.nh_travel_matrix import HUB_FILES  # noqa: E402
 from scripts.audit.audit_all import DETOUR_REVIEW, long_detours  # noqa: E402
 from scripts.clean import graph_builder as gb  # noqa: E402
 from scripts.clean.standardize import DATA_DIR, national_highways_only  # noqa: E402
-from fill_nh_gaps import OsmRoads  # noqa: E402
+from osm_extract import OsmRoads  # noqa: E402
 
 REAL_SHARE = 0.8  # the full network within 20% of the modelled route: the detour is real
 SNAP_KM = 25.0  # a point further than this from any OSM road gets no figure
@@ -61,7 +61,8 @@ def facility_points(data_dir: pathlib.Path, kind: str) -> pd.DataFrame:
         nh = national_highways_only(gpd.read_parquet(data_dir / "roads" / "india_nh_network.parquet"))
         nh = nh[nh.highway == "motorway"].to_crs(gb.PROJ_EPSG)
         mid = nh.geometry.interpolate(0.5, normalized=True)
-        names = nh["name"].where(nh["name"].notna(), "NE " + nh["nh"].astype(str))
+        label = nh["nh"].astype(str)
+        names = nh["name"].where(nh["name"].notna(), label.where(label.str.startswith("NE"), "NE " + label))
         return pd.DataFrame({"name": names.to_numpy(), "x": mid.x.to_numpy(), "y": mid.y.to_numpy()})
     relative, name_col = HUB_FILES[kind]
     frame = pd.read_csv(data_dir / relative).dropna(subset=["latitude", "longitude"])
@@ -83,7 +84,7 @@ def reason_for(row) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pbf", required=True, type=pathlib.Path)
+    ap.add_argument("--pbf", type=pathlib.Path, default=None, help="OSM extract (default: osm_extract.py's cache)")
     ap.add_argument("--work-dir", type=pathlib.Path, default=None)
     ap.add_argument("--analysis-dir", type=pathlib.Path, default=DATA_DIR / "analysis")
     ap.add_argument("--output", type=pathlib.Path, default=DETOUR_REVIEW)
@@ -96,7 +97,7 @@ def main() -> None:
                                 for s, d, f in zip(flagged.state, flagged.district, flagged.facility)]
     print(f"{len(flagged)} long detours in {flagged[['state', 'district']].drop_duplicates().shape[0]} districts")
 
-    osm = OsmRoads.from_pbf(args.pbf, args.work_dir or args.pbf.parent)
+    osm = OsmRoads.from_pbf(args.pbf, args.work_dir)
     origins = district_points(DATA_DIR)
     facilities = {kind: facility_points(DATA_DIR, kind) for kind in flagged.facility.unique()}
     osm_km = np.full(len(flagged), np.nan)

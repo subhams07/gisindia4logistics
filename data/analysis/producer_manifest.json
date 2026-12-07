@@ -1,7 +1,7 @@
 {
   "artifacts": {
     "district_freight_modal_split.csv": {
-      "bytes": 114843,
+      "bytes": 112730,
       "columns": [
         "state",
         "district",
@@ -21,11 +21,11 @@
       ],
       "path": "district_freight_modal_split.csv",
       "rows": 780,
-      "sha256": "b2c383238e1b19688cce4dff31d362cea012e2a48bf3609f57a015991882bed8",
+      "sha256": "bc93a22a8aaf0625c89efd6c1cefd3b277f22a2fecf01ea779882ad66e16a4ab",
       "type": "csv"
     },
     "district_port_hinterland_catchment.csv": {
-      "bytes": 125825,
+      "bytes": 127483,
       "columns": [
         "state",
         "district",
@@ -43,25 +43,25 @@
       ],
       "path": "district_port_hinterland_catchment.csv",
       "rows": 780,
-      "sha256": "b8d3e12327e16392ed0f16729e5bb0d9c8e7e6a29bb5fc2263100cd73021e21e",
+      "sha256": "9521d5150dbb2acf3d69256f896e62a5f87fc8eb992ce4e879f5f63e051dfae9",
       "type": "csv"
     },
     "major_ports_isochrones.geojson": {
-      "bytes": 105459,
+      "bytes": 105952,
       "features": 48,
       "path": "major_ports_isochrones.geojson",
-      "sha256": "3fd86e44848684fb84869ad4f7b116d0d965094a358ce5a24d585881a968cbf2",
+      "sha256": "9e5d6249f4847bf2ab941945eaa995886bc45d4802538862e15cb53d97d534e8",
       "type": "geojson"
     },
     "mmlp_isochrones.geojson": {
-      "bytes": 131651,
+      "bytes": 133802,
       "features": 60,
       "path": "mmlp_isochrones.geojson",
-      "sha256": "9ef875880ec3f5e593fc54560ce95e3e480456949f050c282cad1a6e0821d73d",
+      "sha256": "1094051ace1b50422e430dc7f3d64ac970e3a8243cbcdc20ff68865fca19c494",
       "type": "geojson"
     },
     "nh_district_port_matrix.csv": {
-      "bytes": 139089,
+      "bytes": 138958,
       "columns": [
         "state",
         "district",
@@ -93,11 +93,11 @@
       ],
       "path": "nh_district_port_matrix.csv",
       "rows": 780,
-      "sha256": "13301b9bb1427856b1c8c24e83446e516c6092136328608d6c71b60c1d773190",
+      "sha256": "07408eb50e65ed552d63e51371e976a990212791cabdbd8cb9d0bdef9178398a",
       "type": "csv"
     },
     "nh_district_travel_time_summary.csv": {
-      "bytes": 343757,
+      "bytes": 343871,
       "columns": [
         "state",
         "district",
@@ -154,11 +154,11 @@
       ],
       "path": "nh_district_travel_time_summary.csv",
       "rows": 780,
-      "sha256": "d49083e8ad6a3ab4d941c5d47deeae6e4d472c5fecaabb812121356914d6c7a7",
+      "sha256": "266f9a324e2e6eb450b07b7a00430561e9fdc077cc684e39664d13a8860875dc",
       "type": "csv"
     },
     "nh_district_travel_time_summary.parquet": {
-      "bytes": 215008,
+      "bytes": 214030,
       "columns": [
         "state",
         "district",
@@ -215,18 +215,18 @@
       ],
       "path": "nh_district_travel_time_summary.parquet",
       "rows": 780,
-      "sha256": "e7a2855b9b278d5bd2cd9fdf2a5e4fed38a1ea74391baa6e60140f3f1c8bf000",
+      "sha256": "8ccc80cadfd874451daf779efc1dd548d0d3ea177ee42f154adf0f1dae9e52ed",
       "type": "parquet"
     }
   },
   "code_hashes": {
-    "gisindia4logistics/__init__.py": "99741af807c66289d919650c1d6632398feeb298efa293863d0ac6b875bc475f",
+    "gisindia4logistics/__init__.py": "1bd26cc71ccff194fa3919f80ab44a6d2a9f3e88b69c08d1267227b1929ed510",
     "scripts/analyze/freight_cost_core.py": "402b4325e38c5cceb206e1f93bd7a48ad648a78c92f0647b686716dff230f8c6",
     "scripts/analyze/generate_isochrones.py": "2e5d9f8f77eee86df11a5c5fe37617f830efede2b4fde332894f7947530808a5",
     "scripts/analyze/highway_pair_kernel.py": "c55198289a564a3a6a5fe42337d2a03b00110f435b3580fad1521ebc4f259c79",
     "scripts/analyze/intermodal_cost_engine.py": "0c5fe00c677f5ed8a8493c1236f528fa03db76fa93a3bbb74dd531b968e397a1",
     "scripts/analyze/isochrone_coverage.py": "3885371d2388ebafe319a85698261ac66ebeb5f4c503768123dd0113c48207a4",
-    "scripts/analyze/nh_travel_matrix.py": "c4886e7f611161a6522a7557ba0b875d6f02e1a9ebf3091a88f4793204209ad4",
+    "scripts/analyze/nh_travel_matrix.py": "91abb33197d80eb099e8028906be700276bbaa836de0169b826ee05e7847f340",
     "scripts/analyze/port_hinterland_model.py": "ef64df773d7b3f67db046a6b997cbfa468bf0dc33fa4c1a4edb6fd22506b1fad",
     "scripts/analyze/producer_io.py": "2a1672cd77b8ec4cf6bac7b269cbd6c58be98cd796223c075ab532753ae0eeef",
     "scripts/analyze/producer_limitations.py": "71313beac8489251064e9e68d1bc522e1e943b6036046719637596d0fa77a70c",
@@ -236,7 +236,7 @@
     "scripts/clean/graph_builder.py": "c599cd347607c4d69ab50998832e3b70ba93e7935e86f4cfc808a0c377e81d44",
     "scripts/clean/standardize.py": "62bfd63d5b96a21a512b544a092614b09157365bb69c08125b16b20d6a065500",
     "server/__init__.py": "ae56c8bf0ece6f23e24f7a19f105d641dd99c95aeb186c1d162a2c7b0a5a8713",
-    "server/config.py": "7bd256e6e8634970cd3d44076b8b8687c30b8acc9d55ea09f59bd59f742ea1da",
+    "server/config.py": "579bae031dd4dd2dd1739b2e67358a4a2082399316c175f5359e9b6fa2e4615b",
     "server/dependencies.py": "866c738049f26b875f85ece0f3c52eee49174af95853ca1bdeedaa35bfe3098c",
     "server/models/__init__.py": "21aa90a7c527b5e1c9c819edc528a08370a72458faa06030a16e066d79780646",
     "server/models/phase1.py": "544b81a58cb120fa42c6aedf84cb35eb4611e58fbc3c34a5d1d489cf5d682632",
@@ -327,19 +327,19 @@
     }
   },
   "graph": {
-    "edge_count": 1393882,
+    "edge_count": 1588088,
     "fingerprint": {
       "bridge_max_meters": 350.0,
       "bridge_speed": 35.0,
       "cache_version": 7,
       "crs": "EPSG:7755",
       "default_speed": 50.0,
-      "row_count": 166744,
+      "row_count": 203961,
       "snap_grid_meters": 15.0,
-      "source_content_sha256": "525f3f1da68d83764709861ad87959e6ce5ea668f94831c389ea9456fdb9ce7c",
+      "source_content_sha256": "251424498c6d04063fbcda2f2367cfd434461f78a2c56ab53ffc789c40581f69",
       "speed_hash": "d09c2b377b7dcafcbc65eeb7a6735e1ae291c49e0a6977d9b698f2af2cd4a3e1"
     },
-    "node_count": 506214,
+    "node_count": 561223,
     "selected_source": "roads/india_nh_network.parquet",
     "version": 7
   },
@@ -381,8 +381,8 @@
       "sha256": "e48a990d0dbb5720c8d4993c96c92dbd398ec0ad1569c517ffe746bd81448287"
     },
     "roads/india_nh_network.parquet": {
-      "bytes": 11938649,
-      "sha256": "82f24eaf00810ea45e03ddcb0258415bee2f5c2dcee1d03ce9959a16f3cf6772"
+      "bytes": 17266364,
+      "sha256": "0c023ee87ba98336785bda0b8bc89c85e98dfcbc12ef9478382bc11f2823bcff"
     },
     "roads/toll_plazas.csv": {
       "bytes": 246120,
@@ -399,10 +399,10 @@
     "shapely": "2.2.0"
   },
   "resources": {
-    "elapsed_seconds": 1180.7054716979992,
-    "peak_memory_bytes": 914571264
+    "elapsed_seconds": 1709.239845889002,
+    "peak_memory_bytes": 1059815424
   },
-  "run_id": "linux-2026-12-06-run13",
+  "run_id": "linux-2026-12-06-run14",
   "schema_version": 1,
   "vintage_statement": "Recomputation does not upgrade source vintage, copyright or licensing claims."
 }

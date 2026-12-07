@@ -1,12 +1,12 @@
 {
   "artifact_sha256": {
-    "district_freight_modal_split.csv": "b2c383238e1b19688cce4dff31d362cea012e2a48bf3609f57a015991882bed8",
-    "district_port_hinterland_catchment.csv": "b8d3e12327e16392ed0f16729e5bb0d9c8e7e6a29bb5fc2263100cd73021e21e",
-    "major_ports_isochrones.geojson": "3fd86e44848684fb84869ad4f7b116d0d965094a358ce5a24d585881a968cbf2",
-    "mmlp_isochrones.geojson": "9ef875880ec3f5e593fc54560ce95e3e480456949f050c282cad1a6e0821d73d",
-    "nh_district_port_matrix.csv": "13301b9bb1427856b1c8c24e83446e516c6092136328608d6c71b60c1d773190",
-    "nh_district_travel_time_summary.csv": "d49083e8ad6a3ab4d941c5d47deeae6e4d472c5fecaabb812121356914d6c7a7",
-    "nh_district_travel_time_summary.parquet": "e7a2855b9b278d5bd2cd9fdf2a5e4fed38a1ea74391baa6e60140f3f1c8bf000"
+    "district_freight_modal_split.csv": "bc93a22a8aaf0625c89efd6c1cefd3b277f22a2fecf01ea779882ad66e16a4ab",
+    "district_port_hinterland_catchment.csv": "9521d5150dbb2acf3d69256f896e62a5f87fc8eb992ce4e879f5f63e051dfae9",
+    "major_ports_isochrones.geojson": "9e5d6249f4847bf2ab941945eaa995886bc45d4802538862e15cb53d97d534e8",
+    "mmlp_isochrones.geojson": "1094051ace1b50422e430dc7f3d64ac970e3a8243cbcdc20ff68865fca19c494",
+    "nh_district_port_matrix.csv": "07408eb50e65ed552d63e51371e976a990212791cabdbd8cb9d0bdef9178398a",
+    "nh_district_travel_time_summary.csv": "266f9a324e2e6eb450b07b7a00430561e9fdc077cc684e39664d13a8860875dc",
+    "nh_district_travel_time_summary.parquet": "8ccc80cadfd874451daf779efc1dd548d0d3ea177ee42f154adf0f1dae9e52ed"
   },
   "column_classification": {
     "district_freight_modal_split.csv": [
@@ -667,13 +667,13 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          4264,
-          22494,
-          57695,
-          271909
+          4033,
+          30650,
+          62951,
+          287047
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 3.1295016734654246,
         "statuses": [
           "ok",
@@ -695,14 +695,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          21300,
-          55096,
-          110220,
-          336890
+          17025,
+          58527,
+          119392,
+          392698
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 11.447669950496891,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.13104910191398933,
         "statuses": [
           "ok",
           "ok",
@@ -723,13 +723,13 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          22058,
-          57148,
-          116745,
-          339354
+          15814,
+          56564,
+          117814,
+          391060
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 1.1060555049113,
         "statuses": [
           "ok",
@@ -751,14 +751,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          8114,
-          47256,
-          118491,
-          255189
+          11252,
+          48469,
+          121314,
+          315802
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 2.9771289275260786,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 2.4515693144891455,
         "statuses": [
           "ok",
           "ok",
@@ -779,14 +779,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          14078,
-          55246,
-          114262,
-          223439
+          16942,
+          68531,
+          127030,
+          260611
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 0.39450451722755026,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.06643319889340588,
         "statuses": [
           "ok",
           "ok",
@@ -807,13 +807,13 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          14352,
-          52692,
-          83043,
-          188069
+          25051,
+          66111,
+          95126,
+          203688
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 1.608475662631933,
         "statuses": [
           "ok",
@@ -835,14 +835,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          8976,
-          37270,
-          72112,
-          177656
+          15190,
+          48863,
+          84041,
+          191681
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 4.809472020030215,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 4.823144568746823,
         "statuses": [
           "ok",
           "ok",
@@ -863,14 +863,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          16659,
-          65113,
-          110971,
-          233947
+          17376,
+          64837,
+          133204,
+          267539
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 2.1512187452273226,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.3730255518327,
         "statuses": [
           "ok",
           "ok",
@@ -891,14 +891,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          14939,
-          60828,
-          110159,
-          231787
+          16668,
+          63388,
+          133639,
+          268233
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 15.963725178459597,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.40481815064435084,
         "statuses": [
           "ok",
           "ok",
@@ -919,14 +919,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          3910,
-          18553,
-          59248,
-          321349
+          13596,
+          38664,
+          85049,
+          369873
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 8.717315849811632,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.4877190027709987,
         "statuses": [
           "ok",
           "ok",
@@ -947,14 +947,14 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          5592,
-          27540,
-          48775,
-          295179
+          5353,
+          31162,
+          78827,
+          336821
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 3.950172725497449,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 3.934548419203551,
         "statuses": [
           "ok",
           "ok",
@@ -975,13 +975,13 @@
         "hub_type": "major_port",
         "ok_threshold_count": 4,
         "reachable_node_counts": [
-          7511,
-          33535,
-          84304,
-          296939
+          9901,
+          38905,
+          94529,
+          377148
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.1642499866549353,
         "statuses": [
           "ok",
@@ -1003,12 +1003,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          25827,
-          91461,
-          139914
+          19955,
+          78513,
+          153123
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.9344122963015234,
         "statuses": [
           "ok",
@@ -1028,12 +1028,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          18163,
-          65224,
-          112341
+          19997,
+          68254,
+          134890
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.15752478662269637,
         "statuses": [
           "ok",
@@ -1053,12 +1053,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          30082,
-          83291,
-          133195
+          30373,
+          97016,
+          145538
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.6686307380445712,
         "statuses": [
           "ok",
@@ -1078,12 +1078,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          10672,
-          70363,
-          151032
+          15791,
+          82192,
+          181993
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 3.129654221643994,
         "statuses": [
           "ok",
@@ -1103,12 +1103,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          19994,
-          65733,
-          150314
+          14916,
+          66318,
+          175790
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 6.949041070815227,
         "statuses": [
           "ok",
@@ -1128,13 +1128,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          7430,
-          32843,
-          84689
+          14127,
+          65309,
+          143210
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 0.03579638619175554,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.014953818338705141,
         "statuses": [
           "ok",
           "ok",
@@ -1153,12 +1153,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          21897,
-          68114,
-          142828
+          27393,
+          84058,
+          164306
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.022795515241229233,
         "statuses": [
           "ok",
@@ -1178,13 +1178,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          31044,
-          71150,
-          133499
+          24555,
+          69530,
+          135073
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 0.24784466298193983,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.1023797396106778,
         "statuses": [
           "ok",
           "ok",
@@ -1203,13 +1203,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          28788,
-          77053,
-          117749
+          34146,
+          80809,
+          128284
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 0.13039618169362965,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.31063051544575654,
         "statuses": [
           "ok",
           "ok",
@@ -1228,13 +1228,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          22030,
-          87757,
-          149334
+          20172,
+          95902,
+          161117
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 0.29587052144909753,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.47215771405371937,
         "statuses": [
           "ok",
           "ok",
@@ -1253,13 +1253,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          23053,
-          81843,
-          162613
+          22806,
+          77538,
+          173609
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 0.017711943932135477,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.4934706837840151,
         "statuses": [
           "ok",
           "ok",
@@ -1278,12 +1278,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          30166,
-          74065,
-          137641
+          21499,
+          67421,
+          135539
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.06386766287874501,
         "statuses": [
           "ok",
@@ -1303,13 +1303,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          4153,
-          19668,
-          61311
+          14314,
+          38850,
+          88036
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 3.8198148113871544,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.05220793325305173,
         "statuses": [
           "ok",
           "ok",
@@ -1328,12 +1328,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          14696,
-          34951,
-          52439
+          37562,
+          90990,
+          107577
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.10030289787254133,
         "statuses": [
           "ok",
@@ -1353,13 +1353,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          13360,
-          50291,
-          132409
+          15403,
+          63423,
+          138704
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 1.1044495266058851,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 1.1208198280539359,
         "statuses": [
           "ok",
           "ok",
@@ -1378,12 +1378,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          17423,
-          60142,
-          115211
+          21142,
+          65396,
+          117795
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.799236154300451,
         "statuses": [
           "ok",
@@ -1403,12 +1403,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          6993,
-          32462,
-          83384
+          9076,
+          38009,
+          92768
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 3.8796440352132766,
         "statuses": [
           "ok",
@@ -1428,13 +1428,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          26844,
-          72701,
-          90456
+          36623,
+          84502,
+          107301
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 0.17659952470937035,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.009880397556773387,
         "statuses": [
           "ok",
           "ok",
@@ -1453,12 +1453,12 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          12580,
-          38496,
-          77322
+          10433,
+          32706,
+          71636
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
+        "snap_component_node_count": 559955,
         "snap_feeder_km": 0.5597380201795448,
         "statuses": [
           "ok",
@@ -1478,13 +1478,13 @@
         "hub_type": "mmlp",
         "ok_threshold_count": 3,
         "reachable_node_counts": [
-          29564,
-          71528,
-          109628
+          31648,
+          70956,
+          112060
         ],
         "saturated_across_ok_thresholds": false,
-        "snap_component_node_count": 491571,
-        "snap_feeder_km": 1.930143986156063,
+        "snap_component_node_count": 559955,
+        "snap_feeder_km": 0.3245739455868711,
         "statuses": [
           "ok",
           "ok",
@@ -1524,7 +1524,7 @@
     ]
   },
   "resource_measurement_method": "resource.ru_maxrss_kib_times_1024",
-  "run_id": "linux-2026-12-06-run13",
+  "run_id": "linux-2026-12-06-run14",
   "schema_version": 2,
   "source_identity_disclosures": []
 }

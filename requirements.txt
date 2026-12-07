@@ -11,5 +11,6 @@ uvicorn>=0.28.0
 pydantic-settings>=2.2.0
 matplotlib>=3.8
 mapclassify>=2.6
+osmium>=4.0
 jupyter>=1.0
 pytest>=7.0

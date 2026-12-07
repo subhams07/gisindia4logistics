@@ -1,19 +1,19 @@
 # 🇮🇳 GISIndia4Logistics
 
-[![Version](https://img.shields.io/badge/version-2.3.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-blue.svg)](CHANGELOG.md)
 [![Hobby project](https://img.shields.io/badge/project-hobby%20%C2%B7%20as--is-lightgrey.svg)](#about-this-project)
 [![Python](https://img.shields.io/badge/python-3.11%20tested-blue.svg?logo=python)](pyproject.toml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
 [![Data Licensing](https://img.shields.io/badge/Data%20Licensing-Mixed%20%2F%20Review%20Required-yellow.svg)](DATA_LICENSE.md)
 
 > **India's open geospatial, multimodal routing, and freight analytics platform.**
-> 780 LGD-coded districts, 658,248 Survey of India village polygons across all 36 States/UTs, 141,990 National Highway segments, 8,697 rail stations, and ~300 ports and logistics hubs — paired with geodesic routing, intermodal freight-cost, port-catchment, and isochrone models via **Python, CLI, REST API, or MCP for AI agents**.
+> 780 LGD-coded districts, 658,248 Survey of India village polygons across all 36 States/UTs, 141,382 National Highway segments, 8,697 rail stations, and ~300 ports and logistics hubs — paired with geodesic routing, intermodal freight-cost, port-catchment, and isochrone models via **Python, CLI, REST API, or MCP for AI agents**.
 
 > [!NOTE]
 > **This is a personal hobby project**, built and maintained in spare time and shared as-is. There is no support commitment, and pull requests and outside contributions are not being accepted. You're welcome to use and fork it under the licences below.
 
 <p align="center">
-  <img src="docs/img/social_preview.png" alt="GISIndia4Logistics — Open Geospatial & Logistics Platform for India (780 LGD Districts, 658,248 Survey of India Villages, 141,990 National Highway Segments, Python/CLI/API/MCP)" width="820">
+  <img src="docs/img/social_preview.png" alt="GISIndia4Logistics — Open Geospatial & Logistics Platform for India (780 LGD Districts, 658,248 Survey of India Villages, 141,382 National Highway Segments, Python/CLI/API/MCP)" width="820">
 </p>
 
 ---
@@ -51,7 +51,7 @@ Village figures are geodesic straight-line distances over all 658,248 villages. 
 
 | Domain | Example question | Capability |
 |---|---|---|
-| 🛣️ **Highway transit** | *"What is the highway distance and free-flow drive time from Pune to JNPT for a 20-tonne truck?"* | **Strategic highway router.** Speed-weighted, component-aware shortest paths on 141,990 NH segments, with route-quality warnings. Tolls are modelled estimates, not FASTag/NHAI tariffs. |
+| 🛣️ **Highway transit** | *"What is the highway distance and free-flow drive time from Pune to JNPT for a 20-tonne truck?"* | **Strategic highway router.** Speed-weighted, component-aware shortest paths on 141,382 NH segments plus routing links, with route-quality warnings. Tolls are modelled estimates, not FASTag/NHAI tariffs. |
 | 🚂 **Modal choice** | *"For 24 tonnes from Ludhiana, is rail or DFC cheaper than road, and by how much?"* | **Intermodal cost engine.** Linehaul, first/last-mile, terminal handling and inventory cost for road, conventional rail and (for origins near the corridors) DFC, with your own rate overrides. |
 | 🚢 **Port hinterlands** | *"Which districts are captive to Paradip, and which are contested between ports?"* | **Huff gravity model.** Market-share probabilities and contestability for the 776 mainland districts (4 island districts flagged) across the 12 major ports, with α/β you can tune. |
 | 🏭 **Site screening** | *"How far does an 8-hour drive reach from JNPT or the Nagpur MMLP?"* | **Isochrones.** Drive-time catchments at 4, 8, 12 and 24 h around 12 major ports and at 4, 8 and 12 h around 20 MMLPs. |
@@ -100,7 +100,7 @@ The licence column is an inventory, not a grant. [DATA_LICENSE.md](DATA_LICENSE.
 | 🏛️ **Districts** | 2024–25 administrative polygons | **780** | Survey of India ABDB | Survey of India public data (attributed; indicative) |
 | 🏛️ **Sub-districts** | Taluka/tehsil polygons | **6,636** | Survey of India ABDB | Survey of India public data (attributed; indicative) |
 | 🏡 **Villages** | LGD-coded village polygons | **658,248** in all 36 States/UTs (72,097 of them in the 9 border/NE States/UTs, via the National Water Data Portal) | Survey of India | Survey of India public data (attributed; indicative; NWDP files: government open data) |
-| 🛣️ **National Highways** | Topological network (motorway/trunk/primary), plus `gap_fill` routing rows (NH stretches the snapshot lacks, links of real roads joining it) | **141,990 segments** + 24,754 routing rows | OpenStreetMap | ODbL |
+| 🛣️ **National Highways** | NH and National Expressway network from the 2026-12 OSM extract, real junctions kept, plus `gap_fill` routing rows (links and corridor shortcuts on real roads) | **141,382 segments** + 62,579 routing rows | OpenStreetMap | ODbL |
 | 🏷️ **Toll plazas** | Clustered OSM toll points (`toll_id`, `osm_node_id`, per-row OSM URL); not an NHAI register | **1,585** | OpenStreetMap | ODbL |
 | 🚂 **Railway stations** | 2016 base with zone/division enrichment & OSM coordinate cleanup (8,695 in India + 2 international) | **8,697** (5,938 category records) | DataMeet + community classification | Unclear; redistribution unresolved |
 | ⚡ **Dedicated Freight Corridors** | Surveyed OSM alignments for WDFC, EDFC and the Dadri–Khurja link (GeoJSON + GeoParquet) | **3 corridors, 54 stations** | OpenStreetMap / DFCCIL | ODbL / GODL-India |
@@ -312,7 +312,7 @@ The server also gives clients **instructions** (how to use the tools and what th
 ```python
 import geopandas as gpd, pandas as pd
 districts = gpd.read_file("data/administrative/india_districts_lgd.geojson")   # 780 districts
-nh = gpd.read_parquet("data/roads/india_nh_network.parquet")                    # 141,990 NH segments + 24,754 gap_fill rows
+nh = gpd.read_parquet("data/roads/india_nh_network.parquet")                    # 141,382 NH segments + 62,579 gap_fill rows
 dfc = gpd.read_file("data/rail/dfc_network.geojson")                            # WDFC, EDFC, link
 ports = pd.read_csv("data/logistics_hubs/ports.csv")                            # lat/lon columns
 ```

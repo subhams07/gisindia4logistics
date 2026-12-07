@@ -185,3 +185,124 @@ def test_link_pieces_never_collapse_to_one_point():
             "straight_km": 0.0, "graph_km_before": float("inf"), "link_km": 0.005}
     features, rows, _ = fill.link_features([link], next_id=1)
     assert features == [] and len(rows) == 1
+
+
+def test_corridor_shortcut_needs_no_loose_end():
+    # a closed NH loop (no loose end anywhere); P and Q sit on opposite sides, 43 km apart in a straight
+    # line but ~130 km apart on the loop; a state road (secondary, SH7) joins them directly
+    loop = [(73.8, 15.0), (73.8, 15.4), (73.8, 15.8), (74.2, 15.8), (74.2, 15.4), (74.2, 15.0), (73.8, 15.0)]
+    nh = gpd.GeoDataFrame({"nh": ["4"], "highway": ["trunk"]}, geometry=[LineString(loop)], crs=4326)
+    node = {}
+    nid = lambda x, y: node.setdefault((x, y), len(node) + 1)  # noqa: E731
+    road = [(73.8, 15.4), (74.0, 15.42), (74.2, 15.4)]
+    osm = fill.OsmRoads.from_ways([
+        (1, ("trunk", None, "NH4"), [(nid(x, y), x, y) for x, y in loop]),
+        (2, ("secondary", "Ponda Road", "SH7"), [(nid(x, y), x, y) for x, y in road]),
+    ]).subset(fill.SHORTCUT_CLASSES)
+    to7755 = fill.Transformer.from_crs(4326, gb.PROJ_EPSG, always_xy=True)
+    points = np.array([to7755.transform(73.8, 15.4), to7755.transform(74.2, 15.4)])
+    projected = nh.to_crs(gb.PROJ_EPSG)
+    found = fill.corridor_shortcuts(projected, osm, points, ["P", "Q"], 1)
+    assert len(found) == 1 and found[0]["g_km"] > 120 and 42 < found[0]["o_km"] < 46
+    features, rows, next_id = fill.shortcut_features(found, osm, projected, ["P", "Q"], next_id=5, used=set())
+    assert [f["properties"]["osm_id"] for f in features] == [2] and next_id == 6
+    assert features[0]["properties"]["nh"] == "" and features[0]["properties"]["highway"] == "secondary"
+    assert rows[0]["kind"] == "shortcut" and rows[0]["names"] == "P -> Q"
+    # once the road is in the layer, nothing is left to shortcut
+    both = gpd.GeoDataFrame.from_features([*nh.iterfeatures(), *features], crs=4326).to_crs(gb.PROJ_EPSG)
+    assert fill.corridor_shortcuts(both, osm, points, ["P", "Q"], 2) == []
+
+
+def test_foreign_mask_keeps_coastal_rows_and_drops_land_border_ones():
+    from scripts.fetch.fetch_nh_network import foreign_mask
+    lon = np.array([83.40, 93.19, 70.73, 77.21, 88.36])   # Nepal (Siddhartha Rajmarg), Myanmar, Rann of Kutch,
+    lat = np.array([27.51, 22.75, 23.16, 28.61, 22.57])    # Delhi, Kolkata
+    assert foreign_mask(lon, lat).tolist() == [True, True, False, False, False]
+
+
+def test_nh_rows_from_the_extract_keep_main_ways_with_an_nh_ref(monkeypatch):
+    from scripts.fetch import fetch_nh_network as fetch
+    import osm_extract
+    roads = fill.OsmRoads.from_ways([
+        (1, ("trunk", "Agra Road", "NH 48"), [(1, 73.0, 19.0), (2, 73.1, 19.1)]),
+        (2, ("trunk_link", None, "NH48"), [(3, 73.1, 19.1), (4, 73.11, 19.12)]),   # slip road: out
+        (3, ("primary", None, "SH5"), [(5, 73.2, 19.2), (6, 73.3, 19.3)]),          # no NH ref: out
+        (4, ("secondary", None, "NH 160;SH10"), [(7, 74.0, 19.0), (8, 74.1, 19.0)]),
+    ])
+    monkeypatch.setattr(osm_extract.OsmRoads, "from_pbf", classmethod(lambda cls, pbf=None, work=None: roads))
+    rows = fetch.features_from_extract()
+    assert [(r["properties"]["osm_id"], r["properties"]["nh"], r["properties"]["highway"]) for r in rows] == [
+        (1, "48", "trunk"), (4, "160", "secondary")]
+
+
+def test_osm_roads_select_and_midpoints():
+    roads = fill.OsmRoads.from_ways([
+        (1, ("trunk", None, None), [(1, 73.0, 19.0), (2, 73.1, 19.0), (3, 73.2, 19.0)]),
+        (2, ("tertiary", None, None), [(3, 73.2, 19.0), (4, 73.2, 19.1)]),
+    ])
+    lon, lat = roads.way_midpoints()
+    assert lon.tolist() == [73.1, 73.2] and lat.tolist() == [19.0, 19.1]
+    kept = roads.select(np.array([False, True]))
+    assert kept.way_ids.tolist() == [2] and len(kept.osm_node_ids) == 2
+    assert roads.subset(("trunk",)).way_ids.tolist() == [1]
+
+
+def test_prune_spurs_removes_dead_end_additions_but_keeps_nh_and_through_links():
+    def feat(coords, gap):
+        props = {"nh": "" if gap else "66", "highway": "trunk", "osm_id": 1}
+        if gap:
+            props["gap_fill"] = True
+        return {"type": "Feature", "properties": props, "geometry": {"type": "LineString", "coordinates": coords}}
+    base = [feat([[73.80, LAT], [73.85, LAT], [73.89, LAT]], False), feat([[73.90, LAT], [73.95, LAT]], False),
+            feat([[74.20, LAT], [74.30, LAT]], False)]                                      # an NH dead end stays
+    through = feat([[73.89, LAT], [73.895, LAT + 0.0005], [73.90, LAT]], True)          # joins both NH rows
+    spur = feat([[73.85, LAT], [73.85, LAT + 0.05], [73.86, LAT + 0.10]], True)          # free far end
+    half = feat([[73.95, LAT], [74.00, LAT], [74.05, LAT + 0.05]], True)                  # dead-ends too
+    kept, removed, trimmed = fill.prune_spurs(base, [through, spur, half])
+    assert kept == [through] and removed == 2 and trimmed == 0
+
+
+def test_keep_junctions_keeps_shared_nodes_as_vertices():
+    # an NH way bends gently through node 3 (simplification would drop it); a piece joins there
+    nh_way = [(1, 73.80, LAT), (2, 73.85, LAT + 0.0001), (3, 73.90, LAT + 0.0002), (4, 73.95, LAT)]
+    osm = fill.OsmRoads.from_ways([(10, ("trunk", None, "NH66"), nh_way),
+                                   (20, ("secondary", None, None), [(3, 73.90, LAT + 0.0002), (5, 73.90, LAT + 0.05)])])
+    base = [{"type": "Feature", "properties": {"osm_id": 10, "nh": "66", "highway": "trunk"},
+             "geometry": {"type": "LineString", "coordinates": [[73.8, LAT], [73.95, LAT]]}}]  # simplified away
+    piece = {"type": "Feature", "properties": {"osm_id": 20, "gap_fill": True},
+             "geometry": {"type": "LineString", "coordinates": [[73.9, LAT + 0.0002], [73.9, LAT + 0.05]]},
+             "_nodes": [3, 5]}
+    assert fill.keep_junctions(base, [piece], osm) == 1
+    assert [73.9, round(LAT + 0.0002, 5)] in base[0]["geometry"]["coordinates"]   # the junction is back
+    assert base[0]["geometry"]["coordinates"][0] == [73.8, LAT] and len(base[0]["geometry"]["coordinates"]) == 3
+
+
+def test_prune_spurs_drops_dead_end_networks_with_a_loop():
+    def feat(coords, gap):
+        props = {"nh": "" if gap else "66", "highway": "trunk", "osm_id": 1}
+        if gap:
+            props["gap_fill"] = True
+        return {"type": "Feature", "properties": props, "geometry": {"type": "LineString", "coordinates": coords}}
+    base = [feat([[73.80, LAT], [73.85, LAT], [73.90, LAT]], False)]
+    # a road leaving the NH at one node and ending in a small loop (two overlapping pieces)
+    stem = feat([[73.85, LAT], [73.85, LAT + 0.05]], True)
+    loop_a = feat([[73.85, LAT + 0.05], [73.86, LAT + 0.06], [73.85, LAT + 0.07]], True)
+    loop_b = feat([[73.85, LAT + 0.05], [73.84, LAT + 0.06], [73.85, LAT + 0.07]], True)
+    through = feat([[73.80, LAT], [73.85, LAT - 0.03], [73.90, LAT]], True)          # meets the NH twice: stays
+    kept, removed, _ = fill.prune_spurs(base, [stem, loop_a, loop_b, through])
+    assert kept == [through] and removed == 3
+
+
+def test_prune_spurs_ignores_junction_bridges_at_a_free_end():
+    def feat(coords, gap):
+        props = {"nh": "" if gap else "66", "highway": "trunk", "osm_id": 1}
+        if gap:
+            props["gap_fill"] = True
+        return {"type": "Feature", "properties": props, "geometry": {"type": "LineString", "coordinates": coords}}
+    base = [feat([[73.80, LAT], [73.85, LAT], [73.90, LAT]], False)]
+    # a dead-end road whose free end lies ~250 m from the end of its own second piece: the graph bridges
+    # the two ends (350 m rule), which closes a loop the peeling would otherwise stop at
+    a = feat([[73.85, LAT], [73.85, LAT + 0.05]], True)
+    b = feat([[73.85, LAT + 0.05], [73.86, LAT + 0.06], [73.8525, LAT + 0.0505]], True)
+    kept, removed, _ = fill.prune_spurs(base, [a, b])
+    assert kept == [] and removed == 2
