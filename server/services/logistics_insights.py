@@ -433,6 +433,59 @@ def _district_identity(row: pd.Series) -> dict[str, Any]:
             "district_code": _code(row["district_code"])}
 
 
+@functools.lru_cache(maxsize=2)
+def _district_aliases_cached(path_str: str, mtime_ns: int) -> dict[str, list[tuple[str, str]]]:
+    frame = pd.read_csv(path_str, comment="#", dtype=str)
+    out: dict[str, list[tuple[str, str]]] = {}
+    for alias, state, district in zip(frame["alias"], frame["state"], frame["district"]):
+        out.setdefault(_norm(alias), []).append((str(state), str(district)))
+    return out
+
+
+def _district_name_targets(store, name: str) -> list[tuple[str, str]]:
+    """(state, LGD district) pairs a common or former name stands for: the alias table and Census 2011 names."""
+    q = _norm(name)
+    targets = []
+    path = _data_dir(store) / "aliases" / "district_aliases.csv"
+    if path.is_file():
+        targets += _district_aliases_cached(str(path), _mtime(path)).get(q, [])
+    table = district_table(store)
+    names = {key: (state, district) for key, state, district in zip(table["_key"], table["state"], table["district"])}
+    targets += [names[key] for key, former in _former_district_names(store).items()
+                if _norm(former) == q and key in names]
+    return list(dict.fromkeys(targets))
+
+
+def canonical_district(store, district: Any, state: Optional[str] = None) -> tuple[Any, Optional[str]]:
+    """(district, state) with a common or former name replaced by the LGD one ('Kutch' -> 'KACHCHH').
+
+    A name that already is a district (of the state, when one is given), a code, or a name standing for
+    several districts is returned unchanged; the state is filled in when the name settles it.
+    """
+    if not isinstance(district, str) or not district.strip() or district.strip().isdigit():
+        return district, state
+    if getattr(store, "districts_df", None) is None or not hasattr(store, "data_dir"):
+        return district, state  # a partial store (tests, a store still loading): names go through as given
+    canon = canonical_state(state)
+    q = _norm(district)
+    table = district_table(store)
+    same_state = table["state"] == canon if canon else pd.Series(True, index=table.index)
+    if (table.loc[same_state, "district"].map(_norm) == q).any():
+        return district, state
+    targets = [t for t in _district_name_targets(store, district) if canon is None or t[0] == canon]
+    if len(targets) != 1:
+        return district, state
+    return targets[0][1], state if canon else targets[0][0]
+
+
+def canonical_location(store, ref: Any) -> Any:
+    """A route location object with a district's common or former name replaced (see canonical_district)."""
+    if isinstance(ref, dict) and ref.get("type") == "district" and ref.get("district"):
+        district, state = canonical_district(store, ref["district"], ref.get("state"))
+        return {**ref, "district": district, **({"state": state} if state else {})}
+    return ref
+
+
 def resolve_district(store, district: Optional[str] = None, state: Optional[str] = None,
                      district_code: Optional[int] = None) -> pd.Series:
     """The district-table row for a name/code (+ state), via the shared LGD resolver."""
@@ -441,6 +494,8 @@ def resolve_district(store, district: Optional[str] = None, state: Optional[str]
 
     if isinstance(district, str) and district.strip().isdigit() and district_code is None:
         district_code, district = int(district.strip()), None
+    if district_code is None:
+        district, state = canonical_district(store, district, state)
     canon = canonical_state(state)
     try:
         loc = DistrictLocation(district=district, district_code=district_code, state=canon)
@@ -1193,10 +1248,10 @@ def locate_point(store, latitude: float, longitude: float) -> dict[str, Any]:
 # Routes: toll plazas along a route, distance matrix
 # --------------------------------------------------------------------------- #
 
-def _route_request(origin, destination, vehicle_type, include_geometry, detail):
+def _route_request(store, origin, destination, vehicle_type, include_geometry, detail):
     from server.models.phase1 import HighwayRoutePlanRequest
     return HighwayRoutePlanRequest.model_validate({
-        "origin": origin, "destination": destination, "vehicle_type": vehicle_type,
+        "origin": canonical_location(store, origin), "destination": canonical_location(store, destination), "vehicle_type": vehicle_type,
         "include_route_geometry": include_geometry, "geometry_detail": detail,
     })
 
@@ -1279,7 +1334,7 @@ def route_toll_plazas(store, origin: dict, destination: dict, vehicle_type: str 
 
     if not (25 <= buffer_m <= 500):
         raise ToolInputError("buffer_m must be between 25 and 500")
-    request = _route_request(origin, destination, vehicle_type, True, "full")
+    request = _route_request(store, origin, destination, vehicle_type, True, "full")
     route = plan_highway_route(request, store=store)
     coords = (route.route_geometry or {}).get("coordinates") or []
     vehicle = getattr(request.vehicle_type, "value", request.vehicle_type)
@@ -1342,7 +1397,8 @@ def distance_matrix(store, origins: list, destinations: list, vehicle_type: str 
         for di, destination in enumerate(destinations):
             cell = {"origin_index": oi, "destination_index": di}
             try:
-                route = plan_highway_route(_route_request(origin, destination, vehicle_type, False, "none"), store=store)
+                route = plan_highway_route(_route_request(store, origin, destination, vehicle_type, False, "none"),
+                                           store=store)
                 labels_o.setdefault(oi, route.origin.canonical_name)
                 labels_d.setdefault(di, route.destination.canonical_name)
                 straight = float(geodesic_km(route.origin.longitude, route.origin.latitude,

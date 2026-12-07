@@ -927,6 +927,28 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
       `subdistrict_access.py` → `stage4_generate` → publish → `review_long_detours.py` →
       `audit_all.py --update-baseline` → national audit.
 
+### Phase AE: GHCR image, MCP tool-selection eval (2026-12-07, unreleased)
+66. `.github/workflows/release-container.yml` builds the server image for a `v*` tag, runs
+    `smoke_mcp_http.py` against it (read-only root filesystem) and pushes
+    `ghcr.io/subhams07/gisindia4logistics`. `scripts/audit/eval_mcp_tools.py` scores tool selection
+    (28 user-style questions, answered by an assistant that sees only the catalogue) and answer sizes;
+    results in `docs/review/mcp_tool_eval_2026-12.md`. No Stage 4 closure file changed. Rules:
+    - A tag push runs the workflow file of the tagged commit: tags older than the workflow (v2.2.0 to
+      v2.4.0) are built by running it by hand with the tag. The first push creates a private package;
+      the maintainer makes it public once. Only the highest release tag gets `latest`.
+    - Every tool that takes a district name resolves it with `logistics_insights.canonical_district`
+      (Census 2011 names plus `data/aliases/district_aliases.csv`). Add an alias only with a target that
+      exists in `india_districts_lgd` (a test checks); a name that is already a district of the state is
+      never replaced (Aurangabad, Bihar).
+    - MCP tool answers are compact JSON and a route line is capped at 1,000 points over MCP; REST is
+      unchanged. Keep the widest call of every tool under ~25,000 tokens (`eval_mcp_tools.py payloads`).
+    - Re-run the eval after changing a tool description or schema; a failed call must carry a hint the
+      assistant can act on (never "internal routing error" for a bad name).
+    - History growth per data refresh, measured as a thin pack: 2.2.0 0.1 MB, 2.3.0 5.6 MB, 2.4.0 66 MB
+      (36 village access CSVs, the NH GeoJSON and Parquet). A road refresh rewrites most rows of the
+      village tables, so each one costs about as much again. Maintainer ruling (2026-12-07): keep
+      committing them; no history rewrite (`docs/decision_log.md`).
+
 ## Enhancement backlog (suggested next steps)
 
 - Per-state GeoPackage bundles (boundaries + villages + analysis layers, one

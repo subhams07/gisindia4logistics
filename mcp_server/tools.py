@@ -52,12 +52,38 @@ def serialize_tool_result(value: Any) -> Any:
     """Recursively encode router dicts/lists and nested Pydantic JSON values."""
     return serialize_result(value)
 
+
+def _canonical_district(district: Any, state: str | None) -> tuple[Any, str | None]:
+    """A district's common or former name ('Kutch', 'Gurgaon') replaced by its LGD name, state filled in.
+
+    Codes and empty values are returned without touching the data store.
+    """
+    if not isinstance(district, str) or not district.strip() or district.strip().isdigit():
+        return district, state
+    from server.services.logistics_insights import canonical_district
+    return canonical_district(_get_store(), district, state)
+
+
+def _canonical_location(ref: Any) -> Any:
+    """A route location with a district's common or former name replaced; other locations as given."""
+    if not (isinstance(ref, dict) and ref.get("type") == "district" and isinstance(ref.get("district"), str)):
+        return ref
+    from server.services.logistics_insights import canonical_location
+    return canonical_location(_get_store(), ref)
+
+
+def _major_port_name(port: str) -> str:
+    """The canonical name of one of the 12 major ports from a name, alias or UN/LOCODE (else PlaceNotFoundError)."""
+    from server.services.logistics_insights import resolve_major_port
+    return resolve_major_port(_get_store(), port)[1]
+
 def tool_get_district_scorecard(district_name_or_code: str, state: str | None = None) -> dict[str, Any]:
     """
     Get a comprehensive logistics scorecard for an Indian district.
     Returns demographic population, nearest highway distance, nearest toll plaza,
     nearest railway station, nearest ICD/port/MMLP, and village accessibility shares.
     """
+    district_name_or_code, state = _canonical_district(district_name_or_code, state)
     kwargs = {"code_or_name": district_name_or_code, "store": _get_store()}
     if state is not None:
         kwargs["state"] = state
@@ -105,6 +131,10 @@ def tool_calculate_intermodal_freight_cost(
     arguments = locals()
     overrides = {name: arguments[name] for name in CostParametersOverride.model_fields
                  if arguments[name] is not None}
+    if origin_district_code is None:
+        origin_district, origin_state = _canonical_district(origin_district, origin_state)
+    if target_port is not None:
+        target_port = _major_port_name(target_port)
     custom_params = CostParametersOverride.model_validate(overrides, strict=True) if overrides else None
     req = FreightCostSimulationRequest.model_validate({
         "origin_district": origin_district,
@@ -123,7 +153,8 @@ def tool_find_nearest_facilities(latitude: float, longitude: float, top_k: int =
                                  facility_types: list[str] | None = None) -> dict[str, Any]:
     """
     Finds the nearest logistics infrastructure (Sea Ports, ICDs, MMLPs, Air Cargo,
-    Inland Waterway Terminals, Cold Storage, APMC Mandis, and Toll Plazas) to any coordinate.
+    Inland Waterway Terminals, Cold Storage, APMC Mandis, Toll Plazas, Railway Stations and Gati Shakti
+    cargo terminals) to any coordinate.
     ``facility_types`` keeps only the named result groups (e.g. ["ports", "icds"]).
     """
     from server.models.insight_vocabulary import NEAREST_FACILITY_GROUPS, ToolInputError
@@ -169,10 +200,35 @@ def tool_plan_highway_route(
 ) -> dict[str, Any]:
     """Canonical strategic route with quality/provenance, without toll claims."""
     request = HighwayRoutePlanRequest.model_validate({
-        "origin": origin, "destination": destination, "vehicle_type": vehicle_type,
+        "origin": _canonical_location(origin), "destination": _canonical_location(destination),
+        "vehicle_type": vehicle_type,
         "include_route_geometry": include_route_geometry, "geometry_detail": geometry_detail,
     })
-    return serialize_result(plan_highway_route(request=request, store=_get_store()))
+    return _cap_route_geometry(serialize_result(plan_highway_route(request=request, store=_get_store())))
+
+
+# An assistant's context holds the answer: a 3,000 km route's full geometry is ~120,000 tokens.
+MAX_ROUTE_POINTS = 1000
+
+
+def _cap_route_geometry(result: dict[str, Any]) -> dict[str, Any]:
+    """Simplify a route line to at most MAX_ROUTE_POINTS vertices (the REST API keeps the full line)."""
+    geometry = result.get("route_geometry") if isinstance(result, dict) else None
+    coords = (geometry or {}).get("coordinates") or []
+    if geometry is None or geometry.get("type") != "LineString" or len(coords) <= MAX_ROUTE_POINTS:
+        return result
+    from shapely.geometry import LineString
+
+    line, tolerance = LineString(coords), 0.0005
+    simple = line.simplify(tolerance)
+    while len(simple.coords) > MAX_ROUTE_POINTS:
+        tolerance *= 2
+        simple = line.simplify(tolerance)
+    capped = [[round(x, 5), round(y, 5)] for x, y in simple.coords]
+    return {**result, "route_geometry": {**geometry, "coordinates": capped},
+            "route_geometry_note": (f"Simplified from {len(coords):,} to {len(capped):,} points "
+                                    f"(tolerance {tolerance:g} degrees) to fit an assistant's context; "
+                                    "the REST endpoint POST /api/v1/route/highway/plan returns the full line.")}
 
 
 def tool_simulate_port_catchment(alpha: float = 0.85, beta: float = 1.65,
@@ -182,6 +238,14 @@ def tool_simulate_port_catchment(alpha: float = 0.85, beta: float = 1.65,
     all 12 Major Commercial Ports using the Huff/Reilly gravity model; optional
     per-port capacity overrides (MT), as on the REST endpoint.
     """
+    if custom_port_capacities:  # names, aliases or UN/LOCODEs ('Paradip', 'JNPT', 'INIXY')
+        resolved: dict[str, float] = {}
+        for port, capacity in custom_port_capacities.items():
+            name = _major_port_name(port)
+            if name in resolved:
+                raise ValueError("custom_port_capacities names the same port twice")
+            resolved[name] = capacity
+        custom_port_capacities = resolved
     req = PortGravitySimulationRequest(alpha=alpha, beta=beta, custom_port_capacities=custom_port_capacities)
     res = simulate_port_gravity(req=req, store=_get_store())
     return serialize_tool_result(res)
@@ -202,14 +266,21 @@ def tool_plot_villages_map(
     transport passes a temporary directory it deletes afterwards).
     """
     from scripts.analyze import plot_villages
+    from server.services.logistics_insights import PlaceNotFoundError
 
     output_dir = settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir)
     plot_villages.village_map_paths(state, district, metric, output_format, output_dir)
     plot_villages.validate_metric(metric)
     state = canonical_state(state)
     validate_village_map_paths(plot_villages.DATA_DIR, state)
-    return plot_villages.render_village_map(state, district, metric, output_format,
-                                            output_dir=output_dir)
+    district, _ = _canonical_district(district, state)
+    try:
+        return plot_villages.render_village_map(state, district, metric, output_format,
+                                                output_dir=output_dir)
+    except ValueError as error:
+        if "not found in state" in str(error):
+            raise PlaceNotFoundError(f"No district of that name in {state}.") from None
+        raise
 
 
 def _tools_data_dir() -> Path:
@@ -279,7 +350,12 @@ def tool_get_subdistrict_profile(
     )
     filtered = _filter_state_column(df, state)
     if district and district.strip():
-        filtered = _filter_text_column(filtered, "district", district, allow_substring=True)
+        by_name = _filter_text_column(filtered, "district", district, allow_substring=True)
+        if by_name.empty:  # a common or former name ('Kutch', 'Gurgaon')
+            lgd_name, lgd_state = _canonical_district(district, state)
+            by_name = _filter_text_column(_filter_state_column(df, lgd_state), "district", lgd_name,
+                                          allow_substring=False)
+        filtered = by_name
     if sub_district and sub_district.strip():
         filtered = _filter_text_column(filtered, "sub_district", sub_district, allow_substring=True)
     if sub_district_code and sub_district_code.strip():
@@ -388,7 +464,13 @@ def tool_get_freight_statistics(
     if fy and fy.strip():
         df = _filter_text_column(df, "fy", fy, allow_substring=False)
     if entity_code and entity_code.strip():
-        df = _filter_text_column(df, "entity_code", entity_code, allow_substring=False)
+        by_code = _filter_text_column(df, "entity_code", entity_code, allow_substring=False)
+        if by_code.empty:  # a major port by name or alias ('Paradip', 'Kandla') -> its UN/LOCODE
+            ports = _read_data_csv("logistics_hubs/ports.csv")
+            codes = ports.loc[ports["name"] == _major_port_name(entity_code), "unlocode"].dropna()
+            if not codes.empty:
+                by_code = _filter_text_column(df, "entity_code", str(codes.iloc[0]), allow_substring=False)
+        df = by_code
     if commodity_group and commodity_group.strip():
         df = _filter_text_column(df, "commodity_group", commodity_group, allow_substring=True)
 

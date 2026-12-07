@@ -4,6 +4,24 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+Follow-up to an evaluation of tool selection and answer sizes on the 23 MCP tools ([`docs/review/mcp_tool_eval_2026-12.md`](docs/review/mcp_tool_eval_2026-12.md)): 28 user-style questions, answered by a mid-size and a small model in fresh contexts. Both picked the right tool for 27 of 28 before the fixes; the small model got 28 of 28, every call running, after them.
+
+### Added
+- `scripts/audit/eval_mcp_tools.py`: the evaluation harness (`payloads`, `prompt`, `score`, and `anthropic --model <id>` with `ANTHROPIC_API_KEY`).
+- `gis_find_nearest_facilities` and REST `/hubs/nearest`: `rail_stations` and `freight_terminals` (Gati Shakti cargo terminals) groups; the Bangladesh Maitree stations are left out. No tool answered "nearest railway station to this point" before.
+- `data/aliases/district_aliases.csv`: 50 common and former district names (Kutch, Baroda, Trivandrum, Vizag, Bombay, ...). `logistics_insights.canonical_district` applies them, and the Census 2011 names search already knew (Gurgaon, Allahabad), in every tool that takes a district name: scorecard, freight cost, route plan, distance matrix, tolls on a route, port options, compare, underserved villages, village map, sub-district profile.
+- `gis_simulate_port_catchment`: the description lists the baseline capacity of each major port, so a scenario ("double Paradip") needs no guess; override keys take major-port names, aliases and UN/LOCODEs (`{"Paradip": 290.76}`).
+- `.github/workflows/release-container.yml`: for each `v*` tag (or by hand, for an existing tag), builds the server image, runs the MCP-over-HTTP smoke test against it with a read-only root filesystem, and pushes `ghcr.io/subhams07/gisindia4logistics` (`X.Y.Z`, `X.Y`, and `latest` for the newest release only). The first push creates a private package; make it public once in the package settings.
+
+### Changed
+- MCP tool answers are compact JSON (no indentation): about 40% fewer bytes. Resources stay indented.
+- `gis_plan_highway_route` over MCP simplifies the route line to at most 1,000 points and says so in `route_geometry_note` (a Leh–Kanniyakumari route with full geometry was ~117,000 tokens, now ~5,000); REST keeps the full line.
+- `gis_calculate_intermodal_freight_cost` takes major-port aliases and UN/LOCODEs as `target_port`; a non-major port (Mundra) gets a hint naming the 12 major ports instead of "use gis_search_places".
+- `gis_get_freight_statistics` `entity_code` also takes a major port's name or alias ("Paradip").
+
+### Fixed
+- An unknown district in `gis_plot_villages_map` returned "An internal routing error occurred"; it is now `location_not_found` with a hint.
+
 ## [2.4.0] - 2026-12-06
 
 Road network release: the NH layer is rebuilt from a current OpenStreetMap extract, keeps real junctions, and the routing graph gains corridor shortcuts on state roads where the NH network alone detours. Stage 4 run `linux-2026-12-06-run14`; village and sub-district access tables regenerated. Data version `2026.12`.

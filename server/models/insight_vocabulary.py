@@ -41,7 +41,8 @@ FACILITY_TYPES: dict[str, dict[str, Any]] = {
 
 # Result groups of gis_find_nearest_facilities (hub file keys plus toll plazas).
 NEAREST_FACILITY_GROUPS = ("ports", "icds", "mmlps", "air_cargo", "icps", "iw_terminals", "fci_depots",
-                           "industrial_nodes", "pm_mitra_parks", "cold_chain", "enam_mandis", "toll_plazas")
+                           "industrial_nodes", "pm_mitra_parks", "cold_chain", "enam_mandis", "toll_plazas",
+                           "rail_stations", "freight_terminals")
 
 PLACE_TYPES = ("any", "state", "district", "sub_district", "village", "facility", "rail_station", "toll_plaza")
 

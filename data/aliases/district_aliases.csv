@@ -1,0 +1,53 @@
+# Common, former and English names of districts whose LGD name differs (Kutch -> KACHCHH). Read by
+# server/services/logistics_insights.canonical_district; every district must exist in india_districts_lgd.
+alias,state,district
+Kutch,Gujarat,KACHCHH
+Kachh,Gujarat,KACHCHH
+Baroda,Gujarat,VADODARA
+Ahmedabad,Gujarat,AHMADABAD
+Poona,Maharashtra,PUNE
+Bombay,Maharashtra,MUMBAI
+Ahmednagar,Maharashtra,AHILYANAGAR
+Aurangabad,Maharashtra,CHHATRAPATI SAMBHAJI NAGAR
+Osmanabad,Maharashtra,DHARASHIV
+Trivandrum,Kerala,Thiruvananthapuram
+Calicut,Kerala,Kozhikode
+Cochin,Kerala,Ernakulam
+Kochi,Kerala,Ernakulam
+Quilon,Kerala,Kollam
+Alleppey,Kerala,Alappuzha
+Trichur,Kerala,Thrissur
+Palghat,Kerala,Palakkad
+Cannanore,Kerala,Kannur
+Bangalore,Karnataka,Bengaluru (Urban)
+Bengaluru,Karnataka,Bengaluru (Urban)
+Mysore,Karnataka,Mysuru
+Belgaum,Karnataka,Belagavi
+Gulbarga,Karnataka,Kalaburagi
+Bellary,Karnataka,Ballari
+Shimoga,Karnataka,Shivamogga
+Tumkur,Karnataka,Tumakuru
+Bijapur,Karnataka,Vijayapura
+Vizag,Andhra Pradesh,Visakhapatnam
+Nellore,Andhra Pradesh,Sri Potti Sriramulu Nellore
+Kadapa,Andhra Pradesh,Y.S.R.
+Cuddapah,Andhra Pradesh,Y.S.R.
+Anantapur,Andhra Pradesh,Ananthapuramu
+Tuticorin,Tamil Nadu,THOOTHUKUDI
+Kanyakumari,Tamil Nadu,KANNIYAKUMARI
+Trichy,Tamil Nadu,TIRUCHIRAPPALLI
+Nilgiris,Tamil Nadu,THE NILGIRIS
+Hooghly,West Bengal,HUGLI
+Howrah,West Bengal,HAORA
+Darjeeling,West Bengal,DARJILING
+Cooch Behar,West Bengal,KOCH BIHAR
+Malda,West Bengal,MALDAH
+Purulia,West Bengal,PURULIYA
+North 24 Parganas,West Bengal,NORTH TWENTY-FOUR PARGANAS
+Simla,Himachal Pradesh,SHIMLA
+Allahabad,Uttar Pradesh,PRAYAGRAJ
+Faizabad,Uttar Pradesh,AYODHYA
+Hoshangabad,Madhya Pradesh,NARMADAPURAM
+Gurgaon,Haryana,GURUGRAM
+Mewat,Haryana,NUH
+Pondicherry,Puducherry,PUDUCHERRY
