@@ -4,6 +4,9 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+### Added
+- `.github/workflows/release-container.yml`: for each `v*` tag (or by hand, for an existing tag), builds the server image, runs the MCP-over-HTTP smoke test against it with a read-only root filesystem, and pushes `ghcr.io/subhams07/gisindia4logistics` (`X.Y.Z`, `X.Y`, and `latest` for the newest release only). The first push creates a private package; make it public once in the package settings.
+
 ## [2.4.0] - 2026-12-06
 
 Road network release: the NH layer is rebuilt from a current OpenStreetMap extract, keeps real junctions, and the routing graph gains corridor shortcuts on state roads where the NH network alone detours. Stage 4 run `linux-2026-12-06-run14`; village and sub-district access tables regenerated. Data version `2026.12`.
