@@ -4,7 +4,9 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
-Follow-up to an evaluation of tool selection and answer sizes on the 23 MCP tools ([`docs/review/mcp_tool_eval_2026-12.md`](docs/review/mcp_tool_eval_2026-12.md)): 28 user-style questions, answered by a mid-size and a small model in fresh contexts. Both picked the right tool for 27 of 28 before the fixes; the small model got 28 of 28, every call running, after them.
+## [2.5.0] - 2026-12-07
+
+MCP release: the server image is published to GHCR for each release tag, and the fixes from an evaluation of tool selection and answer sizes on the 23 MCP tools ([`docs/review/mcp_tool_eval_2026-12.md`](docs/review/mcp_tool_eval_2026-12.md)): 28 user-style questions, answered by a mid-size and a small model in fresh contexts. Both picked the right tool for 27 of 28 before the fixes; the small model got 28 of 28, every call running, after them.
 
 ### Added
 - `scripts/audit/eval_mcp_tools.py`: the evaluation harness (`payloads`, `prompt`, `score`, and `anthropic --model <id>` with `ANTHROPIC_API_KEY`).
