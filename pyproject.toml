@@ -63,3 +63,6 @@ Repository = "https://github.com/subhams07/gisindia4logistics.git"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["gisindia4logistics*", "gis4logistics*", "server*", "mcp_server*", "scripts*"]
+
+[tool.setuptools.package-data]
+server = ["static/*"]

@@ -102,8 +102,11 @@ def test_mcp_server_info_reports_the_package_version():
     import gisindia4logistics
     from mcp_server.server import handle_rpc_request
     init = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-    assert init["result"]["serverInfo"] == {"name": "gisindia4logistics", "title": "GISIndia4Logistics",
-                                         "version": gisindia4logistics.__version__}
+    info = dict(init["result"]["serverInfo"])
+    icons = info.pop("icons")
+    assert info == {"name": "gisindia4logistics", "title": "GISIndia4Logistics",
+                    "version": gisindia4logistics.__version__}
+    assert icons[0]["mimeType"] == "image/png" and icons[0]["src"].startswith("data:image/png;base64,")
 
 
 @pytest.mark.parametrize("error", [

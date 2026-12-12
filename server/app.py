@@ -4,10 +4,11 @@ Main FastAPI application entrypoint for GIS4Logistics API Server.
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI, Depends, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from server.config import settings
@@ -57,7 +58,9 @@ app.add_middleware(
 )
 
 
-MCP_ONLY_PATHS = frozenset({"/mcp", "/health/live", "/health/ready"})
+# /favicon.ico stays reachable: Claude shows a custom connector with its server's favicon.
+MCP_ONLY_PATHS = frozenset({"/mcp", "/health/live", "/health/ready", "/favicon.ico"})
+FAVICON = Path(__file__).resolve().parent / "static" / "favicon.ico"
 
 
 @app.middleware("http")
@@ -140,6 +143,12 @@ def _missing_core_components(store: DataStore) -> list[str]:
         "highway_graph": store.nh_graph,
     }
     return [name for name, value in components.items() if value is None]
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """The project logo, for browsers and for MCP clients that show a server's icon."""
+    return FileResponse(FAVICON, media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/health/live", tags=["Health & Status"])

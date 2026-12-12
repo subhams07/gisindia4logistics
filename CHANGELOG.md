@@ -4,6 +4,9 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+### Added
+- Project logo (`docs/img/logo/`: the source image, a 640 px PNG, square icons of 512, 192 and 64 px cut to the head and horns, and `favicon.ico`). It heads the README and the social card, the API serves it at `/favicon.ico` (also in MCP-only mode, so a hosted connector shows it), and MCP `initialize` returns it as a `serverInfo.icons` entry (MCP 2025-11-25; earlier clients ignore the field).
+
 ## [2.5.0] - 2026-12-07
 
 MCP release: the server image is published to GHCR for each release tag, and the fixes from an evaluation of tool selection and answer sizes on the 23 MCP tools ([`docs/review/mcp_tool_eval_2026-12.md`](docs/review/mcp_tool_eval_2026-12.md)): 28 user-style questions, answered by a mid-size and a small model in fresh contexts. Both picked the right tool for 27 of 28 before the fixes; the small model got 28 of 28, every call running, after them.
