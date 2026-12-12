@@ -5,6 +5,7 @@ Exposes GIS4Logistics datasets, routing, and simulation tools via JSON-RPC.
 """
 
 import base64
+import functools
 import json
 import logging
 import math
@@ -305,6 +306,16 @@ def _validate_tool_arguments(schema: dict[str, Any], args: dict[str, Any]) -> No
             raise ValueError(f"{name} violates maxLength {constraints['maxLength']}")
 
 
+@functools.lru_cache(maxsize=1)
+def _server_icons() -> list[dict[str, Any]]:
+    """The project logo as an inline PNG, for clients that show a server's icon (MCP 2025-11-25 `icons`)."""
+    path = Path(__file__).resolve().parents[1] / "server" / "static" / "icon-64.png"
+    if not path.is_file():
+        return []
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return [{"src": f"data:image/png;base64,{data}", "mimeType": "image/png", "sizes": ["64x64"]}]
+
+
 def _package_version() -> str:
     """Package version for serverInfo; reads the package __init__ only, never the SDK module."""
     from gisindia4logistics import __version__
@@ -489,7 +500,8 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                     "prompts": {"listChanged": False},
                 },
                 "serverInfo": {"name": "gisindia4logistics", "title": "GISIndia4Logistics",
-                               "version": _package_version()},
+                               "version": _package_version(),
+                               **({"icons": icons} if (icons := _server_icons()) else {})},
                 "instructions": resources_prompts.SERVER_INSTRUCTIONS,
             },
         }

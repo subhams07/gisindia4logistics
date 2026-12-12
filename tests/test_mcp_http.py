@@ -150,6 +150,9 @@ def test_mcp_only_mode_hides_rest_api_and_docs(env):
         assert client.get("/").status_code == 404
         assert client.get("/health/live").status_code == 200
         assert client.post("/mcp", json=PING, headers=auth()).status_code == 200
+        icon = client.get("/favicon.ico")  # Claude shows a custom connector with its server's favicon
+        assert icon.status_code == 200 and icon.headers["content-type"] == "image/x-icon"
+        assert icon.content[:4] == b"\x00\x00\x01\x00"
 
 
 def _fake_map_tool(calls):

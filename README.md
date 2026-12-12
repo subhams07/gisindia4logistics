@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/logo/logo.png" alt="GISIndia4Logistics logo" width="120"></p>
+
 # 🇮🇳 GISIndia4Logistics
 
 [![Version](https://img.shields.io/badge/version-2.5.0-blue.svg)](CHANGELOG.md)
