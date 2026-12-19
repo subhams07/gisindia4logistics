@@ -60,6 +60,17 @@ def test_convert_file_and_parity_with_csv(tmp_path):
     )
 
 
+def test_converted_parquet_is_readable_by_other_users(tmp_path):
+    """The server image converts as root and serves as an unprivileged user: the file must be world-readable.
+
+    tempfile.mkstemp creates files 0600, so without an explicit chmod every village table is
+    'Permission denied' in the image while tests, which run as root, still pass.
+    """
+    csv_path = _write_sample_csv(tmp_path / "himachal_pradesh_village_access.csv")
+    mode = convert_file(csv_path, delete_csv=False).stat().st_mode
+    assert mode & 0o044 == 0o044
+
+
 @pytest.mark.parametrize("state_slug", ["sikkim", "himachal_pradesh"])
 def test_real_state_csv_to_parquet_exact_parity(tmp_path, state_slug):
     src = DATA_DIR / "analysis" / f"{state_slug}_village_access.csv"
