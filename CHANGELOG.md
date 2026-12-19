@@ -4,6 +4,19 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+### Added & Changed — Track B: lean server image, Parquet village access, place search fixes & held-out MCP eval
+
+- **Server Docker image (Options A + C; `.dockerignore`, `Dockerfile`, `scripts/analyze/convert_village_access_parquet.py`):**
+  - `.dockerignore` excludes the duplicate GeoJSON twins (`data/administrative/villages/*.geojson`, `data/roads/india_nh_network.geojson`, `564.23 MiB` combined); runtime reads their Parquet layers.
+  - Multi-stage `Dockerfile` converts all 36 `data/analysis/*_village_access.csv` files (`244.34 MiB`) into zstd Parquet (`41.36 MiB`, `-202.98 MiB`) and drops the CSVs before building the final runtime layer (`-767.21 MiB` total baked data savings before gzip/layer deduplication).
+- **Parquet-first village access reads (`scripts/analyze/village_access_io.py`, `server/routers/admin.py`, `server/services/logistics_insights.py`, `scripts/analyze/plot_villages.py`):**
+  - Added `resolve_village_access_path`, `read_village_access_parquet`, and `read_village_access` with exact `"string"` / `"Int64"` / `"float64"` dtype parity (`12.2x` faster cold load on Uttar Pradesh: `0.117 s` vs `1.424 s`). Runtime prefers `.parquet` when present and at least as new as `.csv`, falling back to `.csv` cleanly.
+- **Place search fixes (`server/services/logistics_insights.py`):**
+  - `search_places` now scores `data/aliases/district_aliases.csv` (`Kutch` → `KACHCHH`, `Trichy` → `TIRUCHIRAPPALLI`) and returns a clean empty-result Latin-script guidance payload for non-Latin/Indic queries (`दिल्ली`, `मुंबई`, `चाकण`) instead of raising `ToolInputError`.
+- **Tests & evaluation (Option F; `tests/fixtures/search_expectations.json`, `tests/test_search_expectations.py`, `tests/test_village_access_parquet.py`, `scripts/audit/eval_mcp_tools.py`, `tests/test_eval_mcp_tools.py`):**
+  - Added 58 curated search expectation cases, Parquet-only runtime tests, and `--split {tuning,heldout}` (`--seed`) in `eval_mcp_tools.py` covering all 23 MCP tools with entities disjoint from the tuning set.
+- **No Stage 4 regeneration required:** no file in `data/analysis/producer_manifest.json` `code_hashes` was modified (`validate_manifest` reports 0 issues).
+
 ### Added
 - Project logo (`docs/img/logo/`: the source image, a 640 px PNG, square icons of 512, 192 and 64 px cut to the head and horns, and `favicon.ico`). It heads the README and the social card, the API serves it at `/favicon.ico` (also in MCP-only mode, so a hosted connector shows it), and MCP `initialize` returns it as a `serverInfo.icons` entry (MCP 2025-11-25; earlier clients ignore the field).
 

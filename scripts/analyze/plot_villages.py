@@ -92,8 +92,10 @@ def load_district_villages_gdf(state: str, district: str) -> gpd.GeoDataFrame:
     if not d_col:
         raise ValueError("Could not find district column in village dataset")
 
-    p_acc = DATA_DIR / "analysis" / f"{slug}_village_access.csv"
-    acc_df = read_village_access_csv(p_acc) if p_acc.exists() else None
+    from scripts.analyze.village_access_io import read_village_access, resolve_village_access_path
+
+    p_acc = resolve_village_access_path(DATA_DIR / "analysis" / f"{slug}_village_access.csv")
+    acc_df = read_village_access(p_acc) if p_acc.is_file() else None
     wanted = district.lower()
     source_sel = (gdf[d_col].astype("string").str.lower() == wanted).fillna(False).to_numpy()
 

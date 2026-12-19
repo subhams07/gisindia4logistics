@@ -5,11 +5,14 @@
 # Everything that differs between them is an environment variable (see
 # .env.example): API keys, MCP-only mode, allowed origins, rate limit.
 #
-# The data directory (~1.1 GB) is baked in and the highway graph cache is built
-# at image build time, so an instance answers within seconds of starting.
-# Runtime writes go to /tmp only, so the root filesystem can be read-only
-# (as on Cloud Run, where /tmp is held in memory).
-FROM python:3.11-slim
+# Multi-stage build:
+#   - .dockerignore excludes the large GeoJSON twins (villages/*.geojson and
+#     india_nh_network.geojson); the server reads their Parquet copies.
+#   - `prep` converts the 36 *_village_access.csv tables to Parquet and deletes
+#     the CSVs, and builds the highway graph cache.
+#   - `runtime` copies only the prepared `/src` tree and `/cache` so no CSV or
+#     intermediate build layers survive in the final image.
+FROM python:3.11-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -34,16 +37,31 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     && pip install --no-cache-dir -r /tmp/requirements-runtime.txt \
     && rm /tmp/requirements-runtime.txt
 
-COPY . .
+FROM base AS prep
 
-# Build the highway graph cache now (validated against the data fingerprint at
-# load). The tree stays root-owned and world-readable: the server only reads it,
-# and a chown here would copy the 1.1 GB of data into a second layer.
-RUN mkdir -p /app/cache \
-    && python -c "from server.dependencies import DataStore; DataStore.get_instance().ensure_highway_graph()" \
-    && test -n "$(ls /app/cache)" \
-    && chmod -R a+rX /app/cache \
-    && find /app -name __pycache__ -prune -exec rm -rf {} +
+WORKDIR /src
+COPY . /src
+
+# Convert the 36 village-access CSVs to zstd Parquet and drop the CSVs, then
+# build the highway graph cache into /cache (validated against the data
+# fingerprint at load).
+RUN python -m scripts.analyze.convert_village_access_parquet --analysis-dir /src/data/analysis --delete-csv \
+    && test "$(ls -1 /src/data/analysis/*_village_access.parquet | wc -l)" -eq 36 \
+    && test -z "$(ls -1 /src/data/analysis/*_village_access.csv 2>/dev/null || true)" \
+    && mkdir -p /cache \
+    && GIS4LOGISTICS_DATA_PATH=/src/data GIS4LOGISTICS_CACHE_PATH=/cache \
+       python -c "from server.dependencies import DataStore; DataStore.get_instance().ensure_highway_graph()" \
+    && test -n "$(ls /cache)" \
+    && chmod -R a+rX /cache \
+    && find /src -name __pycache__ -prune -exec rm -rf {} +
+
+FROM base AS runtime
+
+WORKDIR /app
+# Root-owned, world-readable tree: the server only reads /app/data and /app/cache,
+# and a chown here would duplicate the baked data into an extra layer.
+COPY --from=prep /src /app
+COPY --from=prep /cache /app/cache
 
 USER app
 EXPOSE 8080
