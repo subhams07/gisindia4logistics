@@ -4,6 +4,12 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-20
+
+Server image and place search release ("Track B", PR #44): the image leaves out data the server does not read and stores the village access tables as Parquet, and place search knows the district aliases. Measured on Linux with Cloud Run-like limits (read-only root, 2 GiB, 2 vCPUs): 1.93 GB on disk instead of 2.84 GB, about 567 MB compressed instead of 667 MB, ready in about 10 s without rebuilding the graph, 768 MiB after calling all 23 tools; the smoke test and every tool pass.
+
+Stage 4 run `linux-2026-12-20-run16` (the version is in the code closure). Data version stays `2026.12`.
+
 ### Added & Changed — Track B: lean server image, Parquet village access, place search fixes & held-out MCP eval
 
 - **Server Docker image (Options A + C; `.dockerignore`, `Dockerfile`, `scripts/analyze/convert_village_access_parquet.py`):**
@@ -14,8 +20,9 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 - **Place search fixes (`server/services/logistics_insights.py`):**
   - `search_places` now scores `data/aliases/district_aliases.csv` (`Kutch` → `KACHCHH`, `Trichy` → `TIRUCHIRAPPALLI`) and returns a clean empty-result Latin-script guidance payload for non-Latin/Indic queries (`दिल्ली`, `मुंबई`, `चाकण`) instead of raising `ToolInputError`.
 - **Tests & evaluation (Option F; `tests/fixtures/search_expectations.json`, `tests/test_search_expectations.py`, `tests/test_village_access_parquet.py`, `scripts/audit/eval_mcp_tools.py`, `tests/test_eval_mcp_tools.py`):**
-  - Added 58 curated search expectation cases, Parquet-only runtime tests, and `--split {tuning,heldout}` (`--seed`) in `eval_mcp_tools.py` covering all 23 MCP tools with entities disjoint from the tuning set.
-- **No Stage 4 regeneration required:** no file in `data/analysis/producer_manifest.json` `code_hashes` was modified (`validate_manifest` reports 0 issues).
+  - Added 59 curated search expectation cases, Parquet-only runtime tests, and `--split {tuning,heldout}` (`--seed`) in `eval_mcp_tools.py` covering all 23 MCP tools with entities disjoint from the tuning set.
+- **Search speed:** aliases are scored in one pass over a cached table (PR #44 follow-up); on the 56 search test cases the median is 7 ms (2.5.0: 5 ms, before the follow-up: 59 ms), with results identical to the per-district version on 1,216 queries.
+- **Image permissions:** the converted Parquet files are written world-readable (`0644`); `tempfile` creates them `0600`, and the server, which runs as an unprivileged user, could not read them (PR #45, before release).
 
 ### Added
 - Project logo (`docs/img/logo/`: the source image, a 640 px PNG, square icons of 512, 192 and 64 px cut to the head and horns, and `favicon.ico`). It heads the README and the social card, the API serves it at `/favicon.ico` (also in MCP-only mode, so a hosted connector shows it), and MCP `initialize` returns it as a `serverInfo.icons` entry (MCP 2025-11-25; earlier clients ignore the field).

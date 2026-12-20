@@ -1,8 +1,8 @@
 {
   "data_version": "2026.12",
-  "api_version": "2.5.0",
+  "api_version": "2.6.0",
   "model_version": "phase1-decision-workbench",
-  "generated_at_utc": "2026-12-07T17:24:37Z",
+  "generated_at_utc": "2026-12-20T13:49:29Z",
   "datasets": {
     "states_lgd": {
       "vintage": "2024-25 LGD",

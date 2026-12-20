@@ -274,20 +274,20 @@ The Docker image runs `uvicorn server.app:app` on `$PORT` (default 8080; Cloud R
 * **ReDoc Documentation**: [`http://localhost:8000/redoc`](http://localhost:8000/redoc)
 
 ### 6.2 Docker (laptop and Google Cloud Run)
-One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in `data/` (about 1.1 GB) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
+One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in the data the server reads (about 300 MB: the GeoJSON twins of the village and NH layers are left out, and the village access tables are converted to Parquet at build time) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
 ```bash
 cp .env.example .env            # put your own token(s) in .env; never commit it
 docker compose up --build       # http://localhost:8080 (REST) and http://localhost:8080/mcp
 docker compose logs -f
 docker compose down
 ```
-Without cloning the repository, run a published release image (linux/amd64, about 650 MB to download):
+Without cloning the repository, run a published release image (linux/amd64, about 570 MB to download):
 ```bash
 docker run -p 8080:8080 --read-only --tmpfs /tmp \
   -e GIS4LOGISTICS_MCP_API_KEYS=me:<a-long-random-token> -e GIS4LOGISTICS_MCP_REQUIRE_AUTH=true \
-  ghcr.io/subhams07/gisindia4logistics:2.5.0      # or :2.5 / :latest
+  ghcr.io/subhams07/gisindia4logistics:2.6.0      # or :2.6 / :latest
 ```
-The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (tags `2.5.0`, `2.5`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
+The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (tags `2.6.0`, `2.6`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
 
 `docker-compose.yml` applies Cloud Run-like limits: a read-only root filesystem, `/tmp` in memory, 2 GiB and 2 vCPUs. Behind a TLS-inspecting proxy, pass its CA bundle as a build secret: `docker build --secret id=extra_ca,src=/path/to/ca.pem .`
 
