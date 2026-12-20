@@ -6,7 +6,7 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [2.6.0] - 2026-12-20
 
-Server image and place search release ("Track B", PR #44): the image leaves out data the server does not read and stores the village access tables as Parquet, and place search knows the district aliases. Measured on Linux with Cloud Run-like limits (read-only root, 2 GiB, 2 vCPUs): 1.93 GB on disk instead of 2.84 GB, about 567 MB compressed instead of 667 MB, ready in about 10 s without rebuilding the graph, 768 MiB after calling all 23 tools; the smoke test and every tool pass.
+Server image and place search release ("Track B", PR #44): the image leaves out data the server does not read and stores the village access tables as Parquet, and place search knows the district aliases. Measured on Linux with Cloud Run-like limits (read-only root, 2 GiB, 2 vCPUs): 1.93 GB on disk instead of 2.84 GB, about 567 MB compressed instead of 667 MB, ready in 8–10 s without rebuilding the graph, 680–770 MiB after calling all 23 tools; the smoke test, every tool (the 28 evaluation questions and the widest call of each tool), the 5 resources and the 5 prompts pass against the release image.
 
 Stage 4 run `linux-2026-12-20-run16` (the version is in the code closure): the data in all seven artifacts is identical to run15; six are byte-identical, and the travel-time Parquet differs only in its writer stamp (pyarrow 26.0.1). Data version stays `2026.12`.
 
