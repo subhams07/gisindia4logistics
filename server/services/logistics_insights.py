@@ -442,6 +442,24 @@ def _district_aliases_cached(path_str: str, mtime_ns: int) -> dict[str, list[tup
     return out
 
 
+@functools.lru_cache(maxsize=2)
+def _district_aliases_frame_cached(path_str: str, mtime_ns: int) -> pd.DataFrame:
+    frame = pd.read_csv(path_str, comment="#", dtype=str)
+    return pd.DataFrame({
+        "alias": frame["alias"].astype(str).str.strip(),
+        "alias_norm": frame["alias"].map(_norm),
+        "state": frame["state"].astype(str).str.strip(),
+        "district_upper": frame["district"].astype(str).str.strip().str.upper(),
+    })
+
+
+def _district_aliases_frame(store) -> pd.DataFrame:
+    path = _data_dir(store) / "aliases" / "district_aliases.csv"
+    if not path.is_file():
+        return pd.DataFrame(columns=["alias", "alias_norm", "state", "district_upper"])
+    return _district_aliases_frame_cached(str(path), _mtime(path))
+
+
 def _district_name_targets(store, name: str) -> list[tuple[str, str]]:
     """(state, LGD district) pairs a common or former name stands for: the alias table and Census 2011 names."""
     q = _norm(name)
@@ -887,12 +905,13 @@ def state_profile(store, state: str) -> dict[str, Any]:
 
 @functools.lru_cache(maxsize=4)
 def _villages_cached(path_str: str, mtime_ns: int, columns: tuple) -> pd.DataFrame:
-    from scripts.analyze.village_access_io import read_village_access_csv
-    return read_village_access_csv(path_str, usecols=list(columns))
+    from scripts.analyze.village_access_io import read_village_access
+    return read_village_access(path_str, usecols=list(columns))
 
 
 def _village_frame(store, state: str, columns: tuple) -> pd.DataFrame:
-    path = _data_dir(store) / "analysis" / f"{state_slug(state)}_village_access.csv"
+    from scripts.analyze.village_access_io import resolve_village_access_path
+    path = resolve_village_access_path(_data_dir(store) / "analysis" / f"{state_slug(state)}_village_access.csv")
     if not path.is_file():
         from gisindia4logistics.data_root import DataNotFoundError
         raise DataNotFoundError(path)
@@ -1050,11 +1069,25 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
     if place_type not in PLACE_TYPES:
         raise ToolInputError(f"place_type must be one of: {', '.join(PLACE_TYPES)}")
     canon = canonical_state(state)
-    q = _norm(query or "")
+    raw_query = (query or "").strip()
+    q = _norm(raw_query)
     notes: list[str] = []
     if not q:
-        if place_type == "district" and canon:
+        if place_type == "district" and canon and not raw_query:
             return _list_state_districts(store, canon)
+        if any(ch.isalpha() for ch in raw_query):
+            return {
+                "query": query,
+                "place_type": place_type,
+                "state": canon,
+                "results": [],
+                "returned": 0,
+                "truncated": False,
+                "notes": [
+                    "Place names are indexed in Latin/English script only; retry with an English spelling "
+                    "(for example 'Delhi', 'Mumbai', or 'Chakan')."
+                ],
+            }
         raise ToolInputError("query is required (except place_type='district' with a state, which lists its districts)")
     want = (lambda t: place_type in ("any", t))
     candidates: list[dict[str, Any]] = []
@@ -1077,8 +1110,54 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
         former = rows["_key"].map(_former_district_names(store)).fillna("")
         # A Census 2011 name (Gurgaon, Allahabad) ranks just below the same match on a current name.
         score = np.maximum(score, (_match_score(q, former.map(_norm)) - 5).clip(lower=0))
+
+        al_df = _district_aliases_frame(store)
+        sub_al = al_df if (canon is None or al_df.empty) else al_df[al_df["state"] == canon]
+        matched_alias: dict[Any, str] = {}
+        alias_score_map: dict[Any, int] = {}
+        if not sub_al.empty:
+            al_scores = (_match_score(q, sub_al["alias_norm"]) - 5).clip(lower=0)
+            hits = al_scores[al_scores > 0]
+            if not hits.empty:
+                target_to_idx: dict[tuple[str, str], list[Any]] = {}
+                for idx, st, dt in zip(rows.index, rows["state"], rows["district"]):
+                    target_to_idx.setdefault((str(st).strip(), str(dt).strip().upper()), []).append(idx)
+                for hi in hits.index:
+                    val = int(hits.at[hi])
+                    raw_alias = sub_al.at[hi, "alias"]
+                    key = (sub_al.at[hi, "state"], sub_al.at[hi, "district_upper"])
+                    for idx in target_to_idx.get(key, ()):
+                        if val > alias_score_map.get(idx, 0):
+                            alias_score_map[idx] = val
+                            matched_alias[idx] = raw_alias
+                            if val > int(score.at[idx]):
+                                score.at[idx] = val
+
         if not (score > 0).any():
             score = _fuzzy(q, norm)
+            if not (score > 0).any() and not sub_al.empty:
+                close_al = difflib.get_close_matches(
+                    q, list(dict.fromkeys(sub_al["alias_norm"].tolist())), n=10, cutoff=0.82
+                )
+                if close_al:
+                    target_to_idx = {}
+                    for idx, st, dt in zip(rows.index, rows["state"], rows["district"]):
+                        target_to_idx.setdefault((str(st).strip(), str(dt).strip().upper()), []).append(idx)
+                    al_lookup: dict[str, list[tuple[tuple[str, str], str]]] = {}
+                    for al_n, raw_a, st, dt_u in zip(
+                        sub_al["alias_norm"], sub_al["alias"], sub_al["state"], sub_al["district_upper"]
+                    ):
+                        al_lookup.setdefault(al_n, []).append(((st, dt_u), raw_a))
+                    for cal in close_al:
+                        ratio_score = max(round(60 * difflib.SequenceMatcher(None, q, cal).ratio()) - 5, 0)
+                        if ratio_score > 0:
+                            for key, raw_a in al_lookup.get(cal, ()):
+                                for idx in target_to_idx.get(key, ()):
+                                    if ratio_score > int(score.at[idx]):
+                                        score.at[idx] = ratio_score
+                                        alias_score_map[idx] = ratio_score
+                                        matched_alias[idx] = raw_a
+
         pts = _district_points(store)
         points = dict(zip(pts["_key"], zip(pts["latitude"], pts["longitude"])))
         for i in score[score > 0].index:
@@ -1091,6 +1170,8 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
                     "score": int(score[i])}
             if former[i]:
                 item["census2011_name"] = former[i]
+            if i in matched_alias and alias_score_map.get(i, 0) >= int(score[i]):
+                item["matched_alias"] = matched_alias[i]
             candidates.append(item)
 
     if want("sub_district"):

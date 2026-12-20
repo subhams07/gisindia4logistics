@@ -79,15 +79,15 @@ def contained_data_path(data_dir: Path, *parts: str) -> Path:
 @lru_cache(maxsize=4)
 def _read_village_access_cached(path: str, mtime_ns: int, size: int) -> pd.DataFrame:
     # Explicit dtypes: village codes stay text (zero-padded, alphanumeric) on pandas 2 and 3.
-    from scripts.analyze.village_access_io import read_village_access_csv
-    return read_village_access_csv(path)
+    from scripts.analyze.village_access_io import read_village_access
+    return read_village_access(path)
 
 
 def read_village_access(path: Path) -> pd.DataFrame:
     """A state's village access table, cached per (path, mtime, size); callers get a copy.
 
-    Uttar Pradesh's table takes ~0.6 s to parse; a rewritten file has a new mtime
-    and is read again.
+    Parquet loads in ~0.05 s for Uttar Pradesh vs ~0.6 s from CSV; a rewritten file has
+    a new mtime and is read again.
     """
     stat = path.stat()
     return _read_village_access_cached(str(path), stat.st_mtime_ns, stat.st_size).copy()
@@ -100,6 +100,7 @@ def validate_village_map_paths(data_dir: Path, state: str) -> None:
         ("villages", "soi_villages.geojson"),
     ]:
         contained_data_path(data_dir, "administrative", folder, f"{slug}_{suffix}")
+    contained_data_path(data_dir, "analysis", f"{slug}_village_access.parquet")
     contained_data_path(data_dir, "analysis", f"{slug}_village_access.csv")
     contained_data_path(data_dir, "rail", "railway_stations.csv")
 
@@ -293,9 +294,16 @@ def query_villages(
     """Query settlement and village accessibility tables with pagination."""
     state = canonical_state(state)
     slug = state.lower().replace(" ", "_")
-    p_access = contained_data_path(store.data_dir, "analysis", f"{slug}_village_access.csv")
-    
-    if not p_access.exists():
+    p_pq = contained_data_path(store.data_dir, "analysis", f"{slug}_village_access.parquet")
+    p_csv = contained_data_path(store.data_dir, "analysis", f"{slug}_village_access.csv")
+
+    pq_ok = p_pq.is_file()
+    csv_ok = p_csv.is_file()
+    if pq_ok and (not csv_ok or p_pq.stat().st_mtime_ns >= p_csv.stat().st_mtime_ns):
+        p_access = p_pq
+    elif csv_ok:
+        p_access = p_csv
+    else:
         raise HTTPException(status_code=404, detail=f"No village access data found for state '{state}'")
 
     df = read_village_access(p_access)

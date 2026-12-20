@@ -1,13 +1,13 @@
 """eval_mcp_tools.py — Does an assistant pick the right MCP tool, and are the answers a sensible size?
 
 One question per tool (23) plus five whose tool repeats, written the way a user would ask
-them, each with the tool(s) that answer it and a canonical call. Three steps:
+them, each with the tool(s) that answer it and a canonical call. Supports both the
+``tuning`` split and a deterministic ``heldout`` split sampled from the national tables
+with entities disjoint from the tuning set. Three steps:
 
-    python scripts/audit/eval_mcp_tools.py payloads            # run every canonical call plus the
-                                                               # widest calls; size of each answer
-    python scripts/audit/eval_mcp_tools.py prompt > p.md       # the catalogue and questions, for an
-                                                               # assistant that sees nothing else
-    python scripts/audit/eval_mcp_tools.py score answers.json  # score its picks and run its calls
+    python scripts/audit/eval_mcp_tools.py payloads --split heldout
+    python scripts/audit/eval_mcp_tools.py prompt --split heldout > p.md
+    python scripts/audit/eval_mcp_tools.py score answers.json --split heldout
 
 answers.json is a list of {"id": ..., "tool": ..., "arguments": {...}} (the first call the
 assistant would make for each question). `anthropic --model <id>` produces it through the
@@ -20,8 +20,11 @@ import argparse
 import json
 import os
 import pathlib
+import random
 import sys
 import time
+
+import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -113,6 +116,215 @@ CASES = [
          expect=["gis_list_facilities"], args={"facility_type": "rail_station", "state": "Bihar", "category": "NSG2"}),
 ]
 
+DEFAULT_HELDOUT_SEED = 202612
+
+# Entities already used in CASES so held-out questions avoid overlapping them.
+_TUNING_DISTRICTS = {
+    "PUNE", "NAGPUR", "HYDERABAD", "NASHIK", "AHILYANAGAR", "AHMEDNAGAR",
+    "LUDHIANA", "INDORE", "KANPUR NAGAR", "SURAT", "SIROHI", "LEH LADAKH",
+    "KANNIYAKUMARI", "KACHCHH", "GURUGRAM", "DHULE", "PRAYAGRAJ", "GAYA",
+}
+_TUNING_STATES = {"MAHARASHTRA", "ASSAM", "RAJASTHAN", "ODISHA", "BIHAR", "HARYANA", "PUNJAB", "GUJARAT"}
+_TUNING_PORTS = {"INPRT", "INNSA", "INMUN", "INIXY"}
+
+
+def build_heldout_cases(seed: int = DEFAULT_HELDOUT_SEED) -> list[dict]:
+    """Deterministically sample a 23-tool held-out question set disjoint from tuning CASES."""
+    rng = random.Random(seed)
+    data_dir = ROOT / "data"
+
+    travel = pd.read_csv(data_dir / "analysis" / "nh_district_travel_time_summary.csv")
+    access = pd.read_csv(data_dir / "analysis" / "india_district_access_summary.csv")
+    access = access[access["district"] != "__STATE__"]
+    mainland = travel[
+        (travel["is_island"] == False)  # noqa: E712
+        & travel["district_code"].notna()
+        & ~travel["district"].str.upper().isin(_TUNING_DISTRICTS)
+    ].merge(
+        access[["state", "district_code", "villages"]],
+        on=["state", "district_code"],
+        how="inner",
+    )
+    mainland = mainland[mainland["villages"] > 20].sort_values(["state", "district_code"]).reset_index(drop=True)
+    # Exclude districts whose name appears in multiple states so unscoped lookups remain unambiguous.
+    name_counts = travel["district"].str.upper().value_counts()
+    unique_mainland = mainland[mainland["district"].str.upper().map(name_counts) == 1].reset_index(drop=True)
+
+    d_rows = unique_mainland.iloc[rng.sample(range(len(unique_mainland)), 12)].to_dict("records")
+    d_rank, d_score, d_port, d_under, d_vmap, d_cost = d_rows[0], d_rows[1], d_rows[2], d_rows[3], d_rows[4], d_rows[5]
+    d_o1, d_o2, d_d1, d_c1, d_c2, d_c3 = d_rows[6], d_rows[7], d_rows[8], d_rows[9], d_rows[10], d_rows[11]
+
+    # Disjoint state for state profile / district ranking / facility listing
+    all_states = sorted(s for s in access["state"].dropna().unique() if s.upper() not in _TUNING_STATES)
+    state_pick = rng.choice(all_states)
+
+    # Disjoint major port for catchment / gravity / freight / distance matrix
+    ports = pd.read_csv(data_dir / "logistics_hubs" / "ports.csv")
+    major_ports = ports[
+        (ports["hub_type"] == "major_port")
+        & ~ports["unlocode"].isin(_TUNING_PORTS)
+    ].sort_values("hub_code").to_dict("records")
+    port_catch, port_cost, port_freight = rng.sample(major_ports, 3)
+
+    # Disjoint MMLP / ICD for list_facilities & nearest point lookup
+    icds = pd.read_csv(data_dir / "logistics_hubs" / "icds.csv")
+    icds = icds[icds["state"].str.upper() != "ASSAM"].sort_values("hub_code").to_dict("records")
+    icd_pick = rng.choice(icds)
+    icd_state = icd_pick["state"]
+
+    # Disjoint district centroid coords for locate / nearest / quick_toll
+    import geopandas as gpd
+    d_gdf = gpd.read_parquet(data_dir / "administrative" / "india_districts_lgd.parquet",
+                             columns=["state", "district", "district_code", "geometry"])
+    pts = d_gdf.geometry.representative_point()
+    d_gdf["lat"] = pts.y.round(4)
+    d_gdf["lon"] = pts.x.round(4)
+    pts_df = d_gdf[d_gdf["district_code"].isin([d_o1["district_code"], d_d1["district_code"], d_score["district_code"]])]
+    pt_map = {int(r["district_code"]): (float(r["lat"]), float(r["lon"])) for _, r in pts_df.iterrows()}
+    loc_lat, loc_lon = pt_map[int(d_score["district_code"])]
+    q_o_lat, q_o_lon = pt_map[int(d_o1["district_code"])]
+    q_d_lat, q_d_lon = pt_map[int(d_d1["district_code"])]
+
+    # Disjoint subdistrict for profile (from india_subdistrict_access.csv)
+    sub_acc = pd.read_csv(data_dir / "analysis" / "india_subdistrict_access.csv", dtype={"sub_district_code": "string"})
+    sub_acc = sub_acc[
+        sub_acc["sub_district_code"].notna()
+        & ~sub_acc["district"].str.upper().isin(_TUNING_DISTRICTS)
+        & (sub_acc["sub_district"].str.upper() != "SHIRPUR")
+    ]
+    sub_counts = sub_acc.groupby(["state", "district"])["sub_district"].transform("count")
+    sub_pool = sub_acc[sub_counts >= 1].sort_values(["state", "district", "sub_district_code"]).reset_index(drop=True)
+    sub_prof = sub_pool.iloc[rng.randrange(len(sub_pool))]
+
+    # Disjoint subdistrict for census (from census2011_subdistrict_key_indicators.csv)
+    sub_cen = pd.read_csv(data_dir / "demographic" / "census2011_subdistrict_key_indicators.csv")
+    sub_cen = sub_cen[
+        (~sub_cen["is_non_subdistrict_area"])
+        & (sub_cen["sub_district"].str.upper() != "HAVELI")
+        & ~sub_cen["district"].str.upper().isin(_TUNING_DISTRICTS)
+    ]
+    cen_dup = sub_cen.duplicated(["state", "district", "sub_district"], keep=False)
+    cen_pool = sub_cen[~cen_dup].sort_values(["state", "district", "sub_district"]).reset_index(drop=True)
+    cen_row = cen_pool.iloc[rng.randrange(len(cen_pool))]
+
+    # Dataset info keyword disjoint from "toll"
+    dataset_topic = rng.choice(["rail", "waterway", "airport", "freight"])
+
+    return [
+        dict(id="heldout_rank",
+             query=f"Which districts in {state_pick} have the best highway access for their villages?",
+             expect=["gis_rank_districts"],
+             args={"metric": "highway_village_share_10km", "state": state_pick, "order": "best", "limit": 10}),
+        dict(id="heldout_locate",
+             query=f"Which district and sub-district contain the coordinates {loc_lat}, {loc_lon}?",
+             expect=["gis_locate_point"],
+             args={"latitude": loc_lat, "longitude": loc_lon}),
+        dict(id="heldout_nearest",
+             query=f"Find the nearest ICDs and MMLPs to {q_o_lat} N, {q_o_lon} E.",
+             expect=["gis_find_nearest_facilities"],
+             args={"latitude": q_o_lat, "longitude": q_o_lon, "facility_types": ["icds", "mmlps"]}),
+        dict(id="heldout_list",
+             query=f"List all ICDs / CFSs located in {icd_state}.",
+             expect=["gis_list_facilities"],
+             args={"facility_type": "icd", "state": icd_state}),
+        dict(id="heldout_search",
+             query=f"What is the LGD code and location of {d_rank['district']} district in {d_rank['state']}?",
+             expect=["gis_search_places"],
+             args={"query": str(d_rank["district"]), "place_type": "district", "state": str(d_rank["state"])}),
+        dict(id="heldout_tolls",
+             query=(f"Which toll plazas lie on the highway route from {d_o1['district']} ({d_o1['state']}) "
+                    f"to {d_d1['district']} ({d_d1['state']}), and what is the modelled toll cost?"),
+             expect=["gis_route_toll_plazas"],
+             args={"origin": {"type": "district", "district": str(d_o1["district"]), "state": str(d_o1["state"])},
+                   "destination": {"type": "district", "district": str(d_d1["district"]), "state": str(d_d1["state"])},
+                   "vehicle_type": "MAV_20T"}),
+        dict(id="heldout_plan",
+             query=(f"Plan the National Highway route from {d_o2['district']} ({d_o2['state']}) "
+                    f"to {d_d1['district']} ({d_d1['state']}) including route geometry."),
+             expect=["gis_plan_highway_route"],
+             args={"origin": {"type": "district", "district": str(d_o2["district"]), "state": str(d_o2["state"])},
+                   "destination": {"type": "district", "district": str(d_d1["district"]), "state": str(d_d1["state"])},
+                   "include_route_geometry": True}),
+        dict(id="heldout_matrix",
+             query=(f"Compare highway distances and drive times from {d_o1['district']} and {d_o2['district']} "
+                    f"to {port_catch['name']} and {port_cost['name']}."),
+             expect=["gis_distance_matrix"],
+             args={"origins": [
+                       {"type": "district", "district": str(d_o1["district"]), "state": str(d_o1["state"])},
+                       {"type": "district", "district": str(d_o2["district"]), "state": str(d_o2["state"])},
+                   ],
+                   "destinations": [
+                       {"type": "hub", "hub_type": "port", "code": str(port_catch["unlocode"])},
+                       {"type": "hub", "hub_type": "port", "code": str(port_cost["unlocode"])},
+                   ]}),
+        dict(id="heldout_quick_toll",
+             query=f"Quick highway distance, drive time and toll estimate from {q_o_lat}, {q_o_lon} to {q_d_lat}, {q_d_lon}?",
+             expect=["gis_highway_route_and_tolls", "gis_route_toll_plazas"],
+             args={"origin_lat": q_o_lat, "origin_lon": q_o_lon, "dest_lat": q_d_lat, "dest_lon": q_d_lon}),
+        dict(id="heldout_catchment",
+             query=f"Which districts are within 8 hours' drive of {port_catch['name']}, and what population do they cover?",
+             expect=["gis_get_facility_catchment"],
+             args={"facility": str(port_catch["unlocode"]), "max_hours": 8}),
+        dict(id="heldout_port_options",
+             query=f"Which major ports serve {d_port['district']} district in {d_port['state']}?",
+             expect=["gis_get_port_options"],
+             args={"district": str(d_port["district"]), "state": str(d_port["state"])}),
+        dict(id="heldout_compare",
+             query=f"Compare {d_c1['district']}, {d_c2['district']} and {d_c3['district']} for logistics connectivity.",
+             expect=["gis_compare_districts"],
+             args={"districts": [
+                       {"district": str(d_c1["district"]), "state": str(d_c1["state"])},
+                       {"district": str(d_c2["district"]), "state": str(d_c2["state"])},
+                       {"district": str(d_c3["district"]), "state": str(d_c3["state"])},
+                   ]}),
+        dict(id="heldout_underserved",
+             query=f"Which villages in {d_under['district']} ({d_under['state']}) are farthest from a National Highway?",
+             expect=["gis_find_underserved_villages"],
+             args={"state": str(d_under["state"]), "district": str(d_under["district"]), "facility": "nh", "min_distance_km": 5.0}),
+        dict(id="heldout_census",
+             query=f"What was the 2011 Census population and worker count of {cen_row['sub_district']} sub-district in {cen_row['district']}, {cen_row['state']}?",
+             expect=["gis_get_subdistrict_census"],
+             args={"state": str(cen_row["state"]), "district": str(cen_row["district"]), "sub_district": str(cen_row["sub_district"])}),
+        dict(id="heldout_freight",
+             query=f"How much cargo did {port_freight['name']} handle in 2022-23?",
+             expect=["gis_get_freight_statistics"],
+             args={"series": "port", "fy": "2022-23", "entity_code": str(port_freight["unlocode"])}),
+        dict(id="heldout_dataset",
+             query=f"What datasets cover {dataset_topic} in this catalog, including licence and vintage?",
+             expect=["gis_get_dataset_info"],
+             args={"query": dataset_topic}),
+        dict(id="heldout_state",
+             query=f"Summarise {state_pick}'s freight and rural connectivity profile.",
+             expect=["gis_get_state_profile"],
+             args={"state": state_pick}),
+        dict(id="heldout_district_map",
+             query="Draw a national district choropleth map of drive time to the nearest ICD.",
+             expect=["gis_plot_district_map"],
+             args={"metric": "icd_drive_time_hours"}),
+        dict(id="heldout_village_map",
+             query=f"Plot the villages of {d_vmap['district']} in {d_vmap['state']} coloured by distance to the nearest highway.",
+             expect=["gis_plot_villages_map"],
+             args={"state": str(d_vmap["state"]), "district": str(d_vmap["district"]),
+                   "metric": "dist_nh_km", "output_format": "png"}),
+        dict(id="heldout_gravity",
+             query=f"If {port_cost['name']} increased its capacity to 250 MT, how would port hinterlands shift?",
+             expect=["gis_simulate_port_catchment"],
+             args={"custom_port_capacities": {str(port_cost["unlocode"]): 250}}),
+        dict(id="heldout_scorecard",
+             query=f"Give me the logistics scorecard for {d_score['district']} in {d_score['state']}.",
+             expect=["gis_get_district_scorecard"],
+             args={"district_name_or_code": str(d_score["district"]), "state": str(d_score["state"])}),
+        dict(id="heldout_subdistrict",
+             query=f"How far is {sub_prof['sub_district']} sub-district in {sub_prof['district']} ({sub_prof['state']}) from rail and ports?",
+             expect=["gis_get_subdistrict_profile"],
+             args={"state": str(sub_prof["state"]), "district": str(sub_prof["district"]), "sub_district": str(sub_prof["sub_district"])}),
+        dict(id="heldout_cost",
+             query=f"Calculate road vs rail vs DFC freight cost for 300 tonnes from {d_cost['district']} ({d_cost['state']}) to {port_cost['name']}.",
+             expect=["gis_calculate_intermodal_freight_cost"],
+             args={"origin_district": str(d_cost["district"]), "origin_state": str(d_cost["state"]),
+                   "target_port": str(port_cost["name"]), "payload_tons": 300}),
+    ]
+
 # The widest calls the schemas allow, for the payload ceiling.
 WIDE_CALLS = [
     ("gis_list_facilities", {"facility_type": "rail_station", "limit": 100}),
@@ -169,9 +381,19 @@ def tokens(n_bytes: int) -> int:
     return round(n_bytes / BYTES_PER_TOKEN)
 
 
-def cmd_payloads(_args) -> int:
-    rows = [(f"{c['id']}", c["expect"][0], c["args"]) for c in CASES]
-    rows += [(f"wide:{name.removeprefix('gis_')}", name, args) for name, args in WIDE_CALLS]
+def get_cases(split: str = "tuning", seed: int = DEFAULT_HELDOUT_SEED) -> list[dict]:
+    if split == "tuning":
+        return list(CASES)
+    if split == "heldout":
+        return build_heldout_cases(seed=seed)
+    raise ValueError(f"Unknown split: {split!r}")
+
+
+def cmd_payloads(args) -> int:
+    cases = get_cases(args.split, args.seed)
+    rows = [(f"{c['id']}", c["expect"][0], c["args"]) for c in cases]
+    if args.split == "tuning":
+        rows += [(f"wide:{name.removeprefix('gis_')}", name, args_) for name, args_ in WIDE_CALLS]
     print("| call | tool | ok | text KB | ~tokens | image KB | s |")
     print("|---|---|---|---:|---:|---:|---:|")
     failed = 0
@@ -185,7 +407,8 @@ def cmd_payloads(_args) -> int:
     return 1 if failed else 0
 
 
-def cmd_prompt(_args) -> int:
+def cmd_prompt(args) -> int:
+    cases = get_cases(args.split, args.seed)
     instructions, tools = catalogue()
     catalog = [{"name": t["name"], "title": t.get("title"), "description": t["description"],
                 "input_schema": t["inputSchema"]} for t in tools]
@@ -195,19 +418,20 @@ def cmd_prompt(_args) -> int:
           "some tools may fit none. Do not read files or use other tools.\n")
     print("## Server instructions\n\n" + instructions + "\n")
     print("## Tools\n\n```json\n" + json.dumps(catalog, indent=1) + "\n```\n")
-    print("## Questions\n")
-    for c in CASES:
+    print(f"## Questions ({args.split})\n")
+    for c in cases:
         print(f"- {c['id']}: {c['query']}")
     print('\nAnswer with only a JSON list: [{"id": "...", "tool": "...", "arguments": {...}}, ...]')
     return 0
 
 
-def score(answers: list[dict]) -> int:
+def score(answers: list[dict], cases: list[dict] | None = None) -> int:
+    cases = CASES if cases is None else cases
     by_id = {a["id"]: a for a in answers}
     print("| id | expected | picked | right | call ok | ~tokens | note |")
     print("|---|---|---|---|---|---:|---|")
     right = ran = 0
-    for c in CASES:
+    for c in cases:
         a = by_id.get(c["id"], {})
         tool = a.get("tool", "")
         good = tool in c["expect"]
@@ -217,12 +441,13 @@ def score(answers: list[dict]) -> int:
         note = "" if r["ok"] else (r.get("error") or "")[:140].replace("|", "/")
         print(f"| {c['id']} | {', '.join(t.removeprefix('gis_') for t in c['expect'])} | {tool.removeprefix('gis_')} "
               f"| {'yes' if good else '**no**'} | {'yes' if r['ok'] else 'no'} | {tokens(r['text_bytes']):,} | {note} |")
-    print(f"\nRight tool: {right}/{len(CASES)}; calls that ran: {ran}/{len(CASES)}")
-    return 0 if right == len(CASES) else 1
+    print(f"\nRight tool: {right}/{len(cases)}; calls that ran: {ran}/{len(cases)}")
+    return 0 if right == len(cases) else 1
 
 
 def cmd_score(args) -> int:
-    return score(json.loads(pathlib.Path(args.answers).read_text()))
+    cases = get_cases(args.split, args.seed)
+    return score(json.loads(pathlib.Path(args.answers).read_text()), cases=cases)
 
 
 def cmd_anthropic(args) -> int:
@@ -232,11 +457,12 @@ def cmd_anthropic(args) -> int:
     if not key:
         print("ANTHROPIC_API_KEY is not set", file=sys.stderr)
         return 2
+    cases = get_cases(args.split, args.seed)
     instructions, tools = catalogue()
     api_tools = [{"name": t["name"], "description": t["description"], "input_schema": t["inputSchema"]}
                  for t in tools]
     answers = []
-    for c in CASES:
+    for c in cases:
         response = requests.post(
             "https://api.anthropic.com/v1/messages", timeout=120,
             headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
@@ -247,20 +473,33 @@ def cmd_anthropic(args) -> int:
         answers.append({"id": c["id"], "tool": use.get("name", ""), "arguments": use.get("input", {})})
     if args.save:
         pathlib.Path(args.save).write_text(json.dumps(answers, indent=1))
-    return score(answers)
+    return score(answers, cases=cases)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("payloads").set_defaults(fn=cmd_payloads)
-    sub.add_parser("prompt").set_defaults(fn=cmd_prompt)
+    p_pay = sub.add_parser("payloads")
+    p_pay.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    p_pay.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
+    p_pay.set_defaults(fn=cmd_payloads)
+
+    p_pr = sub.add_parser("prompt")
+    p_pr.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    p_pr.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
+    p_pr.set_defaults(fn=cmd_prompt)
+
     s = sub.add_parser("score")
     s.add_argument("answers")
+    s.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    s.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
     s.set_defaults(fn=cmd_score)
+
     a = sub.add_parser("anthropic")
     a.add_argument("--model", required=True)
     a.add_argument("--save")
+    a.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    a.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
     a.set_defaults(fn=cmd_anthropic)
     args = ap.parse_args()
     return args.fn(args)
