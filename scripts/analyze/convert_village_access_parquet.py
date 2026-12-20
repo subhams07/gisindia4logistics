@@ -40,6 +40,8 @@ def convert_file(
                 f"Parquet verification mismatch for {src.name}: "
                 f"expected ({len(df)}, {len(df.columns)}), got ({meta.num_rows}, {meta.num_columns})"
             )
+        # mkstemp creates the file 0600; the server image runs as an unprivileged user.
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, dst)
     finally:
         tmp_path.unlink(missing_ok=True)
