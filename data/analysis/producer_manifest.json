@@ -215,12 +215,12 @@
       ],
       "path": "nh_district_travel_time_summary.parquet",
       "rows": 780,
-      "sha256": "8ccc80cadfd874451daf779efc1dd548d0d3ea177ee42f154adf0f1dae9e52ed",
+      "sha256": "3bb0154f516bd7bce713885bf107924b263998e3539cb09772a876eeb96695c8",
       "type": "parquet"
     }
   },
   "code_hashes": {
-    "gisindia4logistics/__init__.py": "26e34ef18d416ba141eaa4cc1008035ba4422306fa08e39de015a1e8326a2818",
+    "gisindia4logistics/__init__.py": "02f21bab82a4eddda18c074d6c3259f6435b4fff63d07e1e786317f73c65cdcb",
     "scripts/analyze/freight_cost_core.py": "402b4325e38c5cceb206e1f93bd7a48ad648a78c92f0647b686716dff230f8c6",
     "scripts/analyze/generate_isochrones.py": "2e5d9f8f77eee86df11a5c5fe37617f830efede2b4fde332894f7947530808a5",
     "scripts/analyze/highway_pair_kernel.py": "c55198289a564a3a6a5fe42337d2a03b00110f435b3580fad1521ebc4f259c79",
@@ -236,7 +236,7 @@
     "scripts/clean/graph_builder.py": "c599cd347607c4d69ab50998832e3b70ba93e7935e86f4cfc808a0c377e81d44",
     "scripts/clean/standardize.py": "62bfd63d5b96a21a512b544a092614b09157365bb69c08125b16b20d6a065500",
     "server/__init__.py": "ae56c8bf0ece6f23e24f7a19f105d641dd99c95aeb186c1d162a2c7b0a5a8713",
-    "server/config.py": "d350825bfe1a8c9ef53d8307e9750d51f32d673fbbbcd93007587bd5d9bade43",
+    "server/config.py": "3782c512593ca826b502dcbc95b54d78ba46ec20f7febb5b63b0d300013b4e49",
     "server/dependencies.py": "866c738049f26b875f85ece0f3c52eee49174af95853ca1bdeedaa35bfe3098c",
     "server/models/__init__.py": "21aa90a7c527b5e1c9c819edc528a08370a72458faa06030a16e066d79780646",
     "server/models/phase1.py": "544b81a58cb120fa42c6aedf84cb35eb4611e58fbc3c34a5d1d489cf5d682632",
@@ -391,18 +391,18 @@
   },
   "library_versions": {
     "GEOS": "3.14.1",
-    "geopandas": "1.2.0",
-    "numpy": "2.4.6",
-    "pandas": "3.0.6",
-    "pyproj": "3.7.2",
-    "scipy": "1.17.1",
+    "geopandas": "1.2.1",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "pyproj": "3.8.0",
+    "scipy": "1.18.1",
     "shapely": "2.2.0"
   },
   "resources": {
-    "elapsed_seconds": 1736.741426765,
-    "peak_memory_bytes": 796889088
+    "elapsed_seconds": 1438.1634218500003,
+    "peak_memory_bytes": 1065209856
   },
-  "run_id": "linux-2026-12-07-run15",
+  "run_id": "linux-2026-12-20-run16",
   "schema_version": 1,
   "vintage_statement": "Recomputation does not upgrade source vintage, copyright or licensing claims."
 }
