@@ -84,3 +84,19 @@ Direct verification on this branch:
 1. Bump version `2.5.0` → `2.6.0`, finalise `[2.6.0]` in `CHANGELOG.md`, and regenerate Stage 4 (`run16`, needed because `gisindia4logistics/__init__.py` and `server/config.py` are in `code_hashes`).
 2. Merge PR into `main`, tag `v2.6.0` on the merge commit, and publish GitHub Release `2.6.0`.
 3. Update & merge the companion Draft PR in `subhams07/gisindia4logistics-mcp` pinning `GIS4L_REF=v2.6.0` with measured Linux image size/memory.
+
+---
+
+## 5. Follow-up Fixes (Post-Linux Review)
+
+1. **PR #45 merged (`1570caa`) — Parquet world-readable permissions:**
+   - `scripts/analyze/convert_village_access_parquet.py` now calls `os.chmod(tmp_path, 0o644)` before `os.replace` so the unprivileged `app` user can read the converted Parquet files created by root in the Docker `prep` stage.
+   - Added `test_converted_parquet_is_readable_by_other_users` in `tests/test_village_access_parquet.py`.
+   - Linux verification reported on PR #45: image `1.93 GB` on disk (`~567 MB` gzip), ready in `10 s`, `smoke_mcp_http.py` passes all checks, all 23 tools / resources / prompts pass with `0` failures, Prayagraj (UP) underserved villages `31 ms`, `"Kutch"` village map PNG `~1 s`, memory `768 MiB` after all calls; full Linux `pytest`: `3,856 passed, 1 skipped`; national audit on Linux: `5,551 checks, 0 FAIL` (the Windows `manifest matches actual canonical graph` difference does not occur on Linux).
+
+2. **Vectorized `search_places` district alias matching (`server/services/logistics_insights.py`):**
+   - Replaced the per-district Python loop with a single vectorized `_match_score` pass over a cached alias frame (`_district_aliases_frame_cached` / `_district_aliases_frame`), matching target districts only when an alias actually hits.
+   - Local benchmark across all 56 non-error cases in `tests/fixtures/search_expectations.json`:
+     - **Before:** median `107.6 ms`, p90 `168.1 ms`, max `264.7 ms`
+     - **After:** median **`18.2 ms`**, p90 **`56.1 ms`**, max **`72.1 ms`** (`5.9×` faster median, `3.0×` faster p90)
+   - Targeted verification: `124 passed` (`test_search_expectations.py`, `test_village_access_parquet.py`, `test_mcp_v2.py`, `test_mcp_eval_fixes.py`, `test_eval_mcp_tools.py`); `validate_manifest` + `validate_national_profile`: `MANIFEST_ISSUES: []`.
