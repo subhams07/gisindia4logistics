@@ -1,7 +1,7 @@
 # AGENTS.md — Project Context & Build Log
 
 Context file for AI agents (and humans) working on GIS4Logistics India.
-Read this before making changes. Last updated: 2026-12-07.
+Read this before making changes. Last updated: 2026-12-20.
 
 ## What this repository is
 
@@ -949,6 +949,22 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
       (36 village access CSVs, the NH GeoJSON and Parquet). A road refresh rewrites most rows of the
       village tables, so each one costs about as much again. Maintainer ruling (2026-12-07): keep
       committing them; no history rewrite (`docs/decision_log.md`).
+
+### Phase AF: release 2.6.0 — lean server image, search aliases (2026-12-20)
+67. PR #44 ("Track B", written on Windows, verified on Linux): `.dockerignore` leaves out the village
+    and NH GeoJSON twins (the server reads the Parquet layers), and a multi-stage `Dockerfile` converts
+    the 36 village access CSVs to zstd Parquet (`convert_village_access_parquet.py`) and drops the
+    CSVs. Image 2.84 -> 1.93 GB on disk, ~667 -> ~567 MB compressed. `search_places` scores
+    `district_aliases.csv` and answers a non-Latin query with an empty result and a note; the eval
+    gained a held-out split. Stage 4 run `linux-2026-12-20-run16` (version only). Rules:
+    - Readers of the village access tables go through `village_access_io.read_village_access`
+      (Parquet when present and as new as the CSV, else the CSV); the repository keeps the CSVs.
+    - Anything a build stage writes with `tempfile` is 0600: set 0644 before `os.replace`, or the
+      unprivileged server user gets PermissionError (the first PR #44 image failed every village
+      tool this way; the Windows checks could not see it). Run the smoke test and all tools against
+      the built image on Linux before merging a Dockerfile change.
+    - Keep per-request matching vectorised over cached tables: a per-district Python loop in search
+      took the median from 5 to 59 ms. Check a rewrite for identical answers on many queries.
 
 ## Enhancement backlog (suggested next steps)
 
