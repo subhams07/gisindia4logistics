@@ -10,6 +10,7 @@ fastapi>=0.110.0
 uvicorn>=0.28.0
 pydantic-settings>=2.2.0
 matplotlib>=3.8
+pillow>=9.1
 mapclassify>=2.6
 osmium>=4.0
 jupyter>=1.0

@@ -139,6 +139,27 @@ def test_lazy_highway_graph_skips_build_on_non_routing_calls(monkeypatch):
         monkeypatch.setattr(DataStore, "_instance", None)
 
 
+def test_inline_village_map_is_reduced_and_the_saved_file_is_not(tmp_path, monkeypatch):
+    """Claude Desktop reportedly rejects results over ~1 MB; Mayurbhanj's full-size map is ~2.1 MB as base64."""
+    import io
+
+    from PIL import Image
+
+    from mcp_server.server import INLINE_PNG_MAX_PX, handle_rpc_request
+    from server.config import settings
+
+    monkeypatch.setattr(settings, "OUTPUT_PATH", tmp_path)
+    reply = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "gis_plot_villages_map",
+        "arguments": {"state": "Odisha", "district": "Mayurbhanj", "output_format": "png"}}})
+    text, image = reply["result"]["content"]
+    assert len(json.dumps(reply)) < 700_000
+    with Image.open(io.BytesIO(base64.b64decode(image["data"]))) as inline:
+        assert max(inline.size) == INLINE_PNG_MAX_PX
+    with Image.open(json.loads(text["text"])["outputs"]["png_map_path"]) as saved:
+        assert max(saved.size) > 2_500 and saved.mode != "P"
+
+
 def test_plot_villages_map_returns_inline_png_and_text_or_text_only(tmp_path, monkeypatch):
     from mcp_server.server import handle_rpc_request
     from server.config import settings
