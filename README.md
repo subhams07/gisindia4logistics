@@ -298,7 +298,7 @@ Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes 
 | `gis_simulate_port_catchment` | Gravity-based port contestability |
 | `gis_calculate_intermodal_freight_cost` | Road vs rail vs DFC comparison |
 | `gis_find_underserved_villages` | A district's villages farthest from a facility type |
-| `gis_plot_villages_map` | Leaflet HTML or 300 DPI PNG accessibility map (returns inline PNG image block) |
+| `gis_plot_villages_map` | Leaflet HTML or 300 DPI PNG accessibility map (returned inline as a reduced PNG) |
 | `gis_get_freight_statistics` | Reconciled annual rail loading, port throughput, and MoRTH road length series (142 records) |
 | **Routes** | |
 | `gis_plan_highway_route` | Canonical route with quality warnings and provenance |

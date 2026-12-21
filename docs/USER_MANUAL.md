@@ -367,6 +367,8 @@ Over HTTP, `gis_plot_villages_map` returns the map as an inline PNG image only (
 
 Over HTTP, `gis_plot_district_map` also returns only an inline PNG.
 
+Inline maps are reduced to at most 1,600 px and 256 colours, on both transports, to stay under Claude Desktop's reported limit of about 1 MB per answer. For a full-size map, run the server locally: the PNG file it saves keeps its full resolution.
+
 ### The 23 agent tools
 Every tool has a display title and annotations (all read-only except the two map tools, which write a file over stdio).
 

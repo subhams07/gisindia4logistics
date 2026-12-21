@@ -348,6 +348,25 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+# Claude Desktop reportedly rejects a tool result over about 1 MB, and a 300 dpi village map is up to
+# ~2 MB as base64. Assistants scale images to about this size anyway.
+INLINE_PNG_MAX_PX = 1600
+
+
+def _inline_png(path: str | Path) -> str:
+    """Base64 of a reduced copy of a map PNG (at most 1,600 px, 256 colours); the file is not changed."""
+    import io
+
+    from PIL import Image
+
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+    image.thumbnail((INLINE_PNG_MAX_PX, INLINE_PNG_MAX_PX), Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    image.quantize(256).save(buffer, "PNG", optimize=True)
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
 def _http_map(req_id: Any, tool_name: str, handler, args: dict[str, Any], _tools) -> dict[str, Any]:
     import tempfile
 
@@ -364,7 +383,7 @@ def _http_map(req_id: Any, tool_name: str, handler, args: dict[str, Any], _tools
         png_path = (res.get("outputs") or {}).get("png_map_path")
         if not png_path or not Path(png_path).is_file():
             raise RuntimeError("PNG map was not produced")
-        image = base64.b64encode(Path(png_path).read_bytes()).decode("ascii")
+        image = _inline_png(png_path)
     summary = {key: value for key, value in res.items() if key != "outputs"}
     summary["outputs"] = {"png_map": "inline image (content[1])"}
     return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [
@@ -581,7 +600,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                 if png_path and Path(png_path).is_file():
                     content.append({
                         "type": "image",
-                        "data": base64.b64encode(Path(png_path).read_bytes()).decode("ascii"),
+                        "data": _inline_png(png_path),
                         "mimeType": "image/png",
                     })
 

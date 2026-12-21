@@ -4,6 +4,9 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+### Fixed
+- Maps returned inline over MCP (`gis_plot_villages_map`, `gis_plot_district_map`) are a reduced copy: at most 1,600 px on the longer side, 256 colours. Claude Desktop reportedly rejects a tool result over about 1 MB (not documented by Anthropic), and a full-size village map is up to about 2 MB as base64. PNG files saved to disk keep their full resolution. Pillow, already installed with Matplotlib, is now a declared dependency, and `smoke_mcp_http.py` fails on an answer of 1 MB or more.
+
 ## [2.6.0] - 2026-12-20
 
 Server image and place search release ("Track B", PR #44): the image leaves out data the server does not read and stores the village access tables as Parquet, and place search knows the district aliases. Measured on Linux with Cloud Run-like limits (read-only root, 2 GiB, 2 vCPUs): 1.93 GB on disk instead of 2.84 GB, about 567 MB compressed instead of 667 MB, ready in 8–10 s without rebuilding the graph, 680–770 MiB after calling all 23 tools; the smoke test, every tool (the 28 evaluation questions and the widest call of each tool), the 5 resources and the 5 prompts pass against the release image.

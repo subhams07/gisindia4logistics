@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from server.app import app
 from server.routers import mcp_http
@@ -159,7 +160,7 @@ def _fake_map_tool(calls):
     def fake(state, district, metric="dist_rail_station_km", output_format="html", output_dir=None):
         calls.append({"output_format": output_format, "output_dir": output_dir})
         png = Path(output_dir) / "map.png"
-        png.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+        Image.new("RGB", (8, 8), "white").save(png)
         return {"status": "success", "state": state, "district": district, "metric": metric,
                 "villages_count": 3, "outputs": {"png_map_path": str(png)}}
     return fake

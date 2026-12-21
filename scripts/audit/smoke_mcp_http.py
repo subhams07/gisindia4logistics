@@ -104,7 +104,9 @@ def main() -> int:
                                     "params": {"name": name, "arguments": arguments}})
         result = (reply or {}).get("result", {})
         kinds = [block["type"] for block in result.get("content", [])]
-        check(name, status == 200 and not result.get("isError") and expect in kinds, f"{took:.2f}s {kinds}")
+        size = len(json.dumps(reply))  # Claude Desktop reportedly rejects results over about 1 MB
+        check(name, status == 200 and not result.get("isError") and expect in kinds and size < 1_000_000,
+              f"{took:.2f}s {size / 1024:.0f} KiB {kinds}")
     print(f"\n{len(failures)} failed" if failures else "\nall checks passed")
     return 1 if failures else 0
 
