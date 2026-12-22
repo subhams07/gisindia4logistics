@@ -8,7 +8,7 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 Fix release: village maps small enough for Claude Desktop, and README figures and images that match the data.
 
-Stage 4 run `linux-2026-12-22-run17` (the version is in the code closure). Data version stays `2026.12`.
+Stage 4 run `linux-2026-12-22-run17` (the version is in the code closure): all seven artifacts are byte-identical to run16. Data version stays `2026.12`.
 
 ### Fixed
 - Maps returned inline over MCP (`gis_plot_villages_map`, `gis_plot_district_map`) are a reduced copy: at most 1,600 px on the longer side, 256 colours. Claude Desktop reportedly rejects a tool result over about 1 MB (not documented by Anthropic), and a full-size village map is up to about 2 MB as base64. PNG files saved to disk keep their full resolution. Pillow, already installed with Matplotlib, is now a declared dependency, and `smoke_mcp_http.py` fails on an answer of 1 MB or more.
