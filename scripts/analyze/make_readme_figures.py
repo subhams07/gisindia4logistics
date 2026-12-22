@@ -1,6 +1,6 @@
 """
 scripts/analyze/make_readme_figures.py
-Generate the README hero maps (light and dark variants) into docs/img/.
+Generate the README hero maps (light and dark variants) and the social card into docs/img/.
 
 Maps (780 current LGD districts, EPSG:7755, state outlines overlaid):
 1. readme_rail_access_{light,dark}.png - median straight-line distance from a
@@ -9,6 +9,8 @@ Maps (780 current LGD districts, EPSG:7755, state outlines overlaid):
 2. readme_icd_drive_{light,dark}.png - drive time along the National Highway
    network to the nearest inland container depot
    (``icd_drive_time_hours`` in data/analysis/nh_district_travel_time_summary.csv).
+3. social_preview.png (1280 x 640) - the README banner and the GitHub social
+   preview: layer counts read from the data, and the rail map in teal.
 
 Colour: Koraput × Ganjam (South Odisha) cartographic palette — two 5-class
 sequential ramps with fixed, human-readable classes (not quantiles):
@@ -38,6 +40,7 @@ Usage: python scripts/analyze/make_readme_figures.py [--out-dir docs/img]
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -47,12 +50,20 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import geopandas as gpd  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.colors import to_rgba  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
+from scripts.clean.standardize import national_highways_only  # noqa: E402
+
 DATA_DIR = REPO_ROOT / "data"
 DEFAULT_OUT = REPO_ROOT / "docs" / "img"
+
+# Inter where installed; the card is laid out for a font of about its width
+_INSTALLED = {f.name for f in font_manager.fontManager.ttflist}
+plt.rcParams["font.family"] = [f for f in ("Inter", "Segoe UI", "Arial", "DejaVu Sans") if f in _INSTALLED]
 
 PROJ_EPSG = 7755
 FOOTER_LINES = (
@@ -78,6 +89,8 @@ THEMES = {
     "light": dict(surface="#faf6ee", text="#1b1917", muted="#6b6158", nodata="#dcd3c6"),
     "dark": dict(surface="#171514", text="#f5efe2", muted="#b5aa9d", nodata="#4a423c"),
 }
+
+SOCIAL_BINS = ["< 5 km", "5–10 km", "10–20 km", "20–40 km", "≥ 40 km"]
 
 # Fixed class breaks (lower-inclusive: 5 falls in "5-10", 40 in ">=40").
 MAPS = {
@@ -253,6 +266,91 @@ def render(districts_p: gpd.GeoDataFrame, states_p: gpd.GeoDataFrame, classes: n
     plt.close(fig)
 
 
+def social_counts(districts: gpd.GeoDataFrame) -> list[tuple[str, str, str]]:
+    """(value, label, colour) of the card's tiles, read from the committed layers."""
+    summary = pd.read_csv(DATA_DIR / "analysis" / "india_district_access_summary.csv", usecols=["district", "villages"])
+    villages = int(summary.loc[summary["district"] != "__STATE__", "villages"].sum())
+    roads = pd.read_parquet(DATA_DIR / "roads" / "india_nh_network.parquet", columns=["gap_fill"])
+    segments = len(national_highways_only(roads))  # without the gap_fill routing links
+    return [
+        (f"{len(districts):,}", "LGD districts · all 36 States/UTs", "#efc562"),
+        (f"{villages:,}", "Survey of India village polygons", "#7fb8c4"),
+        (f"{segments:,}", "National Highway segments", "#df8a70"),
+        ("Python · API · MCP", "SDK, CLI, REST and AI agent tools", "#efc562"),
+    ]
+
+
+def render_social(districts_p: gpd.GeoDataFrame, classes: np.ndarray, order: pd.Series,
+                  tiles: list[tuple[str, str, str]], out_path: Path) -> None:
+    """The 1280 x 640 card. Positions are in pixels from the top left."""
+    from matplotlib.patches import FancyBboxPatch, Rectangle
+
+    w, h = 1280, 640
+    th, ramp = THEMES["dark"], RAMPS["gopalpur_sea"]["dark"]
+    fig = plt.figure(figsize=(w / 100, h / 100), dpi=100, facecolor=th["surface"])
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, w)
+    ax.set_ylim(h, 0)
+    ax.set_axis_off()
+
+    def px(points: float) -> float:
+        return points * 0.72  # font size in px -> pt at 100 dpi
+
+    def box(x, y, bw, bh, face, edge, radius):
+        ax.add_patch(FancyBboxPatch((x, y), bw, bh, boxstyle=f"round,pad=0,rounding_size={radius}",
+                                    facecolor=face, edgecolor=edge, linewidth=1))
+
+    strip = np.linspace(0, 1, 256).reshape(-1, 1)
+    cmap = matplotlib.colors.LinearSegmentedColormap.from_list("strip", ["#b5423c", "#d99a3a", "#2e788e"])
+    ax.imshow(strip, extent=(0, 9, h, 0), cmap=cmap, aspect="auto", zorder=1)
+
+    box(68, 66, 426, 34, "#2a201a", "#d99a3a", 17)
+    ax.text(281, 84, "OPEN GEOSPATIAL & LOGISTICS PLATFORM · INDIA", ha="center", va="center",
+            fontsize=px(15), fontweight="bold", color="#efc562")
+    ax.text(68, 168, "GISIndia4Logistics", ha="left", va="center", fontsize=px(60), fontweight="bold", color=th["text"])
+    for k, line in enumerate(("LGD-coded boundaries, geodesic highway routing,",
+                              "intermodal freight cost & port-catchment models.")):
+        ax.text(68, 224 + 32 * k, line, ha="left", va="center", fontsize=px(23), color=th["muted"])
+    for k, (value, label, colour) in enumerate(tiles):
+        x, y = 68 + 304 * (k % 2), 304 + 102 * (k // 2)
+        box(x, y, 287, 86, "#201c1a", "#3a332d", 10)
+        ax.text(x + 18, y + 35, value, ha="left", va="center", fontsize=px(29 if value[0].isdigit() else 24),
+                fontweight="bold", color=colour)
+        ax.text(x + 18, y + 66, label, ha="left", va="center", fontsize=px(15), color=th["muted"])
+    ax.plot([68, 659], [545, 545], color="#3a332d", linewidth=1)
+    ax.text(68, 569, "github.com/subhams07/gisindia4logistics · MIT code, mixed data licences", ha="left", va="center",
+            fontsize=px(15), color=th["muted"])
+    ax.text(68, 594, "Boundaries indicative (Survey of India ABDB), not authoritative. Map data © OpenStreetMap contributors, DataMeet.", ha="left",
+            va="center", fontsize=px(12), color=th["muted"])
+
+    m = fig.add_axes([700 / w, 1 - 600 / h, 560 / w, 570 / h])
+    idx = np.flatnonzero(classes >= 0)
+    idx = idx[np.argsort(order.to_numpy()[idx], kind="stable")]
+    nodata = np.flatnonzero(classes < 0)
+    for part, colors in ((nodata, th["nodata"]), (idx, [ramp[c] for c in classes[idx]])):
+        if len(part):
+            districts_p.iloc[part].plot(ax=m, color=colors, edgecolor=th["surface"], linewidth=0.15)
+    m.set_aspect("equal")
+    m.set_axis_off()
+
+    top = fig.add_axes([0, 0, 1, 1])
+    top.set_xlim(0, w)
+    top.set_ylim(h, 0)
+    top.set_axis_off()
+    top.text(975, 452, "Nearest railway station", ha="left", va="center", fontsize=px(14), fontweight="bold", color=th["text"])
+    top.text(975, 470, "Median over a district's villages", ha="left", va="center", fontsize=px(11.5), color=th["muted"])
+    for k, label in enumerate(SOCIAL_BINS):
+        top.add_patch(Rectangle((975, 484 + 20 * k), 18, 13, facecolor=ramp[k], edgecolor="#55717a", linewidth=0.5))
+        top.text(1002, 491 + 20 * k, label, ha="left", va="center", fontsize=px(13), color=th["text"])
+
+    logo = plt.imread(DEFAULT_OUT / "logo" / "icon-512.png")
+    lax = fig.add_axes([1140 / w, 1 - 140 / h, 122 / w, 122 / h])
+    lax.imshow(logo)
+    lax.set_axis_off()
+    fig.savefig(out_path, dpi=100, facecolor=th["surface"], metadata={"Software": None}, pil_kwargs={"optimize": True})
+    plt.close(fig)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out-dir", type=Path, default=DEFAULT_OUT,
@@ -284,6 +382,11 @@ def main() -> None:
             path = out_dir / f"{spec['stem']}_{theme}.png"
             render(districts_p, states_p, cls, spec, theme, path, order=orders[key])
             written.append(path)
+    social = out_dir / "social_preview.png"
+    tiles = social_counts(districts)
+    print("  social card:", " | ".join(value for value, _, _ in tiles))
+    render_social(districts_p, classify(rail, MAPS["rail_access"]["bins"]), rail_villages, tiles, social)
+    written.append(social)
     print("\n[files]")
     for p in written:
         print(f"  {p}  {p.stat().st_size / 1024:.0f} KB")

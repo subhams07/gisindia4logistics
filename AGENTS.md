@@ -1,7 +1,7 @@
 # AGENTS.md — Project Context & Build Log
 
 Context file for AI agents (and humans) working on GIS4Logistics India.
-Read this before making changes. Last updated: 2026-12-20.
+Read this before making changes. Last updated: 2026-12-22.
 
 ## What this repository is
 
@@ -965,6 +965,19 @@ legal_compliance.md, metadata/abdb/, review/), `catalog.yaml` (46 datasets).
       the built image on Linux before merging a Dockerfile change.
     - Keep per-request matching vectorised over cached tables: a per-district Python loop in search
       took the median from 5 to 59 ms. Check a rewrite for identical answers on many queries.
+
+### Phase AG: release 2.6.1 — map size, README figures tied to data (2026-12-22)
+68. PNGs returned inline over MCP go through `mcp_server.server._inline_png` (1,600 px, 256 colours;
+    largest seen 533 KiB), because Claude Desktop reportedly rejects results over about 1 MB; saved
+    files keep full size. README headline figures, the ICD maps and the social card had been stale
+    since the 2.3.0 network. Stage 4 run `linux-2026-12-22-run17` (version only). Rules:
+    - After any data refresh run `scripts/analyze/make_readme_figures.py` (maps and social card) and
+      `tests/test_readme_figures.py`, which fails on a README figure that no longer matches the data.
+      The social card is uploaded to GitHub by hand (repository settings).
+    - Count National Highway rows with `standardize.national_highways_only`, never by testing
+      `gap_fill` for null: it is false, not null, on real highway rows.
+    - Bump versions file by file: `pyproject.toml` also holds `mapclassify>=2.6.0`.
+    - The version also lives in `CITATION.cff`; the test checks it.
 
 ## Enhancement backlog (suggested next steps)
 
