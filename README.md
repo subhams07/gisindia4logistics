@@ -2,7 +2,7 @@
 
 # 🇮🇳 GISIndia4Logistics
 
-[![Version](https://img.shields.io/badge/version-2.6.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.6.1-blue.svg)](CHANGELOG.md)
 [![Hobby project](https://img.shields.io/badge/project-hobby%20%C2%B7%20as--is-lightgrey.svg)](#about-this-project)
 [![Python](https://img.shields.io/badge/python-3.11%20tested-blue.svg?logo=python)](pyproject.toml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
@@ -27,7 +27,7 @@ Logistics analysis in India usually starts with weeks of data plumbing: fragment
 - **One join key for everything.** States, districts, sub-districts and villages carry [Local Government Directory (LGD)](https://lgdirectory.gov.in) codes, so every layer joins cleanly. Coordinates are in EPSG:4326; distances and lengths are geodesic on the WGS84 ellipsoid (EPSG:7755 is used only for indexing and snapping).
 - **National coverage.** 780 current districts and 658,248 Survey of India village polygons in all 36 States/UTs, each with a precomputed accessibility profile. The 9 border/NE States/UTs that SoI's village portal does not publish come from SoI's own files on the National Water Data Portal.
 - **Models, not just maps.** Highway routing and drive times, road vs rail vs DFC freight cost, port hinterland gravity, and drive-time isochrones.
-- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 5,654-check national audit with 0 failures.
+- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 5,551-check national audit with 0 failures.
 - **Honest about its limits.** Known limitations and licensing conditions are published, not buried; see [Known Limitations](#known-limitations).
 
 ---
@@ -38,12 +38,12 @@ Headline figures computed from the committed national outputs:
 
 | Indicator | Value |
 |---|---|
-| Median distance from a village to the nearest National Highway | **6.6 km** (66.3% within 10 km) |
+| Median distance from a village to the nearest National Highway | **6.5 km** (66.7% within 10 km) |
 | Median distance from a village to the nearest railway station | **13.4 km** (39.5% within 10 km) |
-| Median district drive time to the nearest Gati Shakti cargo terminal | **3.2 h** |
-| Median district drive time to the nearest ICD / CFS | **3.7 h** |
-| Median district drive time to the nearest major port | **12.4 h** |
-| Districts captive to a single major port (gravity model) | **29 of 780** (690 are contested between ports) |
+| Median district drive time to the nearest Gati Shakti cargo terminal | **2.4 h** |
+| Median district drive time to the nearest ICD / CFS | **2.9 h** |
+| Median district drive time to the nearest major port | **10.5 h** |
+| Districts captive to a single major port (gravity model) | **20 of 780** (691 are contested between ports) |
 
 Village figures are geodesic straight-line distances over all 658,248 villages. Drive times run over the National Highway network for the 776 mainland districts, with geodesic edge lengths. The gravity model uses uncalibrated parameters (α = 0.85, β = 1.65).
 
@@ -84,7 +84,7 @@ flowchart LR
     C --> E["CLI"]
     C --> F["REST API"]
     C --> G["MCP tools for AI agents"]
-    H["National audit<br/>5,654 checks"] -.verifies.-> A
+    H["National audit<br/>5,551 checks"] -.verifies.-> A
     H -.verifies.-> C
 ```
 
@@ -146,7 +146,7 @@ The licence column is an inventory, not a grant. [DATA_LICENSE.md](DATA_LICENSE.
   </tr>
 </table>
 
-The two national maps come from `scripts/analyze/make_readme_figures.py`, styled in a South Odisha (**Koraput × Ganjam**) cartographic palette — *Kotpad Aal* madder for rail access and *Gopalpur Sea* teal for ICD drive time. You can draw village-level maps for any district too:
+The two national maps and the banner come from `scripts/analyze/make_readme_figures.py`, styled in a South Odisha (**Koraput × Ganjam**) cartographic palette — *Kotpad Aal* madder for rail access and *Gopalpur Sea* teal for ICD drive time. You can draw village-level maps for any district too:
 
 ```bash
 python scripts/analyze/plot_villages.py --state Haryana --district Ambala --metric dist_rail_station_km --format both
@@ -159,7 +159,7 @@ With the API running, maps are also available at `http://localhost:8000/api/v1/a
 
 ## 🛡️ Quality You Can Check
 
-**Current verification.** The national audit (`scripts/audit/audit_all.py --national`) runs **5,654 checks** (with freight reconciliation promoted from `WARN` to `FAIL`, leaving **13 WARN** and **0 FAIL** on Linux), and the test suite passes **3,581 tests with 0 failures**. Committed report snapshot: [`docs/audit_report.md`](docs/audit_report.md).
+**Current verification.** The national audit (`scripts/audit/audit_all.py --national`) runs **5,551 checks** (with freight reconciliation promoted from `WARN` to `FAIL`, leaving **13 WARN** and **0 FAIL** on Linux), and the test suite passes **more than 3,800 tests with 0 failures**. Committed report snapshot: [`docs/audit_report.md`](docs/audit_report.md).
 
 **What the audit checks:**
 - ✅ **Boundaries.** 36 states and 780 districts, official political-map reference points, valid geometries on re-read, GeoParquet twin parity across all 36 village files, and LGD joins across layers.
@@ -247,7 +247,7 @@ gisindia4logistics mcp                   # MCP server (stdio)
 gisindia4logistics serve --port 8000
 # or: uvicorn server.app:app --host 0.0.0.0 --port 8000
 # or, as a container (data baked in, Cloud Run-like limits): cp .env.example .env && docker compose up --build
-# or, without cloning: docker run -p 8080:8080 -e GIS4LOGISTICS_MCP_API_KEYS=me:<token> ghcr.io/subhams07/gisindia4logistics:2.6.0
+# or, without cloning (no release image is on GHCR yet; build from the Dockerfile until one is): docker run -p 8080:8080 -e GIS4LOGISTICS_MCP_API_KEYS=me:<token> ghcr.io/subhams07/gisindia4logistics:2.6.1
 ```
 
 Interactive docs are served at `http://localhost:8000/docs` (OpenAPI 3.1). Endpoints cover district scorecards, highway routes (`/api/v1/route/highway` and the richer `/api/v1/route/highway/plan`), precomputed port and MMLP isochrones, freight-cost and port-gravity simulation, and village maps. Every error returns the same structured `detail` (`status`, `code`, `message`); see the [User Manual](docs/USER_MANUAL.md) for the contract. The server is for evaluation; validate it independently before operational deployment.

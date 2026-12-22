@@ -4,8 +4,21 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-22
+
+Fix release: village maps small enough for Claude Desktop, and README figures and images that match the data.
+
+Stage 4 run `linux-2026-12-22-run17` (the version is in the code closure): all seven artifacts are byte-identical to run16. Data version stays `2026.12`.
+
 ### Fixed
 - Maps returned inline over MCP (`gis_plot_villages_map`, `gis_plot_district_map`) are a reduced copy: at most 1,600 px on the longer side, 256 colours. Claude Desktop reportedly rejects a tool result over about 1 MB (not documented by Anthropic), and a full-size village map is up to about 2 MB as base64. PNG files saved to disk keep their full resolution. Pillow, already installed with Matplotlib, is now a declared dependency, and `smoke_mcp_http.py` fails on an answer of 1 MB or more.
+- README headline figures now match the committed data. They still described the highway network from before 2.3.0: median district drive time is 2.4 h to a Gati Shakti terminal (was 3.2), 2.9 h to an ICD/CFS (3.7) and 10.5 h to a major port (12.4); the median village is 6.5 km from a National Highway (6.6); 20 districts are captive to one port (29) and 691 are contested (690). The audit count is 5,551 checks (5,654).
+- The ICD drive-time maps in the README, last drawn in November, use the current network. The banner and social card (`docs/img/social_preview.png`) showed 141,990 highway segments and 5,474 checks; the card is now drawn by `scripts/analyze/make_readme_figures.py` from the data (141,382 segments) and no longer quotes the audit count.
+- `CITATION.cff` gave version 1.1.0.
+- The README and the user manual say that no server image has been published to GHCR yet.
+
+### Added
+- `tests/test_readme_figures.py` compares the README's headline figures, highway segment count and audit count, and the `CITATION.cff` version, with the committed data, so they fail a test when they go stale.
 
 ## [2.6.0] - 2026-12-20
 

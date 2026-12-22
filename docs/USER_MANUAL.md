@@ -281,13 +281,13 @@ docker compose up --build       # http://localhost:8080 (REST) and http://localh
 docker compose logs -f
 docker compose down
 ```
-Without cloning the repository, run a published release image (linux/amd64, about 570 MB to download):
+Without cloning the repository, run a published release image (linux/amd64, about 570 MB to download). As of 2026-12-22 no image is on GHCR yet, because the publishing workflow has not been able to run; build from the `Dockerfile` until it has:
 ```bash
 docker run -p 8080:8080 --read-only --tmpfs /tmp \
   -e GIS4LOGISTICS_MCP_API_KEYS=me:<a-long-random-token> -e GIS4LOGISTICS_MCP_REQUIRE_AUTH=true \
-  ghcr.io/subhams07/gisindia4logistics:2.6.0      # or :2.6 / :latest
+  ghcr.io/subhams07/gisindia4logistics:2.6.1      # or :2.6 / :latest
 ```
-The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (tags `2.6.0`, `2.6`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
+The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (tags `2.6.1`, `2.6`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
 
 `docker-compose.yml` applies Cloud Run-like limits: a read-only root filesystem, `/tmp` in memory, 2 GiB and 2 vCPUs. Behind a TLS-inspecting proxy, pass its CA bundle as a build secret: `docker build --secret id=extra_ca,src=/path/to/ca.pem .`
 
