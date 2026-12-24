@@ -73,16 +73,6 @@ def test_strict_before_store(bad):
             sdk.plan_highway_route(origin, {'type': 'coordinate', 'latitude': 22, 'longitude': 78})
 
 
-def test_exports_identity():
-    # Do not cache legacy bindings to a fixture-monkeypatched SDK in this process.
-    result = subprocess.run([sys.executable, '-c',
-        'import gisindia4logistics as c; import gis4logistics as l; '
-        'from gisindia4logistics import sdk; from gis4logistics import sdk as old; '
-        'assert c.plan_highway_route is l.plan_highway_route is old.plan_highway_route is sdk.plan_highway_route'],
-        capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-
-
 @pytest.mark.parametrize('status', [400, 409, 422, 404, 503, 500])
 @pytest.mark.parametrize('name,args,target', [
     ('get_district', ('Pune',), 'get_district_scorecard'),
@@ -292,14 +282,13 @@ def test_no_router_engine_import_and_mcp_command_stays_lazy():
     assert imports == ['mcp_server.server']
 
 
-@pytest.mark.parametrize('package', ['gisindia4logistics', 'gis4logistics'])
-def test_mcp_cli_handshake_does_not_import_sdk(package):
+def test_mcp_cli_handshake_does_not_import_sdk():
     script = (
         'import sys, types, runpy; '
         'fake=types.ModuleType("mcp_server.server"); '
         'fake.run_stdio_server=lambda: print("handshake sentinel"); '
         'sys.modules["mcp_server.server"]=fake; '
-        f'sys.argv=["{package}","mcp"]; runpy.run_module("{package}.cli",run_name="__main__"); '
+        'sys.argv=["gisindia4logistics","mcp"]; runpy.run_module("gisindia4logistics.cli",run_name="__main__"); '
         'assert "gisindia4logistics.sdk" not in sys.modules'
     )
     result = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True)

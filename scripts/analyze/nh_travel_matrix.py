@@ -102,13 +102,6 @@ def _compatible_hubs(origin, components, count):
     return u, v, od, hd, labels
 
 
-def _selected_pair(selected, slot):
-    u, v, od, hd, labels = selected
-    if u[slot] < 0:
-        return None
-    return int(u[slot]), int(v[slot]), float(od[slot]), float(hd[slot]), int(labels[slot])
-
-
 def _port_key(name):
     return name.replace("Port of ", "").replace(" Port", "").replace(" ", "_").lower()
 
@@ -265,7 +258,7 @@ def build_travel_outputs(*, data_dir, cache_dir, chunk_size=32):
             u, v, od, hd, _ = selected[pos]
             compatible = u >= 0
             if not np.isfinite(network[pos][compatible]).all():
-                raise kernel._integrity("Same-component destination is unreachable on the highway graph")
+                raise kernel.DataIntegrityError("Same-component destination is unreachable on the highway graph")
             totals = network[pos] + od / 1000.0 / ACCESS_SPEED + hd / 1000.0 / ACCESS_SPEED
             same_point = np.all(hub_points == points[pos], axis=1)
             totals[same_point & compatible] = 0.0
@@ -282,9 +275,9 @@ def build_travel_outputs(*, data_dir, cache_dir, chunk_size=32):
         metrics = kernel.pair_network_metrics(graph, requests, chunk_size=chunk_size)
         for (pos, slot, kind, key, total, zero), metric in zip(locations, metrics):
             if metric is None:
-                raise kernel._integrity("Selected compatible pair has no network metrics")
+                raise kernel.DataIntegrityError("Selected compatible pair has no network metrics")
             if metric.network_time_hours != network[pos][slot]:
-                raise kernel._integrity("Pass 1/2 highway network time mismatch")
+                raise kernel.DataIntegrityError("Pass 1/2 highway network time mismatch")
             od, hd = selected[pos][2:4]
             distance = 0.0 if zero else metric.network_distance_km + od[slot] / 1000.0 + hd[slot] / 1000.0
             if kind is not None:

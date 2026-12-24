@@ -188,7 +188,7 @@ def test_real_data_present_and_injected_store_needs_no_data(tmp_path, monkeypatc
 
 
 def test_data_root_module_stem_is_unique_and_import_light():
-    stems = [p for top in ("gisindia4logistics", "gis4logistics", "server", "mcp_server", "scripts")
+    stems = [p for top in ("gisindia4logistics", "server", "mcp_server", "scripts")
              for p in (ROOT / top).rglob("data_root.py")]
     assert stems == [ROOT / "gisindia4logistics" / "data_root.py"]
     import ast

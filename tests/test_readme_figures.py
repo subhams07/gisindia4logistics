@@ -82,8 +82,3 @@ def test_audit_check_count_matches_the_committed_report():
     checks = int(re.search(r"Checks: (\d+)", report).group(1))
     quoted = {int(n.replace(",", "")) for n in re.findall(r"([\d,]+)[- ]check", README)}
     assert quoted == {checks}
-
-
-def test_citation_version_matches_the_package():
-    from gisindia4logistics import __version__
-    assert f'version: "{__version__}"' in (ROOT / "CITATION.cff").read_text(encoding="utf-8")

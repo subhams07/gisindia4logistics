@@ -1930,6 +1930,14 @@ def _check_write_roots(read_roots, writes):
                 raise ValueError("cache and report directories must not overlap")
 
 
+def _markdown_table(frame: pd.DataFrame) -> str:
+    """A Markdown table without padding: aligned columns made the committed report 7.5 MB."""
+    def cell(value):
+        return "" if value is None else " ".join(str(value).split()).replace("|", "\\|")
+    rows = [list(frame.columns), ["---"] * len(frame.columns), *frame.itertuples(index=False)]
+    return "\n".join("| " + " | ".join(cell(v) for v in row) + " |" for row in rows) + "\n"
+
+
 class AuditRunner:
     """Instance roots/result sink; never mutate module DATA_DIR per run."""
 
@@ -1995,7 +2003,7 @@ class AuditRunner:
         frame = pd.DataFrame(self.results, columns=["dataset", "check", "status", "severity", "detail"])
         counts = frame.status.value_counts()
         summary = f"Checks: {len(frame)} — PASS {counts.get('PASS', 0)} / WARN {counts.get('WARN', 0)} / FAIL {counts.get('FAIL', 0)}\n\n"
-        report.write_text("# Data Audit Report\n\n" + summary + ("Stage: fast metadata/semantics\n\n" if self.fast else "Stage: full geometry/recomputation\n\n") + frame.to_markdown(index=False), encoding="utf-8")
+        report.write_text("# Data Audit Report\n\n" + summary + ("Stage: fast metadata/semantics\n\n" if self.fast else "Stage: full geometry/recomputation\n\n") + _markdown_table(frame), encoding="utf-8")
         return report
 
 

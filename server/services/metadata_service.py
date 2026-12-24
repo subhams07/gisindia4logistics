@@ -9,6 +9,7 @@ import logging
 from pathlib import Path
 from typing import Optional, Dict, Any
 
+from gisindia4logistics import __version__
 from server.config import settings
 from server.models.phase1 import ResponseMetadata
 
@@ -46,7 +47,7 @@ class MetadataService:
                     if (not isinstance(datasets, dict) or not isinstance(legal, dict)
                             or any(not isinstance(item, dict) for item in datasets.values())):
                         raise ValueError("Manifest dataset and legal entries must be objects")
-                    for field in ("data_version", "api_version", "model_version"):
+                    for field in ("data_version", "model_version"):
                         if field in data and (not isinstance(data[field], str) or not data[field].strip()):
                             raise ValueError("Manifest versions must be non-empty strings")
                     for item in datasets.values():
@@ -61,7 +62,6 @@ class MetadataService:
                 LOGGER.warning("Failed to load version manifest from %s: %s", self.manifest_path, e)
         return {
             "data_version": "unknown",
-            "api_version": "1.0.0",
             "model_version": "phase1-decision-workbench",
             "datasets": {},
             "legal_compliance": {
@@ -70,22 +70,6 @@ class MetadataService:
                 "disclaimer": "All spatial data and administrative boundaries are indicative representations published for logistics analytics, not authoritative Survey of India boundary certifications."
             }
         }
-
-    @property
-    def api_version(self) -> str:
-        return self._manifest_data.get("api_version", "1.0.0")
-
-    @property
-    def package_version(self) -> str:
-        try:
-            import importlib.metadata
-            return importlib.metadata.version("gisindia4logistics")
-        except Exception:
-            try:
-                import gisindia4logistics
-                return getattr(gisindia4logistics, "__version__", "1.0.0")
-            except Exception:
-                return "1.0.0"
 
     @property
     def model_version(self) -> str:
@@ -113,8 +97,8 @@ class MetadataService:
             limitations.extend(custom_limitations)
 
         return ResponseMetadata(
-            api_version=self.api_version,
-            package_version=self.package_version,
+            api_version=__version__,
+            package_version=__version__,
             model_version=self.model_version,
             data_version=self.data_version,
             generated_at_utc=datetime.now(timezone.utc),

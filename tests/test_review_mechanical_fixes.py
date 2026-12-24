@@ -98,17 +98,6 @@ def test_get_instance_initializes_once_under_concurrency(monkeypatch):
     assert len(built) == 1 and len(results) == 4 and all(item is built[0] for item in results)
 
 
-def test_mcp_server_info_reports_the_package_version():
-    import gisindia4logistics
-    from mcp_server.server import handle_rpc_request
-    init = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-    info = dict(init["result"]["serverInfo"])
-    icons = info.pop("icons")
-    assert info == {"name": "gisindia4logistics", "title": "GISIndia4Logistics",
-                    "version": gisindia4logistics.__version__}
-    assert icons[0]["mimeType"] == "image/png" and icons[0]["src"].startswith("data:image/png;base64,")
-
-
 @pytest.mark.parametrize("error", [
     ValueError("District 'Nowhere' not found in state 'Haryana' village dataset"),
     FileNotFoundError("No village geometry file found for state 'Atlantis'"),

@@ -251,17 +251,6 @@ def test_cli_full_result_parity(interfaces, monkeypatch, capsys, payload, capaci
         assert f"{captured[0][mode]['total_shipment_cost_inr']:,.2f}" in output
 
 
-def test_legacy_sdk_reexports_canonical_functions(interfaces):
-    from gis4logistics import sdk as legacy
-
-    for name in legacy.__all__:
-        assert getattr(legacy, name) is getattr(sdk, name)
-    assert legacy.calculate_freight_cost("Pune", None, 40, 2.5, 340, 1.7, 1.12, 8) == sdk.calculate_freight_cost(
-        "Pune", payload_tons=40, road_linehaul_rate=2.5, toll_cost_per_plaza=340,
-        rail_base_class_rate=1.7, dfc_linehaul_rate=1.12, inventory_holding_rate=8,
-    )
-
-
 def test_nested_sdk_json_serialization():
     class Observation(BaseModel):
         observed_at: datetime

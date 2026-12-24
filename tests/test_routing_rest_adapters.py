@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from gisindia4logistics import __version__
 from server.config import settings
 from server.dependencies import DataStore, get_data_store
 from server.models.phase1 import HighwayRoutePlanRequest, VehicleType
@@ -216,16 +217,15 @@ def test_headers_actual_root_a_b_a(client, synthetic, tmp_path, monkeypatch):
         root = tmp_path / root_name
         root.mkdir()
         (root / "version_manifest.json").write_text(json.dumps({
-            "api_version": "api-" + root_name, "data_version": "data-" + root_name,
-            "model_version": "model-" + root_name}))
+            "data_version": "data-" + root_name, "model_version": "model-" + root_name}))
     for root_name in ["A", "B", "A"]:
         store.data_dir = tmp_path / root_name
         for url, payload in [(PLAN, body), (LEGACY, legacy_body(body))]:
             response = client.post(url, json=payload)
             assert response.status_code == 200, response.text
             metadata = response.json()["metadata"]
-            for field, header in [("api_version", "X-GIS4L-API-Version"),
-                ("data_version", "X-GIS4L-Data-Version"), ("model_version", "X-GIS4L-Model-Version")]:
+            assert response.headers["X-GIS4L-API-Version"] == metadata["api_version"] == __version__
+            for field, header in [("data_version", "X-GIS4L-Data-Version"), ("model_version", "X-GIS4L-Model-Version")]:
                 assert response.headers[header] == metadata[field] == field.split("_")[0] + "-" + root_name
 
 

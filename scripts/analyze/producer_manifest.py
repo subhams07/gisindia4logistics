@@ -295,7 +295,7 @@ NATIONAL_FIXED_INPUTS = (
 )
 NATIONAL_HIGHWAY_SOURCES = ("roads/india_nh_network.parquet", "roads/india_nh_network.geojson")
 NATIONAL_CODE_ENTRY = "scripts/analyze/stage4_generate.py"
-FIRST_PARTY_ROOTS = ("scripts", "server", "gisindia4logistics", "gis4logistics", "mcp_server")
+FIRST_PARTY_ROOTS = ("scripts", "server", "gisindia4logistics", "mcp_server")
 RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}\Z")
 CODE_CLOSURE_DEFERRED = "national: code closure validation deferred to full mode (no code_root supplied)"
 _FINGERPRINT_FIELDS = {"cache_version", "row_count", "crs", "snap_grid_meters", "bridge_max_meters",

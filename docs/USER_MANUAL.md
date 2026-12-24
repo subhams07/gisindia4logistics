@@ -61,7 +61,7 @@ python -m venv venv
 # On Linux/macOS:
 source venv/bin/activate
 
-# 3. Install the package with development extras (tabulate is needed for the audit report)
+# 3. Install the package with development extras
 pip install -e ".[dev]"
 
 # 4. Optional fast audit (subset only; writes docs/audit_report_fast.md)

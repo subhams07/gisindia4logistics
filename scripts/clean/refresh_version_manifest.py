@@ -1,9 +1,9 @@
 """refresh_version_manifest.py — Bring data/version_manifest.json up to date.
 
-The API reports data_version, api_version and per-dataset feature counts from
-this file. This script recounts every listed dataset from its file, sets
-api_version to the package version and data_version to --data-version, adds
-the village layer, and stamps generated_at_utc. Other fields (sources,
+The API reports data_version from this file. This script recounts every listed
+dataset from its file, sets data_version to --data-version and stamps
+generated_at_utc. The software version is not in this file: it is
+gisindia4logistics.__version__. Other fields (sources,
 licences, legal text) are kept.
 
 Usage: python scripts/clean/refresh_version_manifest.py --data-version 2026.11
@@ -15,14 +15,11 @@ import datetime as dt
 import glob
 import json
 import pathlib
-import sys
 
 import pandas as pd
 import pyarrow.parquet as pq
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-from gisindia4logistics import __version__  # noqa: E402
 
 MANIFEST = ROOT / "data" / "version_manifest.json"
 VILLAGES = {
@@ -57,13 +54,12 @@ def main() -> None:
     args = ap.parse_args()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest["data_version"] = args.data_version
-    manifest["api_version"] = __version__
     manifest["generated_at_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     manifest["datasets"].setdefault("villages", dict(VILLAGES))
     for entry in manifest["datasets"].values():
         entry["feature_count"] = count(entry["path"])
     MANIFEST.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"{MANIFEST}: data {args.data_version}, api {__version__}, {len(manifest['datasets'])} datasets")
+    print(f"{MANIFEST}: data {args.data_version}, {len(manifest['datasets'])} datasets")
 
 
 if __name__ == "__main__":

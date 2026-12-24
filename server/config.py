@@ -6,13 +6,15 @@ Configuration settings for GIS4Logistics API Server.
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from gisindia4logistics import __version__
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 
 class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     PROJECT_NAME: str = "GISIndia4Logistics API"
-    VERSION: str = "2.6.1"
+    VERSION: str = __version__
     DESCRIPTION: str = (
         "Open, curated GIS and multimodal freight logistics API platform for India. "
         "Provides administrative boundaries, logistics hubs, highway routing, "

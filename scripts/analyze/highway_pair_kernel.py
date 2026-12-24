@@ -10,22 +10,16 @@ from itertools import pairwise
 import numpy as np
 from scipy.sparse.csgraph import dijkstra
 
+from scripts.errors import DataIntegrityError
+
 MAX_FEEDER_DISTANCE_M = 150000.0
 MAX_SOURCE_CHUNK = 32
-
-
-def _integrity(message):
-    # Lazy import avoids services package initialization (and its routing import)
-    # when analytical callers import/use this pure module on valid captures.
-    from server.services.exceptions import DataIntegrityError
-
-    return DataIntegrityError(message)
 
 
 def _node_id(value, size, message="Invalid highway node index"):
     if (isinstance(value, (bool, np.bool_))
             or not isinstance(value, (int, np.integer)) or not 0 <= value < size):
-        raise _integrity(message)
+        raise DataIntegrityError(message)
     return int(value)
 
 
@@ -149,7 +143,7 @@ def reconstruct_path(orig_node_idx, dest_node_idx, predecessors):
         if curr == orig_node_idx:
             return path[::-1]
         curr = predecessors[curr]
-    raise _integrity("Predecessor chain broken during shortest path reconstruction")
+    raise DataIntegrityError("Predecessor chain broken during shortest path reconstruction")
 
 
 def analyze_path_edges(path_nodes, graph):
@@ -169,18 +163,18 @@ def analyze_path_edges(path_nodes, graph):
         v = _node_id(v, graph.nh_distance_graph.shape[0])
         km = float(graph.nh_distance_graph[u, v])
         if not np.isfinite(km) or km <= 0:
-            raise _integrity("Invalid highway edge distance metadata")
+            raise DataIntegrityError("Invalid highway edge distance metadata")
         total += km
         bridge = graph.nh_bridge_mask[u, v]
         if (not np.isfinite(bridge) or bridge not in (0, 1)
                 or (bridge and km * 1000 > bridge_limit_m)):
-            raise _integrity("Invalid highway edge distance/bridge metadata")
+            raise DataIntegrityError("Invalid highway edge distance/bridge metadata")
         if bridge:
             count += 1
             bridges += km
             maximum = max(maximum, km * 1000)
     if not np.isfinite([total, bridges, maximum]).all():
-        raise _integrity("Invalid highway edge distance metadata")
+        raise DataIntegrityError("Invalid highway edge distance metadata")
     return total, count, bridges, maximum
 
 
@@ -238,9 +232,9 @@ def pair_network_metrics(graph, pairs, *, chunk_size=MAX_SOURCE_CHUNK):
             for slot, v in grouped[u]:
                 raw_hours = float(hours[row, v])
                 if not np.isfinite(raw_hours):
-                    raise _integrity("Same-component destination is unreachable on the highway graph")
+                    raise DataIntegrityError("Same-component destination is unreachable on the highway graph")
                 if raw_hours < 0:
-                    raise _integrity("Invalid highway graph metadata")
+                    raise DataIntegrityError("Invalid highway graph metadata")
                 nodes = reconstruct_path(u, v, predecessors[row])
                 km, count, bridges, maximum = analyze_path_edges(nodes, graph)
                 outputs[slot] = PairNetworkMetrics(raw_hours, km, count, bridges, maximum)

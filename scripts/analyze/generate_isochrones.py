@@ -209,11 +209,6 @@ def generate_isochrones(*, data_dir=None, cache_dir=None, output_dir=None,
     return result
 
 
-def generate_hub_isochrones(**kwargs):
-    """Historical zero-argument entry point."""
-    return generate_isochrones(**kwargs)
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path)

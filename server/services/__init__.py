@@ -13,7 +13,6 @@ from server.services.exceptions import (
     InvalidLocationError,
     RouteNotAvailableError,
     UnsupportedScenarioError,
-    ReportGenerationError,
 )
 
 __all__ = [
@@ -36,5 +35,4 @@ __all__ = [
     "InvalidLocationError",
     "RouteNotAvailableError",
     "UnsupportedScenarioError",
-    "ReportGenerationError",
 ]
