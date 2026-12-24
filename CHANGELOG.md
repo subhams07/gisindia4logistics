@@ -27,12 +27,13 @@ Stage 4 run `linux-2026-12-24-run18`: all seven outputs are byte-identical to ru
 Errors from the SDK and CLI now carry the service's own message (for example, which argument is ambiguous) instead of a generic one per error class.
 
 ### Changed
-- **One service layer.** District, facility, freight and routing logic lives in `server/services/`; REST, SDK, CLI and MCP translate arguments and errors only. 428 REST requests and 346 SDK and MCP calls gave the same answers before and after, apart from the removed operations and one text label.
+- **One service layer.** District, facility, freight and routing logic lives in `server/services/`; REST, SDK, CLI and MCP translate arguments and errors only. 428 REST requests and 346 SDK and MCP calls gave the same answers before and after, apart from the removed operations, the toll estimate added to the route answer and one text label.
 - **The data pipeline is independent of the server.** Producers import nothing from `server/`, and the version is written only in `gisindia4logistics/__init__.py`, so a release or a server edit no longer needs a 25-minute Stage 4 rerun.
 - **Village polygons only as GeoParquet** with zstd compression: 84 MB instead of 175 MB, geometry and attributes unchanged, attribution in the file metadata.
-- **Smaller verification for the seven Stage 4 outputs** (`scripts/audit/stage4_checks.py`). About 4,700 lines of code and 8,400 lines of tests became about 1,900 and 420. A rule is one result that names the rows breaking it, instead of one result per row, so the audit runs AUDIT_COUNT checks (5,551) in AUDIT_MINUTES minutes (14). It now checks the nearest facility's straight-line distance for all 780 districts, and recomputes 24 districts and all 32 catchments on the highway graph (12 districts and 4 hubs before). Tests corrupt the outputs in 31 ways; each must fail a named check.
+- **Smaller verification for the seven Stage 4 outputs** (`scripts/audit/stage4_checks.py`). About 4,700 lines of code and 8,300 lines of tests became about 1,900 and 420. A rule is one result that names the rows breaking it, instead of one result per row, so the audit runs 652 checks instead of 5,551 (the sections outside Stage 4 keep the same number) in under 2 minutes instead of 14. It now checks the nearest facility's straight-line distance for all 780 districts, and recomputes 24 districts and all 32 catchments on the highway graph (12 districts and 4 hubs before). Tests corrupt the outputs in 31 ways; each must fail a named check.
 - `stage4_publication.py` prints what a new run changes for users (districts slower, faster, new port or freight mode), audits the run and only then copies it to `data/analysis/`.
-- `docs/audit_report.md` is written without column padding (REPORT_KB KB instead of 7.5 MB).
+- `docs/audit_report.md` is written without column padding (57 KB instead of 7.5 MB, most of it from the shorter list).
+- The server image is 495 MB compressed (577 MB in 2.6.1) and 1.71 GB on disk (1.96 GB).
 
 ### Removed
 - Request and response models for a corridor planner and reports that were never built; `mapclassify` and `tabulate` from the requirements.

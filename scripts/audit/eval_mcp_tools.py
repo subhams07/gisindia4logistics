@@ -130,7 +130,7 @@ _TUNING_PORTS = {"INPRT", "INNSA", "INMUN", "INIXY"}
 
 
 def build_heldout_cases(seed: int = DEFAULT_HELDOUT_SEED) -> list[dict]:
-    """Deterministically sample a 23-tool held-out question set disjoint from tuning CASES."""
+    """Deterministically sample a held-out question set over all tools, disjoint from tuning CASES."""
     rng = random.Random(seed)
     data_dir = ROOT / "data"
 

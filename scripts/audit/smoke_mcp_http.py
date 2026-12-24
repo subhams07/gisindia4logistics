@@ -90,7 +90,8 @@ def main() -> int:
           f"{took:.2f}s {reply and reply['result']['serverInfo']}")
     check("initialized notification (202)", post({"jsonrpc": "2.0", "method": "notifications/initialized"})[0] == 202)
     status, reply, took = post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-    check("tools/list", status == 200 and len(reply["result"]["tools"]) >= 23, f"{took:.3f}s")
+    listed = {tool["name"] for tool in reply["result"]["tools"]} if status == 200 else set()
+    check("tools/list", {name for name, _, _ in CALLS} <= listed, f"{took:.3f}s {len(listed)} tools")
     status, reply, took = post({"jsonrpc": "2.0", "id": 2, "method": "resources/read",
                                 "params": {"uri": "gis4l://version"}})
     contents = ((reply or {}).get("result") or {}).get("contents") or [{}]

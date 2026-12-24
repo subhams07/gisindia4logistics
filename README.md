@@ -27,7 +27,7 @@ Logistics analysis in India usually starts with weeks of data plumbing: fragment
 - **One join key for everything.** States, districts, sub-districts and villages carry [Local Government Directory (LGD)](https://lgdirectory.gov.in) codes, so every layer joins cleanly. Coordinates are in EPSG:4326; distances and lengths are geodesic on the WGS84 ellipsoid (EPSG:7755 is used only for indexing and snapping).
 - **National coverage.** 780 current districts and 658,248 Survey of India village polygons in all 36 States/UTs, each with a precomputed accessibility profile. The 9 border/NE States/UTs that SoI's village portal does not publish come from SoI's own files on the National Water Data Portal.
 - **Models, not just maps.** Highway routing and drive times, road vs rail vs DFC freight cost, port hinterland gravity, and drive-time isochrones.
-- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 5,551-check national audit with 0 failures.
+- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 652-check data audit with 0 failures.
 - **Honest about its limits.** Known limitations and licensing conditions are published, not buried; see [Known Limitations](#known-limitations).
 
 ---
@@ -84,7 +84,7 @@ flowchart LR
     C --> E["CLI"]
     C --> F["REST API"]
     C --> G["MCP tools for AI agents"]
-    H["National audit<br/>5,551 checks"] -.verifies.-> A
+    H["Data audit<br/>652 checks"] -.verifies.-> A
     H -.verifies.-> C
 ```
 
@@ -159,17 +159,15 @@ With the API running, maps are also available at `http://localhost:8000/api/v1/a
 
 ## 🛡️ Quality You Can Check
 
-**Current verification.** The national audit (`scripts/audit/audit_all.py --national`) runs **5,551 checks** (with freight reconciliation promoted from `WARN` to `FAIL`, leaving **13 WARN** and **0 FAIL** on Linux), and the test suite passes **more than 3,800 tests with 0 failures**. Committed report snapshot: [`docs/audit_report.md`](docs/audit_report.md).
+**Current verification.** The audit (`python scripts/audit/audit_all.py`, about 2 minutes) runs **652 checks**: **0 FAIL** and **12 WARN**. The test suite has **more than 2,300 tests**, all passing. Latest report: [`docs/audit_report.md`](docs/audit_report.md).
 
 **What the audit checks:**
-- ✅ **Boundaries.** 36 states and 780 districts, official political-map reference points, valid geometries on re-read, GeoParquet twin parity across all 36 village files, and LGD joins across layers.
+- ✅ **Boundaries.** 36 states and 780 districts, official political-map reference points, valid geometries on re-read, all 36 village files, and LGD joins across layers.
 - ✅ **Population.** 1,210,854,974 people across the 780 current districts: the Census 2011 total to rounding.
-- ✅ **Provenance.** The seven core analysis outputs are hash-matched to the inputs and code recorded in `producer_manifest.json`.
-- ✅ **Independent recomputation.** Graph, route, isochrone and coverage oracles, and freight and hinterland results, are recomputed and compared.
+- ✅ **Provenance.** The seven core analysis outputs match the hashes of the inputs and code recorded in `producer_manifest.json`.
+- ✅ **Recomputation.** Freight costs and port shares are recomputed for every district; routes for 24 districts and all 32 port and MMLP catchments are recomputed on the highway graph.
 
-**The 13 warnings:**
-- 12 are disclosed source issues (blank village names in SoI files, revenue-vs-census village counts for Delhi and Chandigarh).
-- 1 is the national-profile note that full code-closure verification runs in `--full` mode.
+**The 12 warnings** are known source issues: blank village names in 10 Survey of India files, and village counts for Delhi and Chandigarh that differ from the Census because the two count differently.
 
 Passing checks are not proof of operational routing accuracy, data freshness or legal clearance.
 
