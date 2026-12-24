@@ -16,13 +16,11 @@ from server.models.phase1 import (
     HubLocation,
     VehicleType,
     RouteTollPlaza,
-    CorridorPlanRequest,
-    CorridorPlanResponse,
     DistrictReference,
     DistrictComparisonRequest,
     DistrictComparisonResponse,
 )
-from server.models.schemas import CostParametersOverride
+from gisindia4logistics import __version__
 from server.services.metadata_service import MetadataService
 from server.app import app
 
@@ -57,14 +55,12 @@ def test_metadata_service_loads_manifest():
     """Verifies that MetadataService loads data/version_manifest.json and builds ResponseMetadata."""
     manifest = json.loads((REPO_ROOT / "data" / "version_manifest.json").read_text())
     svc = MetadataService.get_instance()
-    assert svc.api_version == manifest["api_version"]
     assert svc.data_version == manifest["data_version"]
     assert svc.model_version == "phase1-decision-workbench"
-    assert svc.package_version is not None
 
     meta = svc.get_metadata()
     assert isinstance(meta, ResponseMetadata)
-    assert meta.api_version == manifest["api_version"]
+    assert meta.api_version == meta.package_version == __version__
     assert meta.data_version == manifest["data_version"]
     assert meta.road_network_vintage == "2026-12"
     assert meta.port_capacity_vintage == "FY 2019-20 to FY 2023-24"
@@ -76,7 +72,7 @@ def test_metadata_service_fallback_on_missing_manifest(tmp_path: Path):
     non_existent = tmp_path / "missing_manifest.json"
     svc = MetadataService(manifest_path=non_existent)
     meta = svc.get_metadata()
-    assert meta.api_version == "1.0.0"
+    assert meta.api_version == __version__
     assert meta.data_version == "unknown"
     assert meta.road_network_vintage is None
     assert any("provenance is unavailable" in item for item in meta.limitations)
@@ -197,17 +193,6 @@ def test_numeric_bounds_validation():
         )
 
 
-def test_corridor_plan_request_supports_cost_overrides():
-    """Verifies CorridorPlanRequest accepts optional cost_parameters overrides."""
-    req = CorridorPlanRequest(
-        origin=DistrictLocation(district="Pune", state="Maharashtra"),
-        destination=HubLocation(hub_type="port", name="JNPT"),
-        cost_parameters=CostParametersOverride(road_linehaul_rate=3.50)
-    )
-    assert req.cost_parameters is not None
-    assert req.cost_parameters.road_linehaul_rate == 3.50
-
-
 def test_location_reference_discriminated_union():
     """Verifies discriminated union parsing for coordinate, district, and hub references."""
     # 1. Coordinate
@@ -256,31 +241,15 @@ def test_frozen_contracts_parse_cleanly():
     with open(CONTRACTS_DIR / "response_metadata.json", "r", encoding="utf-8") as f:
         data = json.load(f)
         meta = ResponseMetadata.model_validate(data)
-        assert meta.api_version == "2.6.1"
+        assert meta.api_version == meta.package_version
 
-    # 2. Corridor Plan Request
-    with open(CONTRACTS_DIR / "corridor_plan_request.json", "r", encoding="utf-8") as f:
-        data = json.load(f)
-        req = CorridorPlanRequest.model_validate(data)
-        assert req.payload_tons == 25.0
-        assert req.origin.type == "district"
-        assert req.destination.type == "hub"
-
-    # 3. Corridor Plan Response
-    with open(CONTRACTS_DIR / "corridor_plan_response.json", "r", encoding="utf-8") as f:
-        data = json.load(f)
-        resp = CorridorPlanResponse.model_validate(data)
-        assert resp.recommended_mode == "road"
-        assert resp.tolls.matched_plaza_count == 2
-        assert len(resp.modal_scenarios) == 3
-
-    # 4. District Comparison Request
+    # 2. District Comparison Request
     with open(CONTRACTS_DIR / "district_comparison_request.json", "r", encoding="utf-8") as f:
         data = json.load(f)
         d_req = DistrictComparisonRequest.model_validate(data)
         assert len(d_req.districts) == 3
 
-    # 5. District Comparison Response
+    # 3. District Comparison Response
     with open(CONTRACTS_DIR / "district_comparison_response.json", "r", encoding="utf-8") as f:
         data = json.load(f)
         d_resp = DistrictComparisonResponse.model_validate(data)
@@ -294,6 +263,6 @@ def test_fastapi_version_headers():
     resp = client.get("/")
     assert resp.status_code == 200
     manifest = json.loads((REPO_ROOT / "data" / "version_manifest.json").read_text())
-    assert resp.headers.get("X-GIS4L-API-Version") == manifest["api_version"]
+    assert resp.headers.get("X-GIS4L-API-Version") == __version__
     assert resp.headers.get("X-GIS4L-Data-Version") == manifest["data_version"]
     assert resp.headers.get("X-GIS4L-Model-Version") == "phase1-decision-workbench"

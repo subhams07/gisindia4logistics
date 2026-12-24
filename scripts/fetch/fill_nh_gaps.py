@@ -61,7 +61,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "fetch"))
 import graph_builder as gb  # noqa: E402
 from fetch_nh_network import foreign_mask, nh_from_ref  # noqa: E402
 from standardize import DATA_DIR  # noqa: E402
-from osm_extract import ROAD_CLASSES, OsmRoads, ensure_extract, road_class  # noqa: E402,F401
+from osm_extract import ROAD_CLASSES, OsmRoads, road_class  # noqa: E402
 
 MAJOR_CLASSES = ("motorway", "trunk", "primary")
 STRANDED_RATIO = 5.0

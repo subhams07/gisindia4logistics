@@ -7,12 +7,10 @@ import pytest
 def tiny_component_floor():
     """Synthetic fixtures are far below the production component-size floor, so modules that
     use this run with the floor at 1; supported-component snapping is covered in
-    tests/test_isochrone_producer.py and tests/test_supported_component_floor.py."""
+    tests/test_isochrone_producer.py."""
     from scripts.analyze import highway_pair_kernel as _kernel
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(_kernel, "MIN_SUPPORTED_COMPONENT_NODES", 1)
-        from scripts.audit import producer_graph_oracle as _oracle
-        patch.setattr(_oracle, "ORACLE_MIN_SUPPORTED_COMPONENT_NODES", 1)
         yield
 
 

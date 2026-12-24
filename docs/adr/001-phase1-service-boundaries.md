@@ -1,27 +1,32 @@
-# ADR 001: Phase 1 Service Boundaries and Pure Domain Layer
+# ADR 001: Service boundaries
 
 ## Status
-Accepted, partly implemented. The services that exist are `location_resolver`, `routing_service`, `routing_facade`, `metadata_service`, `graph_snapshot`, `serialization` and `error_contract`; the toll, corridor, comparison and report services described below were not built.
+Accepted. Fully implemented in 3.0.0.
 
 ## Context
-In previous releases, significant analytical logic (e.g. Dijkstra graph traversal, toll heuristics, freight modal calculations) resided directly inside FastAPI router functions (`server/routers/`). This created code duplication and forced non-HTTP consumers (Python SDK, CLI, and MCP tool server) to either re-implement logic, import router functions with dummy FastAPI dependencies, or mock HTTP requests.
+Analytical logic (route search, toll estimates, freight costs, district lookups) used to sit in the FastAPI router
+functions. The Python SDK, the command line and the MCP server then had to import router functions and translate
+HTTP errors back into domain errors.
 
 ## Decision
-We extract all business, routing, simulation, comparison, and reporting logic into pure or mostly pure Python services under `server/services/`:
-- `location_resolver.py`: Deterministic location parsing, validation, and alias matching.
-- `routing_service.py`: Canonical National Highway Dijkstra shortest path, component snapping, and predecessor path reconstruction.
-- `toll_service.py`: Spatial indexing, route buffer search, confidence scoring, and route-ordered toll plaza matching.
-- `corridor_service.py`: Multi-modal corridor orchestration (Road, Rail, DFC), recommendation explanations, and warnings.
-- `comparison_service.py`: Multi-criteria district scoring, percentile rank normalization, weight distribution, and strength/gap identification.
-- `report_service.py`: Sandboxed PDF, Excel, and HTML export generation.
-- `metadata_service.py`: Centralized version manifest loading and response provenance.
+All logic lives in plain Python modules under `server/services/`, which do not know about HTTP:
 
-### Responsibilities
-- **Routers**: Thin adapters that parse HTTP requests, invoke services, map domain exceptions to HTTP status codes, and return Pydantic models.
-- **Services**: Pure Python domain logic accepting explicit dependencies (e.g. `DataStore`), returning Pydantic domain models, and raising domain exceptions (`LocationNotFoundError`, `AmbiguousLocationError`, `RouteNotAvailableError`, `ReportGenerationError`).
-- **SDK / CLI / MCP**: Direct consumers of `server/services/`, ensuring 100% logic and contract parity across all surfaces.
+| Module | Holds |
+|---|---|
+| `districts` | states, districts, scorecards, villages and village maps |
+| `facilities` | hubs, stations, terminals, toll plazas, nearest facilities |
+| `freight` | freight cost by mode, port gravity simulation |
+| `routing_facade`, `routing_service`, `location_resolver`, `graph_snapshot` | the one highway route operation |
+| `logistics_insights` | the MCP analysis tools (ranking, comparison, catchments, ...) |
+| `metadata_service`, `serialization`, `exceptions`, `error_contract` | provenance, JSON encoding, errors |
+
+- **Routers, SDK, CLI and MCP tools are thin**: they validate input, call a service and encode the result.
+- **Services raise domain errors.** A `ServiceError` (`NotFoundError`, `AmbiguousError`, `InvalidRequestError`,
+  `DataUnavailableError`) carries a message written for the caller and its HTTP status. REST, the SDK and the CLI show
+  that message; MCP clients get the fixed message of the error type, so submitted values are never echoed.
+- `server/error_handlers.py` is the only place that turns errors into HTTP responses.
 
 ## Consequences
-- Single source of truth for all analytical calculations.
-- Zero FastAPI dependency mocking required for unit testing core logic.
-- Domain models are separated from HTTP transport envelopes.
+- The same call gives the same answer in every interface.
+- Services are tested without HTTP.
+- The data pipeline (`scripts/`) does not import `server/`, so a server change does not make Stage 4 outputs stale.

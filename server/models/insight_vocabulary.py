@@ -141,8 +141,3 @@ def metric_registry() -> dict[str, dict[str, Any]]:
         weight = DEFAULT_COMPARISON_WEIGHTS.get(item["key"], 0.1)
         registry[item["key"]] = MetricDefinition(default_weight=weight, **item).model_dump()
     return registry
-
-
-def village_facility_keys() -> tuple[str, ...]:
-    """Facilities with per-village distances (gis_find_underserved_villages)."""
-    return tuple(VILLAGE_FACILITIES)

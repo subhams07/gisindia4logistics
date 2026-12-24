@@ -143,7 +143,7 @@ datasets:
   vintage: current (published by SoI; page updated 2026)
   resolution: village
   access: committed (all 36 state files, 27 from the SoI portal and 9 via the National Water Data Portal)
-  path: data/administrative/villages/*_soi_villages.geojson
+  path: data/administrative/villages_parquet/*_soi_villages.parquet
   fetch_script: scripts/fetch/fetch_village_boundaries_soi.py
   quality_status: verified
   quality_notes: 27 states/UTs from the SoI village portal (586,151 villages) + the 9 border/NE states from SoI files on the
@@ -151,9 +151,9 @@ datasets:
     Sikkim, Pune, Telangana (33), UP (75); TN/Puducherry Subdist column alias fixed; MP Villl_name typo
     fixed; ~1,000 villages have blank names in SoI source (max Uttarakhand 577, Delhi 315) — flagged in
     audit; simplified ~50 m with grid-snap validity pipeline. One attribute schema across all 36 files
-    (scripts/clean/normalize_village_properties.py, audit-enforced) - state is the LGD spelling on every row,
+    (scripts/clean/village_files.py, audit-enforced) - state is the LGD spelling on every row,
     state_code/district_code/sub_district_code/village_code are text, text values have no line breaks or
-    repeated spaces, and "not available" markers (NA, Null, <Null>, Not available) are null; GeoParquet twins in data/administrative/villages_parquet/ carry the same columns. 15 states
+    repeated spaces, and "not available" markers (NA, Null, <Null>, Not available) are null. GeoParquet only since 3.0.0 (GeoJSON up to v2.6.1), source named in the file metadata. 15 states
     keep a Z = 0.0 coordinate from the source (harmless; geometry bytes are left untouched)
 - name: Taluka boundaries (OSM — redistributable)
   category: administrative
@@ -255,9 +255,7 @@ datasets:
     and source_url = https://www.openstreetmap.org/(node|way)/<osm_node_id>. Missing NH numbers are
     filled from the nearest NH without a distance limit. Treat NH labels as
     inferred attribution, not trusted plaza identity or passage evidence. Not an official NHAI
-    register and not tariff-verified. Stage 4 outputs have NOT been regenerated for this file;
-    the SHA-256 input provenance in data/analysis/producer_manifest.json is stale until Stage 4 is
-    regenerated on Linux."
+    register and not tariff-verified."
 - name: Village boundaries, border/NE states (Survey of India via NWDP)
   category: administrative
   description: Survey of India village polygons for Arunachal Pradesh, Assam, Himachal Pradesh, Jammu & Kashmir, Ladakh,
@@ -268,7 +266,7 @@ datasets:
   vintage: 2025 (NWDP); Census 2011 attributes
   resolution: village
   access: committed (raw zips downloaded by hand into data/raw/nwdp_villages/, gitignored)
-  path: data/administrative/villages/*_soi_villages.geojson
+  path: data/administrative/villages_parquet/*_soi_villages.parquet
   fetch_script: scripts/fetch/fetch_village_boundaries_nwdp.py
   quality_status: verified
   quality_notes: "72,097 villages (Arunachal 5,803; Assam 26,662; HP 20,773; J&K 6,593; Ladakh 250; Meghalaya 6,897; Manipur 2,674;
@@ -310,7 +308,7 @@ datasets:
   path: data/analysis/district_freight_modal_split.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "Calibrated against Indian Railways Class 120/140 tariff and 20T truck highway cost; computes optimal mode and modal-shift savings per tonne (national mean 27.3% savings). Regenerated 2026-11 (geodesic highway lengths) by scripts/analyze/stage4_generate.py (cost logic in intermodal_cost_engine.py); provenance in data/analysis/producer_manifest.json, limitations in producer_limitations.json."
+  quality_notes: "Calibrated against Indian Railways Class 120/140 tariff and 20T truck highway cost; computes optimal mode and modal-shift savings per tonne (mean saving 24.0% over the districts with a road route to a port). Regenerated 2026-11 (geodesic highway lengths) by scripts/analyze/stage4_generate.py (cost logic in intermodal_cost_engine.py); provenance and limitations in data/analysis/producer_manifest.json."
 - name: Port Hinterland Gravity & Catchment Model
   category: analysis
   description: Huff / Reilly Gravity Model estimating port market share probabilities P(ij) and hinterland contestability across all 780 districts for 12 Major Ports
@@ -323,7 +321,7 @@ datasets:
   path: data/analysis/district_port_hinterland_catchment.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "780 districts: Captive Hinterland 29, Dominant / Mildly Contested 57, Highly Contested / Split Hinterland 690, Island / Isolated 4. Gravity parameters alpha 0.85 / beta 1.65 are UNCALIBRATED (sensitivity table in docs/stage4_drift_linux-2026-10-18-run1.md). Populations from data/demographic/district_population_estimates.csv."
+  quality_notes: "780 districts: Captive Hinterland 29, Dominant / Mildly Contested 57, Highly Contested / Split Hinterland 690, Island / Isolated 4. Gravity parameters alpha 0.85 / beta 1.65 are UNCALIBRATED (sensitivity table in docs/model_assumptions.md). Populations from data/demographic/district_population_estimates.csv."
 - name: Major Ports & MMLP Drive-Time Isochrones
   category: analysis
   description: Vector drive-time catchment polygons at 4h, 8h, 12h, 24h around 12 Major Commercial Ports and at 4h, 8h, 12h around 20 Multimodal Logistics Parks
@@ -362,9 +360,7 @@ datasets:
     to OSM railway=station/halt nodes (18 from the state review plus 5 from the category review), ALJ was
     renamed ALAI -> ALIGANJ, and no two stations now share a (latitude, longitude). DSN (Darsana) and
     DHCA (Dhaka Cantt.), the 2 Bangladesh Maitree Express stations, are kept with blank state and are
-    excluded from the India bbox/polygon checks. source_state is unchanged. Stage 4 outputs have NOT
-    been regenerated; the SHA-256 input provenance in data/analysis/producer_manifest.json is stale
-    until Stage 4 is regenerated on Linux."
+    excluded from the India bbox/polygon checks. source_state is unchanged."
 - name: Station categories (NSG1-6)
   category: rail
   description: 5,938 committed station-category records (2017+ classification; NSG*P suburban variants)
@@ -486,9 +482,7 @@ datasets:
     attribution in source_url); every point must lie inside the row's state polygon (the audit
     re-checks all 84). Lajkura, Nipania and Samba
     carry the station's own state, not the railway division's; 306 GCTs approved / 118+ commissioned
-    per PIB 2025 — list covers the 2023 identification annexure only. Stage 4 outputs have NOT been
-    regenerated; the SHA-256 input provenance in data/analysis/producer_manifest.json is stale until
-    Stage 4 is regenerated on Linux."
+    per PIB 2025 — list covers the 2023 identification annexure only."
 - name: Rail lines
   category: rail
   description: Rail network geometry incl. usage/electrification tags
@@ -512,7 +506,7 @@ datasets:
   access: committed
   path: data/logistics_hubs/ports.csv
   quality_status: verified
-  quality_notes: "22 rows, coordinates in India bbox, no duplicates. PR #29: 22/22 official (non-Wikipedia) source_url, 22/22 unique UN/LOCODEs in unlocode (10 non-major filled from the UNECE list), coord_precision 17/22 site (8 confirmed against OSM port features at their existing coordinates, 2 relocated) and 5/22 unverified (PRT-007, PRT-013, PRT-014, PRT-017, PRT-020: OSM evidence more than 3 km away). Visakhapatnam (PRT-010) and Gangavaram (PRT-018) were moved onto their OSM port sites inside Andhra Pradesh; the old points were inland/swapped. Stage 4 outputs have NOT been regenerated; the SHA-256 input provenance in data/analysis/producer_manifest.json is stale until Stage 4 is regenerated on Linux."
+  quality_notes: "22 rows, coordinates in India bbox, no duplicates. PR #29: 22/22 official (non-Wikipedia) source_url, 22/22 unique UN/LOCODEs in unlocode (10 non-major filled from the UNECE list), coord_precision 17/22 site (8 confirmed against OSM port features at their existing coordinates, 2 relocated) and 5/22 unverified (PRT-007, PRT-013, PRT-014, PRT-017, PRT-020: OSM evidence more than 3 km away). Visakhapatnam (PRT-010) and Gangavaram (PRT-018) were moved onto their OSM port sites inside Andhra Pradesh; the old points were inland/swapped."
 - name: Integrated Check Posts (ICPs)
   category: logistics_hubs
   description: Operating land border ports (LPAI)
@@ -549,7 +543,7 @@ datasets:
   access: committed
   path: data/logistics_hubs/air_cargo.csv
   quality_status: verified
-  quality_notes: "25 rows incl. big five (DEL/BOM/BLR/HYD/MAA). PR #29: 25/25 official (non-Wikipedia) source_url and 25/25 coord_precision site (BLR, HYD, AMD and LKO upgraded after OSM aerodrome checks; evidence in docs/review/hub_site_check.csv). Stage 4 outputs have NOT been regenerated; the SHA-256 input provenance in data/analysis/producer_manifest.json is stale until Stage 4 is regenerated on Linux."
+  quality_notes: "25 rows incl. big five (DEL/BOM/BLR/HYD/MAA). PR #29: 25/25 official (non-Wikipedia) source_url and 25/25 coord_precision site (BLR, HYD, AMD and LKO upgraded after OSM aerodrome checks; evidence in docs/review/hub_site_check.csv)."
 - name: Multimodal Logistics Parks (MMLPs)
   category: logistics_hubs
   description: 20 MMLP sites — NHLML awarded roster (Jalna operational, Chennai/Bengaluru/Indore/Nagpur/Jogighopa...)

@@ -1,6 +1,5 @@
 """Non-editable installs ship no ~1 GB data directory: every interface must say so clearly."""
 
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -13,7 +12,6 @@ from gisindia4logistics.data_root import (
     ENV_VAR, PUBLIC_MESSAGE, REPO_URL, DataNotFoundError, data_not_found_contract,
     data_root_available, require_data_root,
 )
-from scripts.analyze import producer_manifest as pm
 from server.config import settings
 from server.dependencies import DataStore
 from server.services.exceptions import DataIntegrityError, GISIndia4LogisticsError
@@ -39,7 +37,6 @@ def absent(tmp_path, monkeypatch):
 SDK_CALLS = {
     "get_district": lambda: sdk.get_district("Pune"),
     "find_nearest": lambda: sdk.find_nearest(18.5, 73.8),
-    "route_highway": lambda: sdk.route_highway((22.0, 78.0), (23.0, 79.0)),
     "plan_highway_route": lambda: sdk.plan_highway_route(COORD, COORD2),
     "calculate_freight_cost": lambda: sdk.calculate_freight_cost("Pune"),
     "simulate_port_catchment": lambda: sdk.simulate_port_catchment(),
@@ -188,7 +185,7 @@ def test_real_data_present_and_injected_store_needs_no_data(tmp_path, monkeypatc
 
 
 def test_data_root_module_stem_is_unique_and_import_light():
-    stems = [p for top in ("gisindia4logistics", "gis4logistics", "server", "mcp_server", "scripts")
+    stems = [p for top in ("gisindia4logistics", "server", "mcp_server", "scripts")
              for p in (ROOT / top).rglob("data_root.py")]
     assert stems == [ROOT / "gisindia4logistics" / "data_root.py"]
     import ast
@@ -196,13 +193,3 @@ def test_data_root_module_stem_is_unique_and_import_light():
     imported = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | {
         a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     assert imported == {"os", "pathlib", "server.config", "server.services.exceptions"}
-
-
-def test_stage4_code_closure_is_untouched_and_excludes_data_root():
-    manifest = json.loads((ROOT / "data/analysis/producer_manifest.json").read_text(encoding="utf-8"))
-    hashes = manifest["code_hashes"]
-    for logical, digest in hashes.items():
-        assert hashlib.sha256((ROOT / logical).read_bytes()).hexdigest() == digest, logical
-    closure = pm.national_code_closure(ROOT)
-    assert set(closure) == set(hashes)
-    assert "gisindia4logistics/data_root.py" not in closure

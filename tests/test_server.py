@@ -82,8 +82,8 @@ def test_rail_stations_and_dfc():
 def test_highway_routing():
     # Route between Pune (18.5204, 73.8567) and Navi Mumbai / JNPT (18.9500, 72.9500)
     payload = {
-        "origin": [18.5204, 73.8567],
-        "destination": [18.9500, 72.9500],
+        "origin": {"type": "coordinate", "latitude": 18.5204, "longitude": 73.8567},
+        "destination": {"type": "coordinate", "latitude": 18.95, "longitude": 72.95},
         "vehicle_type": "MAV_20T"
     }
     res = client.post("/api/v1/route/highway", json=payload)
@@ -91,7 +91,7 @@ def test_highway_routing():
     route = res.json()
     assert 80.0 <= route["distance_km"] <= 180.0
     assert route["drive_time_hours"] > 0
-    assert route["estimated_toll_cost_inr"] >= 0
+    assert route["toll_estimate"]["cost_inr"] >= 0
 
 
 def test_freight_cost_simulation():
@@ -150,9 +150,9 @@ def test_mcp_tools_rpc(tmp_path, monkeypatch):
     res_list = handle_rpc_request(req_list)
     assert "result" in res_list
     tools = res_list["result"]["tools"]
-    assert len(tools) == 23
+    assert len(tools) == 22
     assert {tool["name"] for tool in tools} == {
-        "gis_get_district_scorecard", "gis_highway_route_and_tolls",
+        "gis_get_district_scorecard",
         "gis_calculate_intermodal_freight_cost", "gis_find_nearest_facilities",
         "gis_simulate_port_catchment", "gis_plot_villages_map", "gis_plan_highway_route",
         "gis_get_subdistrict_profile", "gis_get_subdistrict_census", "gis_get_freight_statistics",

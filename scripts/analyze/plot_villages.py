@@ -22,7 +22,6 @@ from matplotlib.colors import LinearSegmentedColormap
 
 sys.path.insert(0, ".")
 from scripts.clean.standardize import DATA_DIR
-from scripts.analyze.village_access_io import read_village_access_csv
 
 # Koraput x Ganjam (South Odisha) accessibility palette
 KORAPUT_GANJAM_COLORS = [
@@ -71,21 +70,12 @@ def load_district_villages_gdf(state: str, district: str) -> gpd.GeoDataFrame:
     slug = safe_filename_component(state)
     admin_dir = (DATA_DIR / "administrative").resolve()
     
-    # 1. Geometry File (GeoParquet preferred, GeoJSON fallback)
-    p_poly_pq = (admin_dir / "villages_parquet" / f"{slug}_soi_villages.parquet").resolve()
-    p_poly = (admin_dir / "villages" / f"{slug}_soi_villages.geojson").resolve()
-
-    # Path traversal check
-    for p in [p_poly_pq, p_poly]:
-        if not str(p).startswith(str(admin_dir)):
-            raise ValueError(f"Invalid state path traversal attempt: '{state}'")
-    
-    if p_poly_pq.exists():
-        gdf = gpd.read_parquet(p_poly_pq)
-    elif p_poly.exists():
-        gdf = gpd.read_file(p_poly)
-    else:
+    p_poly = (admin_dir / "villages_parquet" / f"{slug}_soi_villages.parquet").resolve()
+    if not p_poly.is_relative_to(admin_dir):
+        raise ValueError(f"Invalid state path traversal attempt: '{state}'")
+    if not p_poly.exists():
         raise FileNotFoundError(f"No village geometry file found for state '{state}'")
+    gdf = gpd.read_parquet(p_poly)
 
     # Filter district
     d_col = "district" if "district" in gdf.columns else ("dtname" if "dtname" in gdf.columns else None)

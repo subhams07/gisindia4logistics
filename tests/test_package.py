@@ -7,18 +7,22 @@ import subprocess
 import sys
 from pathlib import Path
 import gisindia4logistics as gis
-import gis4logistics as legacy_gis
 
 
-def test_import_and_version():
-    """Verify package imports cleanly under both names and exposes version string."""
+def test_version_is_written_in_one_place():
+    """gisindia4logistics.__version__ is the only version literal; everything else reads it."""
+    import re
     import tomllib
-    from pathlib import Path
-    declared = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())["project"]["version"]
-    assert hasattr(gis, "__version__")
-    assert gis.__version__ == declared
-    assert hasattr(legacy_gis, "__version__")
-    assert legacy_gis.__version__ == declared
+    from server.config import settings
+    root = Path(__file__).resolve().parents[1]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", gis.__version__)
+    project = tomllib.loads((root / "pyproject.toml").read_text())
+    assert project["project"]["dynamic"] == ["version"] and "version" not in project["project"]
+    assert project["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "gisindia4logistics.__version__"}
+    assert settings.VERSION == gis.__version__
+    for path in ("server/config.py", "CITATION.cff", "plugins/gisindia4logistics/plugin.json", "README.md",
+                 "SECURITY.md", "data/version_manifest.json", "docs/USER_MANUAL.md"):
+        assert gis.__version__ not in (root / path).read_text(encoding="utf-8"), path
 
 
 def test_get_district_sdk():
@@ -31,17 +35,17 @@ def test_get_district_sdk():
     assert "nearest_port" in pune
 
 
-def test_route_highway_sdk():
-    """Verify route_highway SDK calculates distance, duration, and tolls."""
-    route = gis.route_highway(
+def test_plan_highway_route_sdk():
+    """Verify plan_highway_route SDK calculates distance, duration, and tolls."""
+    route = gis.plan_highway_route(
         origin=(18.5204, 73.8567),      # Pune
         destination=(18.9500, 72.9500), # JNPT
         vehicle_type="MAV_20T"
     )
     assert route["distance_km"] > 100.0
     assert route["drive_time_hours"] > 1.0
-    assert route["tolls_encountered_count"] >= 1
-    assert route["estimated_toll_cost_inr"] > 0.0
+    assert route["toll_estimate"]["plaza_count"] >= 1
+    assert route["toll_estimate"]["cost_inr"] > 0.0
 
 
 def test_calculate_freight_cost_sdk():
@@ -76,14 +80,10 @@ def test_simulate_port_catchment_sdk():
 
 
 def test_cli_execution():
-    """Verify both gisindia4logistics and gis4logistics CLI entry points execute cleanly."""
+    """The console script runs."""
     bin_dir = Path(sys.executable).parent  # console scripts live beside the interpreter; PATH may not include it
     res1 = subprocess.run([str(bin_dir / "gisindia4logistics"), "--help"], capture_output=True, text=True)
     assert res1.returncode == 0
     assert "GISIndia4Logistics" in res1.stdout
     assert "serve" in res1.stdout
-
-    res2 = subprocess.run([str(bin_dir / "gis4logistics"), "--help"], capture_output=True, text=True)
-    assert res2.returncode == 0
-    assert "serve" in res2.stdout
 

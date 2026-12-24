@@ -5,10 +5,7 @@ Domain exceptions for GISIndia4Logistics Decision Workbench services.
 
 from typing import Optional, List, Dict, Any
 
-
-class GISIndia4LogisticsError(Exception):
-    """Base domain exception for all GISIndia4Logistics operations."""
-    pass
+from scripts.errors import DataIntegrityError as DataIntegrityError, GISIndia4LogisticsError
 
 
 class LocationNotFoundError(GISIndia4LogisticsError):
@@ -30,15 +27,6 @@ class AmbiguousLocationError(GISIndia4LogisticsError):
         self.candidates = candidates or []
 
 
-class DataIntegrityError(GISIndia4LogisticsError):
-    """Stored graph/source data is invalid; adapters should map this to 503.
-
-    Distinct from supported but impossible routes (422). Messages must not expose
-    local paths or classify failure semantics through their text.
-    """
-    pass
-
-
 class RouteNotAvailableError(GISIndia4LogisticsError):
     """Raised when no connected highway route can be computed between origin and destination."""
     def __init__(self, message: str, origin_info: Optional[str] = None, destination_info: Optional[str] = None):
@@ -52,6 +40,26 @@ class UnsupportedScenarioError(GISIndia4LogisticsError):
     pass
 
 
-class ReportGenerationError(GISIndia4LogisticsError):
-    """Raised when report generation fails due to missing optional dependencies or rendering errors."""
-    pass
+class ServiceError(GISIndia4LogisticsError):
+    """A refusal whose message is written for the caller: every interface may show it.
+
+    The subclasses are also the matching domain error, so `except LocationNotFoundError`
+    catches a missing district as well as a missing route end.
+    """
+    status_code = 500
+
+
+class NotFoundError(ServiceError, LocationNotFoundError):
+    status_code = 404
+
+
+class AmbiguousError(ServiceError, AmbiguousLocationError):
+    status_code = 409
+
+
+class InvalidRequestError(ServiceError, InvalidLocationError):
+    status_code = 422
+
+
+class DataUnavailableError(ServiceError, DataIntegrityError):
+    status_code = 503

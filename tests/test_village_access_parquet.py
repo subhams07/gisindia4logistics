@@ -20,6 +20,7 @@ from scripts.analyze.village_access_io import (
     resolve_village_access_path,
 )
 from scripts.clean.standardize import DATA_DIR
+from server.error_handlers import install_error_handlers
 from server.dependencies import get_data_store
 from server.routers import admin
 from server.services.logistics_insights import locate_point, search_places, underserved_villages
@@ -157,6 +158,7 @@ def test_parquet_only_runtime_callers_work_without_csv(tmp_path, monkeypatch):
         freight_terminals_df=None,
     )
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(admin.router, prefix="/api/v1")
     app.dependency_overrides[get_data_store] = lambda: store
     with TestClient(app) as client:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gisindia4logistics"
-version = "2.6.1"
+dynamic = ["version"]  # gisindia4logistics/__init__.py
 description = "GISIndia4Logistics — Curated Geospatial Data, Multimodal Routing, and Freight Analytics Platform for India"
 readme = "README.md"
 authors = [
@@ -36,7 +36,6 @@ dependencies = [
     "pydantic-settings>=2.2.0",
     "matplotlib>=3.8.0",
     "pillow>=9.1.0",
-    "mapclassify>=2.6.0",
 ]
 
 [project.optional-dependencies]
@@ -48,12 +47,10 @@ dev = [
     "black>=23.0.0",
     "ruff>=0.1.0",
     "httpx>=0.24.0",
-    "tabulate>=0.9.0",
 ]
 
 [project.scripts]
 gisindia4logistics = "gisindia4logistics.cli:main"
-gis4logistics = "gisindia4logistics.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/subhams07/gisindia4logistics"
@@ -61,9 +58,12 @@ Documentation = "https://github.com/subhams07/gisindia4logistics/blob/main/docs/
 Repository = "https://github.com/subhams07/gisindia4logistics.git"
 "Bug Tracker" = "https://github.com/subhams07/gisindia4logistics/issues"
 
+[tool.setuptools.dynamic]
+version = { attr = "gisindia4logistics.__version__" }
+
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["gisindia4logistics*", "gis4logistics*", "server*", "mcp_server*", "scripts*"]
+include = ["gisindia4logistics*", "server*", "mcp_server*", "scripts*"]
 
 [tool.setuptools.package-data]
 server = ["static/*"]

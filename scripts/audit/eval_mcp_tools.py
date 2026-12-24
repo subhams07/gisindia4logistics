@@ -1,6 +1,6 @@
 """eval_mcp_tools.py — Does an assistant pick the right MCP tool, and are the answers a sensible size?
 
-One question per tool (23) plus five whose tool repeats, written the way a user would ask
+One question per tool (22) plus six whose tool repeats, written the way a user would ask
 them, each with the tool(s) that answer it and a canonical call. Supports both the
 ``tuning`` split and a deterministic ``heldout`` split sampled from the national tables
 with entities disjoint from the tuning set. Three steps:
@@ -63,8 +63,9 @@ CASES = [
                            for d in ("Pune", "Nashik", "Ahmednagar")],
                "destinations": [{"type": "hub", "hub_type": "port", "name": n} for n in ("Mundra", "JNPT")]}),
     dict(id="quick_toll", query="Rough highway distance and toll count between 28.61, 77.21 and 19.07, 72.88?",
-         expect=["gis_highway_route_and_tolls", "gis_route_toll_plazas"],
-         args={"origin_lat": 28.61, "origin_lon": 77.21, "dest_lat": 19.07, "dest_lon": 72.88}),
+         expect=["gis_plan_highway_route", "gis_route_toll_plazas"],
+         args={"origin": {"type": "coordinate", "latitude": 28.61, "longitude": 77.21},
+               "destination": {"type": "coordinate", "latitude": 19.07, "longitude": 72.88}}),
     dict(id="catchment", query="Which districts are within 6 hours' drive of Paradip port, and how many people live there?",
          expect=["gis_get_facility_catchment"], args={"facility": "Paradip", "max_hours": 6}),
     dict(id="port_options", query="Which port should an exporter in Indore use?",
@@ -129,7 +130,7 @@ _TUNING_PORTS = {"INPRT", "INNSA", "INMUN", "INIXY"}
 
 
 def build_heldout_cases(seed: int = DEFAULT_HELDOUT_SEED) -> list[dict]:
-    """Deterministically sample a 23-tool held-out question set disjoint from tuning CASES."""
+    """Deterministically sample a held-out question set over all tools, disjoint from tuning CASES."""
     rng = random.Random(seed)
     data_dir = ROOT / "data"
 
@@ -259,8 +260,9 @@ def build_heldout_cases(seed: int = DEFAULT_HELDOUT_SEED) -> list[dict]:
                    ]}),
         dict(id="heldout_quick_toll",
              query=f"Quick highway distance, drive time and toll estimate from {q_o_lat}, {q_o_lon} to {q_d_lat}, {q_d_lon}?",
-             expect=["gis_highway_route_and_tolls", "gis_route_toll_plazas"],
-             args={"origin_lat": q_o_lat, "origin_lon": q_o_lon, "dest_lat": q_d_lat, "dest_lon": q_d_lon}),
+             expect=["gis_plan_highway_route", "gis_route_toll_plazas"],
+             args={"origin": {"type": "coordinate", "latitude": q_o_lat, "longitude": q_o_lon},
+                   "destination": {"type": "coordinate", "latitude": q_d_lat, "longitude": q_d_lon}}),
         dict(id="heldout_catchment",
              query=f"Which districts are within 8 hours' drive of {port_catch['name']}, and what population do they cover?",
              expect=["gis_get_facility_catchment"],

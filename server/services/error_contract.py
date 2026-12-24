@@ -65,36 +65,16 @@ def route_error_contract(error: Exception) -> dict[str, Any]:
     return result
 
 
-def domain_error_from_status(status: int) -> Exception:
-    """Safe lossy bridge for old HTTP errors; never inspect or echo their detail.
-
-    A 422 cannot distinguish impossible route from invalid input without a domain
-    type, so the legacy bridge returns InvalidLocationError. Canonical adapters
-    should retain domain exceptions rather than round-trip through this bridge.
-    """
-    cls = {400: InvalidLocationError, 409: AmbiguousLocationError,
-           422: InvalidLocationError, 404: LocationNotFoundError,
-           503: DataIntegrityError}.get(status, RuntimeError)
-    return cls(route_error_contract(cls(""))["message"])
-
-
 _HTTP_CODES = {400: "bad_request", 404: "not_found", 405: "method_not_allowed", 409: "ambiguous_location",
                422: "invalid_request", 503: "data_unavailable"}
 
 
-def http_error_contract(status: int, detail: Any) -> dict[str, Any]:
-    """The structured error body for an HTTPException raised by a router.
-
-    Same keys as route_error_contract: status, code, message (the router's own
-    fixed text), plus allowlisted candidates for a 409 that carries them.
-    """
-    result = dict(status=status, code=_HTTP_CODES.get(status, "http_error" if status < 500 else "internal_error"))
-    if isinstance(detail, str) and detail:
-        result["message"] = detail
-    elif isinstance(detail, dict) and isinstance(detail.get("message"), str):
-        result["message"] = detail["message"]
-    else:
-        result["message"] = "Request failed." if status < 500 else "The service is unavailable."
-    if isinstance(detail, dict) and "candidates" in detail:
-        result["candidates"] = _safe_candidates(detail["candidates"])
+def http_error_contract(status: int, message: Any = None, candidates: Any = None) -> dict[str, Any]:
+    """The same error body for a refusal that carries its own message: a ServiceError or an HTTP error."""
+    if not isinstance(message, str) or not message:
+        message = "Request failed." if status < 500 else "The service is unavailable."
+    result = dict(status=status, code=_HTTP_CODES.get(status, "http_error" if status < 500 else "internal_error"),
+                  message=message)
+    if candidates:
+        result["candidates"] = _safe_candidates(candidates)
     return result

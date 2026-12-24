@@ -38,7 +38,7 @@ GISIndia4Logistics adheres strictly to national Indian spatial standards:
   * **Railways**: Indian Railways alpha codes (`station_code`).
 * **Hybrid Storage Architecture**:
   * Small layers stored in plain-text **GeoJSON & CSV** for human inspectability and web rendering.
-  * Heavy layers (142k highway segments, 658k villages, 6.6k subdistricts) stored in **OGC GeoParquet** (`.parquet`) with Snappy compression for $10\times$ faster read performance.
+  * Heavy layers (the highway network, 658k villages, 6.6k sub-districts) stored in **OGC GeoParquet** (`.parquet`), which reads about 10 times faster.
 
 ---
 
@@ -61,11 +61,10 @@ python -m venv venv
 # On Linux/macOS:
 source venv/bin/activate
 
-# 3. Install the package with development extras (tabulate is needed for the audit report)
+# 3. Install the package with development extras
 pip install -e ".[dev]"
 
-# 4. Optional fast audit (subset only; writes docs/audit_report_fast.md)
-# Do not replace full-audit evidence with a fast report for release verification.
+# 4. Optional: the checks that take seconds (writes docs/audit_report_fast.md); without --fast, the full audit
 python scripts/audit/audit_all.py --fast
 
 # 5. Run Python SDK and server verification test suites with pytest
@@ -74,7 +73,7 @@ python -m pytest tests/test_package.py tests/test_server.py
 
 ### Data location
 
-**Data location.** The ~1 GB data directory ships with the Git repository, not with the Python package. If you install non-editably (a wheel, `pip install .`, or `pip install git+https://github.com/subhams07/gisindia4logistics`), also clone the repository and point the package at its data before starting Python, the CLI, the API server or the MCP server: `export GIS4LOGISTICS_DATA_PATH=/path/to/gisindia4logistics/data` (Windows: `set GIS4LOGISTICS_DATA_PATH=C:\path\to\gisindia4logistics\data`). The variable is read once, at import time. An editable install from the clone (`pip install -e .`) finds `data/` automatically. If the data cannot be found, the SDK raises `gisindia4logistics.sdk.DataNotFoundError` (a `DataIntegrityError`), the CLI prints `error: GISIndia4Logistics data not found at <path> ...` and exits 1, and MCP tools return `isError` with code `data_not_found`.
+**Data location.** The ~480 MB data directory ships with the Git repository, not with the Python package. If you install non-editably (a wheel, `pip install .`, or `pip install git+https://github.com/subhams07/gisindia4logistics`), also clone the repository and point the package at its data before starting Python, the CLI, the API server or the MCP server: `export GIS4LOGISTICS_DATA_PATH=/path/to/gisindia4logistics/data` (Windows: `set GIS4LOGISTICS_DATA_PATH=C:\path\to\gisindia4logistics\data`). The variable is read once, at import time. An editable install from the clone (`pip install -e .`) finds `data/` automatically. If the data cannot be found, the SDK raises `gisindia4logistics.sdk.DataNotFoundError` (a `DataIntegrityError`), the CLI prints `error: GISIndia4Logistics data not found at <path> ...` and exits 1, and MCP tools return `isError` with code `data_not_found`.
 
 The CLI `serve` command (also the Docker entrypoint) checks for the data and refuses to start without it, while running `uvicorn server.app:app` directly does not perform that check. The MCP server (`gisindia4logistics mcp`) starts without data, prints a warning on stderr, and answers `initialize` and `tools/list` normally; only tool calls fail.
 
@@ -98,6 +97,9 @@ subdistricts_gdf = gpd.read_parquet("data/administrative/india_subdistricts_lgd.
 
 # Load Village Polygons for a State (e.g. Haryana)
 haryana_villages_gdf = gpd.read_parquet("data/administrative/villages_parquet/haryana_soi_villages.parquet")
+
+# A GeoJSON copy, for tools that do not read GeoParquet
+haryana_villages_gdf.to_file("haryana_villages.geojson")
 ```
 
 ### 3.2 Loading Highway Network & Toll Plazas
@@ -135,7 +137,7 @@ print(res)
 
 The published outputs in `data/analysis/` are one manifest-validated set
 (`producer_manifest.json`); regenerate them together with
-`python -m scripts.analyze.stage4_generate`. Run on their own, the producer scripts
+`python -m scripts.analyze.stage4_generate` and publish them with `python -m scripts.analyze.stage4_publication`. Run on their own, the producer scripts
 below write to `$GIS4LOGISTICS_OUTPUT_PATH` (default `outputs/`) and refuse to write
 into a directory holding `producer_manifest.json` unless given `--allow-manifest-dir`.
 
@@ -175,27 +177,28 @@ print(f"Savings vs Road: {result['modal_shift_savings_pct']:.1f}%")
 
 ---
 
-### 4.2 Commercial Highway Dijkstra Routing & Toll Friction
-Computes strategic highway-network distance and modelled driving hours and toll expense. Snapping, synthetic connectivity and source coverage limit operational accuracy; tolls are not verified official FASTag tariffs.
+### 4.2 Highway Routes and Toll Estimate
+Strategic distance, driving hours and a modelled toll outlay on the National Highway network. Snapping, synthetic connectivity and source coverage limit accuracy.
 
 ```python
 import gisindia4logistics as gis
 
-# Route from Pune (18.5204, 73.8567) to JNPT Port (18.9500, 72.9500)
-route = gis.route_highway(
-    origin=(18.5204, 73.8567),
-    destination=(18.9500, 72.9500),
-    vehicle_type="MAV_20T"
+route = gis.plan_highway_route(
+    origin=(18.5204, 73.8567),                                       # a (latitude, longitude) pair
+    destination={"type": "hub", "hub_type": "port", "name": "JNPT"}, # or a location reference
+    vehicle_type="MAV_20T",
 )
-print(f"Distance: {route['distance_km']:.1f} km")
-print(f"Drive Time: {route['drive_time_formatted']} ({route['drive_time_hours']:.2f} hrs)")
-print(f"Modelled Toll Count: {route['tolls_encountered_count']}")
-print(f"Estimated Toll Outlay: ₹{route['estimated_toll_cost_inr']:.2f}")
+print(f"{route['distance_km']:.1f} km, {route['drive_time_formatted']}")
+print(route["toll_estimate"]["plaza_count"], route["toll_estimate"]["cost_inr"])
+print(route["route_quality"]["warnings"])
 ```
 
-For the rich result, use `gis.plan_highway_route(origin={"type": "district", "district_code": 521}, destination={"type": "hub", "hub_type": "port", "name": "JNPT"}, vehicle_type="LCV", geometry_detail="simplified")`. The equivalent REST endpoint is `/api/v1/route/highway/plan`, CLI command is `route-plan`, and MCP tool is `gis_plan_highway_route`. Each delegates to the same service. Coordinate references use `{"type": "coordinate", "latitude": ..., "longitude": ...}`; display GeoJSON uses `[longitude, latitude]`. The district reference resolves a district representative, not necessarily its city centre.
+There is one route operation in each interface, and all of them call the same service: SDK `plan_highway_route`, REST `POST /api/v1/route/highway`, CLI `route` (add `--json` for the full result), MCP `gis_plan_highway_route`.
 
-Rich geometry defaults to `none`; `include_route_geometry=False` suppresses it even when a detail is requested. Inspect `route_quality` warnings/limitations and `metadata`; synthetic connectivity, minimum-feeder snapping and ignored direction restrictions prevent navigation guarantees. Rich results do not contain tolls. The legacy `tolls_encountered_count` key remains for compatibility but represents a distance-based heuristic, not observed passage.
+- **Ends**: a district (`{"type": "district", "district_code": 490}`, which resolves to a representative point, not necessarily the city centre), a hub, or a coordinate (`{"type": "coordinate", "latitude": ..., "longitude": ...}`). The SDK also takes `(latitude, longitude)` pairs and the CLI `lat,lon`.
+- **Tolls**: `toll_estimate` is one plaza per 65 km (none under 40 km) at a modelled rate for the vehicle class. It is not the plazas on the route (use the MCP tool `gis_route_toll_plazas` for those) and not a FASTag tariff.
+- **Route line**: `geometry_detail` is `none` by default; `simplified` or `full` adds GeoJSON with `[longitude, latitude]` coordinates.
+- **Limits**: read `route_quality` and `metadata["limitations"]`; synthetic junction links, nearest-node snapping and ignored one-way rules mean this is not navigation.
 
 ---
 
@@ -274,7 +277,7 @@ The Docker image runs `uvicorn server.app:app` on `$PORT` (default 8080; Cloud R
 * **ReDoc Documentation**: [`http://localhost:8000/redoc`](http://localhost:8000/redoc)
 
 ### 6.2 Docker (laptop and Google Cloud Run)
-One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in the data the server reads (about 300 MB: the GeoJSON twins of the village and NH layers are left out, and the village access tables are converted to Parquet at build time) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
+One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in the data the server reads (about 300 MB: the GeoJSON copy of the NH layer is left out, and the village access tables are converted to Parquet at build time) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
 ```bash
 cp .env.example .env            # put your own token(s) in .env; never commit it
 docker compose up --build       # http://localhost:8080 (REST) and http://localhost:8080/mcp
@@ -285,9 +288,9 @@ Without cloning the repository, run a published release image (linux/amd64, abou
 ```bash
 docker run -p 8080:8080 --read-only --tmpfs /tmp \
   -e GIS4LOGISTICS_MCP_API_KEYS=me:<a-long-random-token> -e GIS4LOGISTICS_MCP_REQUIRE_AUTH=true \
-  ghcr.io/subhams07/gisindia4logistics:2.6.1      # or :2.6 / :latest
+  ghcr.io/subhams07/gisindia4logistics:latest      # or a release's version number
 ```
-The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (tags `2.6.1`, `2.6`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
+The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (the version, its `major.minor`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
 
 `docker-compose.yml` applies Cloud Run-like limits: a read-only root filesystem, `/tmp` in memory, 2 GiB and 2 vCPUs. Behind a TLS-inspecting proxy, pass its CA bundle as a build secret: `docker build --secret id=extra_ca,src=/path/to/ca.pem .`
 
@@ -324,20 +327,18 @@ GIS4LOGISTICS_MCP_TOKEN=<token> python scripts/audit/smoke_mcp_http.py http://lo
 | `/api/v1/hubs/rail/stations` | `GET` | `search`, `zone`, `category` | Query 8,697 railway stations |
 | `/api/v1/hubs/rail/dfc` | `GET` | — | 3 DFC corridors & 54 junction yards |
 | `/api/v1/hubs/roads/toll-plazas` | `GET` | `state`, `nh_number` | Query 1,585 toll plazas |
-| `/api/v1/route/highway` | `POST` | `origin`, `destination`, `vehicle_type` | Legacy strategic highway routing & modelled toll heuristic |
-| `/api/v1/route/highway/plan` | `POST` | Strict location references, vehicle, geometry controls | Canonical route geometry, quality and provenance; no toll fields |
+| `/api/v1/route/highway` | `POST` | `origin`, `destination` (location references), `vehicle_type`, `geometry_detail` | Highway route, toll estimate, quality and provenance |
 | `/api/v1/simulate/freight-cost` | `POST` | `origin_district`, `custom_parameters` | Intermodal freight cost optimization |
 | `/api/v1/simulate/port-gravity` | `POST` | `alpha`, `beta`, `custom_port_capacities` | National port hinterland gravity capture |
 
-**Errors.** Every REST error has the same body: `{"detail": {"status": 404, "code": "not_found", "message": "..."}}`, with `candidates` added for an ambiguous location (409). Codes: `invalid_request` and the domain codes (`invalid_location`, `location_not_found`, `ambiguous_location`, `route_not_available`, `data_integrity`, `unsupported_scenario`), and for router errors `bad_request`, `not_found`, `method_not_allowed`, `invalid_request`, `data_unavailable`. Validation errors never echo the input.
+**Errors.** Every REST error has the same body: `{"detail": {"status": 404, "code": "not_found", "message": "..."}}`, with `candidates` added for an ambiguous location (409). Codes: `invalid_request` and the domain codes (`invalid_location`, `location_not_found`, `ambiguous_location`, `route_not_available`, `data_integrity`, `unsupported_scenario`), and for service errors `bad_request`, `not_found`, `method_not_allowed`, `invalid_request`, `data_unavailable`. Validation errors never echo the input.
 
 **Labels.** States use the LGD spellings ("Andaman and Nicobar Islands", "Jammu and Kashmir", "Dadra and Nagar Haveli and Daman and Diu"); spelling variants such as "Orissa" or "Andaman & Nicobar" are accepted. Major ports use the names in `data/logistics_hubs/ports.csv` (e.g. "Jawaharlal Nehru Port (JNPT/Navi Mumbai)"); the earlier gravity labels "Jawaharlal Nehru Port (JNPT)" and "Syama Prasad Mookerjee Port (Kolkata/Haldia)" are still accepted in requests. `/api/v1/simulate/port-gravity`, `gis.simulate_port_catchment(...)` and the MCP tool all take `custom_port_capacities` (MT by port name).
 
 **Fields.** `/admin/states` and `/admin/districts` return `state_code` (LGD). Districts also return `area_sqkm` (equal-area ESRI:102028) and `subdistrict_count`. `/admin/villages` returns the latitude/longitude of the point distances are measured from, and `/hubs/rail/stations` returns the NSG `category` whenever the community roster has the station.
 
-This table describes existing public entrypoints, not a completed decision workbench. SDK `get_district(name_or_code)` returns a dictionary, not an object with attribute access. SDK `find_nearest(latitude, longitude, top_k=3)` returns category-keyed results and has no `facility_types` argument. Highway SDK results use the legacy dictionary envelope shown in section 4.2.
+SDK `get_district(name_or_code)` returns a dictionary, not an object with attribute access. SDK `find_nearest(latitude, longitude, top_k=3)` returns category-keyed results and has no `facility_types` argument.
 
-Public highway routing is implemented for review; the [stabilization plan](archive/stabilization_plan.md) records its current acceptance gate. Other Phase 1 schemas and `docs/contracts/` examples do not prove implemented corridor decisions, district comparison, matched official toll tariffs or PDF/XLSX export. Producer unification, toll matching, corridor workflow and secure exports require separate verification gates.
 
 ---
 
@@ -397,13 +398,12 @@ Every tool has a display title and annotations (all read-only except the two map
 18. `gis_get_freight_statistics`: annual rail loading, major-port throughput and road-length series.
 
 **Routes**
-19. `gis_plan_highway_route`: canonical highway route with quality warnings, provenance and optional geometry.
+19. `gis_plan_highway_route`: highway route between coordinates, districts or hubs, with a distance-based toll estimate (one plaza per 65 km, not a tariff), quality warnings, provenance and optional geometry.
 20. `gis_route_toll_plazas`: the route plus the OpenStreetMap toll plazas within `buffer_m` (25-500 m, default 200) of it, in order, each at the modelled vehicle-class rate (the Phase 1 `TollSummary` contract; not NHAI tariffs). OSM often maps one plaza as several points; points within 1.5 km along the route count once (`also_matched`).
 21. `gis_distance_matrix`: drive time, road distance and straight-line distance for up to 10 x 10 origin-destination pairs (at most 50), with the nearest origin per destination; a pair that cannot be routed carries its own error.
-22. `gis_highway_route_and_tolls`: coordinate route with a distance-based toll estimate (one plaza per 65 km), not verified FASTag/NHAI tariffs.
 
 **Sources**
-23. `gis_get_dataset_info`: catalogue entries (source, licence, vintage, resolution, quality status).
+22. `gis_get_dataset_info`: catalogue entries (source, licence, vintage, resolution, quality status).
 
 Locations in route tools are objects: `{"type": "district", "district": "Pune", "state": "Maharashtra"}` (or `"district_code": 490`), `{"type": "hub", "hub_type": "port", "name": "JNPT"}` (or `"code": "INNSA"`), or `{"type": "coordinate", "latitude": 18.52, "longitude": 73.86}`.
 

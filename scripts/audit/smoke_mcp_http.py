@@ -36,8 +36,8 @@ def opener_for(base_url: str):
 
 CALLS = [
     ("gis_get_district_scorecard", {"district_name_or_code": "Pune"}, "text"),
-    ("gis_highway_route_and_tolls",
-     {"origin_lat": 18.52, "origin_lon": 73.86, "dest_lat": 21.15, "dest_lon": 79.09}, "text"),
+    ("gis_plan_highway_route", {"origin": {"type": "coordinate", "latitude": 18.52, "longitude": 73.86},
+                                "destination": {"type": "coordinate", "latitude": 21.15, "longitude": 79.09}}, "text"),
     ("gis_get_subdistrict_profile", {"sub_district_code": "05330N001"}, "text"),
     ("gis_get_freight_statistics", {"series": "port", "fy": "2023-24", "limit": 3}, "text"),
     ("gis_plot_villages_map", {"state": "Sikkim", "district": "Gangtok"}, "image"),
@@ -90,7 +90,8 @@ def main() -> int:
           f"{took:.2f}s {reply and reply['result']['serverInfo']}")
     check("initialized notification (202)", post({"jsonrpc": "2.0", "method": "notifications/initialized"})[0] == 202)
     status, reply, took = post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-    check("tools/list", status == 200 and len(reply["result"]["tools"]) >= 23, f"{took:.3f}s")
+    listed = {tool["name"] for tool in reply["result"]["tools"]} if status == 200 else set()
+    check("tools/list", {name for name, _, _ in CALLS} <= listed, f"{took:.3f}s {len(listed)} tools")
     status, reply, took = post({"jsonrpc": "2.0", "id": 2, "method": "resources/read",
                                 "params": {"uri": "gis4l://version"}})
     contents = ((reply or {}).get("result") or {}).get("contents") or [{}]

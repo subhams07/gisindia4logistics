@@ -24,7 +24,7 @@ def roots(tmp_path):
         (root / "aliases/location_aliases.yaml").write_text(yaml.safe_dump({
             "Trade": {"type": "port", "canonical_name": root.name}}), encoding="utf-8")
         (root / "version_manifest.json").write_text(json.dumps({
-            "data_version": root.name, "api_version": "1.0.0", "model_version": "test",
+            "data_version": root.name, "model_version": "test",
             "datasets": {"national_highway_network": {"vintage": root.name}}}), encoding="utf-8")
         rows = [dict(district="Example", state="Odisha", district_code=1)]
         gpd.GeoDataFrame(rows, geometry=[Point(lon, 20)], crs=4326).to_file(
@@ -105,7 +105,7 @@ def test_malformed_manifest_never_claims_repo_vintage(tmp_path, body):
     assert meta.road_network_vintage is None
 
 
-@pytest.mark.parametrize("field", ["data_version", "api_version", "model_version"])
+@pytest.mark.parametrize("field", ["data_version", "model_version"])
 @pytest.mark.parametrize("value", [None, True, 2026.10, ["2026.08"], {}, "", "  "])
 def test_invalid_manifest_version_scalars_degrade_without_invented_evidence(tmp_path, field, value):
     path = tmp_path / "version_manifest.json"

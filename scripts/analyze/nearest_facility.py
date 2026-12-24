@@ -12,9 +12,8 @@ village files: SoI village files carry an older district-code scheme and
 legacy-font names, so each village's representative point is assigned to the
 same-state district polygon it falls in (see ``assign_current_districts``).
 
-This is the repo's first *analysis* output (vs data cataloguing). Catchment
-thresholds default to 25 km; tune per use case. Road-network travel time is a
-future upgrade (see AGENTS.md backlog).
+Catchment thresholds default to 25 km; tune per use case. Drive times on the
+highway network are a separate analysis (nh_travel_matrix.py).
 
 Usage:
     python scripts/analyze/nearest_facility.py --state Haryana
@@ -35,6 +34,7 @@ import shapely
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
 from standardize import DATA_DIR, national_highways_only  # noqa: E402
+from village_files import village_file  # noqa: E402
 
 ANALYSIS_DIR = DATA_DIR / "analysis"
 DISTRICTS_PATH = DATA_DIR / "administrative" / "india_districts_lgd.parquet"
@@ -64,17 +64,6 @@ FACILITY_SOURCES = {
     "toll_plaza": DATA_DIR / "roads" / "toll_plazas.csv",
 }
 
-STATE_FILE_MAP = {
-    "andaman and nicobar islands": "andaman_and_nicobar_islands",
-    "dadra and nagar haveli and daman and diu": "dadra_and_nagar_haveli_and_daman_and_diu",
-    "madhya pradesh": "madhya_pradesh", "uttar pradesh": "uttar_pradesh",
-    "tamil nadu": "tamil_nadu", "west bengal": "west_bengal",
-    "andhra pradesh": "andhra_pradesh",
-    "arunachal pradesh": "arunachal_pradesh",
-    "himachal pradesh": "himachal_pradesh",
-    "jammu and kashmir": "jammu_and_kashmir",
-}
-
 _ROADS_CACHE: gpd.GeoDataFrame | None = None
 
 
@@ -82,16 +71,6 @@ def clean_text(values):
     """Collapse line breaks and repeated spaces in source text (some SoI names and
     codes carry embedded CR/LF, which breaks CSV readers and joins); None stays None."""
     return [" ".join(v.split()) if isinstance(v, str) else v for v in values]
-
-
-def villages_geojson_path(state: str):
-    """Path to the state's SoI village file, or None."""
-    s = state.lower().replace(" ", "_")
-    s = STATE_FILE_MAP.get(state.lower(), s)
-    p = DATA_DIR / "administrative" / "villages" / f"{s}_soi_villages.geojson"
-    if p.exists():
-        return p
-    return None
 
 
 def assign_current_districts(units: gpd.GeoDataFrame, state: str,
@@ -215,8 +194,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--state", help="one state, or omit with --all")
     ap.add_argument("--all", action="store_true",
-                    help="run for every state/UT (villages where available, "
-                         "district centroids for the 9 states without village data)")
+                    help="run for every state/UT")
     ap.add_argument("--district", help="restrict analysis to one district")
     ap.add_argument("--facilities", default=",".join(FACILITY_SOURCES),
                     help=f"comma list from: {','.join(FACILITY_SOURCES)}")
@@ -281,24 +259,11 @@ def run_one(state: str, args) -> None:
 
     print(f"Loading villages for {args.state} ...")
     districts = gpd.read_parquet(DISTRICTS_PATH)
-    vpath = villages_geojson_path(args.state)
-    if vpath is not None:
-        villages = gpd.read_file(vpath)
-        unit = "village"
-        assigned = assign_current_districts(villages, args.state, districts)
-    else:
-        # no SoI village file (9 border/NE states) — fall back to district
-        # centroids so every state has coverage; unit marked in outputs
-        villages = districts[districts["state"].str.lower() == args.state.lower()].copy()
-        if not len(villages):
-            raise SystemExit(f"No village file and no districts for {args.state}")
-        assigned = pd.DataFrame({"district": villages["district"],
-                                 "district_code": villages["district_code"],
-                                 "district_assignment": "district_centroid"})
-        villages = villages.rename(columns={"district_code": "village_code"})
-        villages["village"] = villages["district"]
-        unit = "district_centroid"
-        print(f"  no village data for {args.state} — using district centroids")
+    vpath = village_file(args.state)
+    if not vpath.exists():
+        raise SystemExit(f"No village file for {args.state}: {vpath}")
+    villages = gpd.read_parquet(vpath)
+    assigned = assign_current_districts(villages, args.state, districts)
     if args.district:
         keep = (assigned["district"].str.lower() == args.district.lower()).values
         villages, assigned = villages[keep], assigned[keep]
@@ -320,7 +285,7 @@ def run_one(state: str, args) -> None:
         "district": assigned["district"].values,
         "district_code": assigned["district_code"].astype("Int64").values,
         "village_code": clean_text(villages["village_code"].values),
-        "unit": unit,
+        "unit": "village",
         "district_assignment": assigned["district_assignment"].values,
         # the village file's own (older SoI scheme) district identity, kept for provenance
         "source_district": clean_text(villages["district"].values) if "district" in villages else None,

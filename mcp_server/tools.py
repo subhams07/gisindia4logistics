@@ -20,12 +20,11 @@ from server.models.schemas import (
     FreightCostSimulationRequest,
     FreightCostSimulationResponse,
     PortGravitySimulationRequest,
-    RouteRequest,
 )
-from server.routers.admin import canonical_state, get_district_scorecard, validate_village_map_paths
-from server.routers.hubs import get_nearest_hubs
-from server.services.routing_facade import legacy_highway_route, plan_highway_route
-from server.routers.simulation import simulate_freight_cost, simulate_port_gravity
+from server.services.districts import canonical_state, get_district_scorecard, validate_village_map_paths
+from server.services.facilities import get_nearest_hubs
+from server.services.freight import simulate_freight_cost, simulate_port_gravity
+from server.services.routing_facade import plan_highway_route
 from server.services.serialization import serialize_result, serialize_nearest_facilities
 
 
@@ -175,30 +174,11 @@ def tool_find_nearest_facilities(latitude: float, longitude: float, top_k: int =
     return serialize_nearest_facilities(result)
 
 
-def tool_highway_route_and_tolls(
-    origin_lat: float, origin_lon: float,
-    dest_lat: float, dest_lon: float,
-    vehicle_type: str = "MAV_20T"
-) -> dict[str, Any]:
-    """
-    Calculates commercial highway driving route metrics: total road distance in km,
-    driving hours and modelled distance-based toll counts/outlay. Counts are not
-    encountered plazas; vehicle rates are not official FASTag tariffs.
-    """
-    req = RouteRequest.model_validate({
-        "origin": [origin_lat, origin_lon],
-        "destination": [dest_lat, dest_lon],
-        "vehicle_type": vehicle_type,
-    }, strict=True)
-    res = legacy_highway_route(req=req, store=_get_store())
-    return serialize_tool_result(res)
-
-
 def tool_plan_highway_route(
     origin: dict[str, Any], destination: dict[str, Any], vehicle_type: str = "MAV_20T",
     include_route_geometry: bool = True, geometry_detail: str = "none",
 ) -> dict[str, Any]:
-    """Canonical strategic route with quality/provenance, without toll claims."""
+    """Highway route between coordinates, districts or hubs, with a distance-based toll estimate and quality."""
     request = HighwayRoutePlanRequest.model_validate({
         "origin": _canonical_location(origin), "destination": _canonical_location(destination),
         "vehicle_type": vehicle_type,
@@ -228,7 +208,7 @@ def _cap_route_geometry(result: dict[str, Any]) -> dict[str, Any]:
     return {**result, "route_geometry": {**geometry, "coordinates": capped},
             "route_geometry_note": (f"Simplified from {len(coords):,} to {len(capped):,} points "
                                     f"(tolerance {tolerance:g} degrees) to fit an assistant's context; "
-                                    "the REST endpoint POST /api/v1/route/highway/plan returns the full line.")}
+                                    "the REST endpoint POST /api/v1/route/highway returns the full line.")}
 
 
 def tool_simulate_port_catchment(alpha: float = 0.85, beta: float = 1.65,

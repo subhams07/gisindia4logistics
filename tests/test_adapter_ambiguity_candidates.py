@@ -6,12 +6,11 @@ import sys
 
 import pandas as pd
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from server.routers.admin import unique_district_row
+from server.services.districts import _unique_district_row as unique_district_row
 from server.services.error_contract import route_error_contract
-from server.services.exceptions import AmbiguousLocationError
+from server.services.exceptions import AmbiguousError, AmbiguousLocationError
 
 
 @pytest.mark.parametrize(('codes', 'dtype', 'expected'), [
@@ -28,13 +27,11 @@ def test_ambiguity_codes_normalized_after_record_conversion(codes, dtype, expect
         'unrelated': ['private'] * len(codes),
     })
     before = rows.copy(deep=True)
-    with pytest.raises(HTTPException) as caught:
+    with pytest.raises(AmbiguousError) as caught:
         unique_district_row(rows)
     assert caught.value.status_code == 409
-    detail = caught.value.detail
-    assert set(detail) == {'message', 'candidates'}
-    assert detail['message'] == 'Ambiguous district data; specify state or correct duplicate records'
-    records = detail['candidates']
+    assert str(caught.value) == 'Ambiguous district data; specify state or correct duplicate records'
+    records = caught.value.candidates
     assert records == [
         {'state': f'State {i}', 'district': 'Bilaspur', 'district_code': code}
         for i, code in enumerate(expected)
@@ -55,10 +52,10 @@ def test_malformed_ambiguity_codes_are_not_legitimized(code):
         'district': ['Bilaspur', 'Bilaspur'],
         'district_code': pd.Series([code, 30], dtype=object),
     })
-    with pytest.raises(HTTPException) as caught:
+    with pytest.raises(AmbiguousError) as caught:
         unique_district_row(rows)
     assert caught.value.status_code == 409
-    records = caught.value.detail['candidates']
+    records = caught.value.candidates
     assert type(records[0]['district_code']) is type(code)
     assert records[0]['district_code'] == code
     assert records[1] == {'state': 'Valid state', 'district': 'Bilaspur', 'district_code': 30}
@@ -108,6 +105,6 @@ def test_committed_cli_ambiguity_is_safe(tmp_path, shared_graph_cache):
         'district', 'Bilaspur'], env=env, capture_output=True, text=True, timeout=180)
     assert result.returncode == 2
     assert result.stdout == ''
-    assert 'error: Location is ambiguous; supply distinguishing identifiers.' in result.stderr
+    assert 'error: Ambiguous district data; specify state or correct duplicate records' in result.stderr
     assert 'Traceback' not in result.stderr
     assert 'C:/secret' not in result.stderr

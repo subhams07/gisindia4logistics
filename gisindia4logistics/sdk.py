@@ -6,27 +6,23 @@ High-level typed Python SDK for GISIndia4Logistics.
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple, Union
 
-from fastapi import HTTPException
 from pydantic import BaseModel
+
 from server.models.phase1 import HighwayRoutePlanRequest, LocationReference
 from server.services import routing_facade
-from server.services.error_contract import domain_error_from_status, route_error_contract
-from server.services.exceptions import AmbiguousLocationError
 from server.services.serialization import serialize_result, serialize_nearest_facilities
 
 from server.dependencies import DataStore
-from server.routers.admin import canonical_state, get_district_scorecard, validate_village_map_paths
-
-from server.routers.hubs import get_nearest_hubs
+from server.services.districts import canonical_state, get_district_scorecard, validate_village_map_paths
+from server.services.facilities import get_nearest_hubs
+from server.services.freight import simulate_freight_cost, simulate_port_gravity
 from server.models.schemas import (
     FreightCostSimulationRequest,
     FreightCostSimulationResponse,
     CostParametersOverride,
     NearestFacilitiesRequest,
-    RouteRequest,
     PortGravitySimulationRequest,
 )
-from server.routers.simulation import simulate_freight_cost, simulate_port_gravity
 from scripts.analyze import plot_villages as _village_maps
 from server.config import settings
 from gisindia4logistics.data_root import DataNotFoundError, require_data_root  # noqa: F401 (re-exported)
@@ -43,28 +39,6 @@ def get_data_store() -> DataStore:
     return DataStore.get_instance()
 
 
-def _to_dict(obj: Any) -> Any:
-    if hasattr(obj, "model_dump"):
-        return obj.model_dump(mode="json")
-    if isinstance(obj, dict):
-        return {k: _to_dict(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_to_dict(x) for x in obj]
-    return obj
-
-
-def _domain_call(function, *args, **kwargs):
-    """Bridge legacy HTTP-only functions without exposing their details."""
-    try:
-        return function(*args, **kwargs)
-    except HTTPException as exc:
-        error = domain_error_from_status(exc.status_code)
-        if isinstance(error, AmbiguousLocationError) and isinstance(exc.detail, dict):
-            candidate_error = AmbiguousLocationError("", candidates=exc.detail.get("candidates"))
-            error.candidates = route_error_contract(candidate_error)["candidates"]
-        raise error from None
-
-
 def get_district(district_name_or_code: Union[str, int], *, state: str | None = None) -> Dict[str, Any]:
     """
     Get full logistics and demographic indicators for any Indian district (1-780).
@@ -74,49 +48,40 @@ def get_district(district_name_or_code: Union[str, int], *, state: str | None = 
         >>> print(dist["nearest_highway_km"], dist["nearest_port"]["name"])
     """
     store = get_data_store()
-    return _domain_call(get_district_scorecard, code_or_name=str(district_name_or_code), store=store, state=state)
+    return get_district_scorecard(str(district_name_or_code), store, state)
 
 
-def route_highway(
-    origin: Tuple[float, float],
-    destination: Tuple[float, float],
-    vehicle_type: str = "MAV_20T"
-) -> Dict[str, Any]:
-    """
-    Calculate strategic National Highway shortest-path route, transit hours,
-    and distance-based heuristic toll costs, not official FASTag tariffs.
-    
-    Example:
-        >>> route = gis.route_highway(origin=(18.5204, 73.8567), destination=(18.9500, 72.9500))
-        >>> print(route["distance_km"], route["drive_time_formatted"], route["estimated_toll_cost_inr"])
-    """
-    req = RouteRequest.model_validate({
-        "origin": list(origin) if isinstance(origin, tuple) else origin,
-        "destination": list(destination) if isinstance(destination, tuple) else destination,
-        "vehicle_type": vehicle_type,
-    }, strict=True)
-    _ensure_data()
-    return routing_facade.legacy_highway_route(req)
+def _location(value: Any) -> Any:
+    """A (latitude, longitude) pair as a coordinate reference; references as plain Python values."""
+    if isinstance(value, BaseModel):
+        # Extract Python values before instance validators can trust mutated fields.
+        return value.model_dump(mode="python", warnings=False)
+    if isinstance(value, (tuple, list)) and len(value) == 2:
+        return {"type": "coordinate", "latitude": value[0], "longitude": value[1]}
+    return value
 
 
 def plan_highway_route(
-    origin: dict[str, Any] | LocationReference,
-    destination: dict[str, Any] | LocationReference,
+    origin: Tuple[float, float] | dict[str, Any] | LocationReference,
+    destination: Tuple[float, float] | dict[str, Any] | LocationReference,
     vehicle_type: str = "MAV_20T",
     *,
     include_route_geometry: bool = True,
     geometry_detail: str = "none",
 ) -> Dict[str, Any]:
-    """Return a strict JSON route; the facade revalidates nested mutable inputs.
-
-    Either geometry suppression control wins; no official tolls are implied.
     """
-    # Extract Python values before instance validators can trust mutated fields
-    # or call .strip() on a mutated hub name. Do not coerce through JSON mode.
+    Strategic National Highway route: distance, drive time, toll estimate and quality.
+
+    Each end is a (latitude, longitude) pair or a reference to a coordinate, district or
+    hub. ``toll_estimate`` is modelled from the distance, not official FASTag tariffs.
+    ``geometry_detail`` "simplified" or "full" adds the route line.
+
+    Example:
+        >>> route = gis.plan_highway_route((18.5204, 73.8567), {"type": "hub", "hub_type": "port", "name": "JNPT"})
+        >>> print(route["distance_km"], route["drive_time_formatted"], route["toll_estimate"]["cost_inr"])
+    """
     request = HighwayRoutePlanRequest(
-        origin=origin.model_dump(mode="python", warnings=False) if isinstance(origin, BaseModel) else origin,
-        destination=destination.model_dump(mode="python", warnings=False) if isinstance(destination, BaseModel) else destination,
-        vehicle_type=vehicle_type,
+        origin=_location(origin), destination=_location(destination), vehicle_type=vehicle_type,
         include_route_geometry=include_route_geometry, geometry_detail=geometry_detail,
     )
     _ensure_data()
@@ -197,7 +162,7 @@ def calculate_freight_cost(
         custom_parameters=params
     )
     store = get_data_store()
-    res = _domain_call(simulate_freight_cost, req=req, store=store)
+    res = simulate_freight_cost(req, store)
     return FreightCostSimulationResponse.model_validate(res).model_dump(mode="json")
 
 
@@ -216,10 +181,7 @@ def find_nearest(
     """
     query = NearestFacilitiesRequest(latitude=latitude, longitude=longitude, top_k=top_k)
     store = get_data_store()
-    return serialize_nearest_facilities(_domain_call(
-        get_nearest_hubs, latitude=query.latitude, longitude=query.longitude,
-        top_k=query.top_k, store=store,
-    ))
+    return serialize_nearest_facilities(get_nearest_hubs(query.latitude, query.longitude, query.top_k, store))
 
 
 def simulate_port_catchment(
@@ -237,8 +199,7 @@ def simulate_port_catchment(
     """
     req = PortGravitySimulationRequest(alpha=alpha, beta=beta, custom_port_capacities=custom_port_capacities)
     store = get_data_store()
-    res = _domain_call(simulate_port_gravity, req=req, store=store)
-    return [_to_dict(item) for item in res]
+    return simulate_port_gravity(req, store)
 
 
 def plot_villages(
@@ -273,7 +234,7 @@ def plot_villages(
     _village_maps.village_map_paths(state, district, metric, output_format, settings.OUTPUT_PATH / "maps", output_path)
     _village_maps.validate_metric(metric)
     _ensure_data()
-    state = _domain_call(canonical_state, state)
-    _domain_call(validate_village_map_paths, _village_maps.DATA_DIR, state)
+    state = canonical_state(state)
+    validate_village_map_paths(_village_maps.DATA_DIR, state)
     return _village_maps.render_village_map(state, district, metric, output_format,
                                             output_dir=settings.OUTPUT_PATH / "maps", output_path=output_path)

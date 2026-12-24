@@ -1,179 +1,100 @@
-"""Validated multi-file publication with backups and verified rollback.
+"""Compare a staged Stage 4 run with the published one, audit it, then copy it to data/analysis.
 
-Individual replacements become visible through os.replace, without fsync or
-power-loss durability. Readers can see a mixed generation during publication.
-The manifest is replaced last. This is not a dataset transaction.
+    python -m scripts.analyze.stage4_publication <stage>/analysis --compare-only
+    python -m scripts.analyze.stage4_publication <stage>/analysis
+
+Read the comparison before publishing: a road change can make some districts slower. The previous run stays in git.
 """
 from __future__ import annotations
 
-import json
+import argparse
 import os
 from pathlib import Path
 import shutil
-import tempfile
+import sys
 
-from scripts.analyze.producer_io import sha256_file
+import pandas as pd
 
-ARTIFACT_NAMES = (
-    "nh_district_travel_time_summary.csv",
-    "nh_district_travel_time_summary.parquet",
-    "nh_district_port_matrix.csv",
-    "district_freight_modal_split.csv",
-    "district_port_hinterland_catchment.csv",
-    "major_ports_isochrones.geojson",
-    "mmlp_isochrones.geojson",
-)
-PUBLICATION_NAMES = (*ARTIFACT_NAMES, "producer_limitations.json", "producer_manifest.json")
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from scripts.analyze.producer_io import MANIFEST_FILENAME, sha256_file
+from scripts.analyze.producer_manifest import REQUIRED_ARTIFACTS, validate_manifest
+from scripts.audit import stage4_checks
 
-class PublicationError(RuntimeError):
-    """Publication failed; consult the persisted receipt for rollback status."""
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SUMMARY, _, MATRIX, FREIGHT, HINTERLAND, *ISOCHRONES = REQUIRED_ARTIFACTS
+KEY = ["state", "district"]
 
 
-def _replace_copy(source, target):
-    fd, name = tempfile.mkstemp(dir=target.parent, prefix="." + target.name + ".")
-    os.close(fd)
-    temporary = Path(name)
-    try:
-        shutil.copyfile(source, temporary)
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
+def _paired(new, old):
+    """Rows of two district tables side by side (suffixes _new, _old), districts in both only."""
+    return new.merge(old, on=KEY, suffixes=("_new", "_old"))
 
 
-def _receipt(path, receipt):
-    # Receipts live only in the dedicated backup folder, not the dataset.
-    content = json.dumps(receipt, indent=2, allow_nan=False) + "\n"
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".")
-    os.close(fd)
-    temporary = Path(name)
-    try:
-        temporary.write_text(content, encoding="utf-8")
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+def compare_runs(new_dir, old_dir) -> list[str]:
+    """What a new run changes for users, one line per finding."""
+    new_dir, old_dir = Path(new_dir), Path(old_dir)
+    changed = [name for name in REQUIRED_ARTIFACTS
+               if not (old_dir / name).exists() or sha256_file(new_dir / name) != sha256_file(old_dir / name)]
+    if not changed:
+        return ["all seven outputs are identical to the published run"]
+    lines = ["changed files: " + ", ".join(changed)]
+    for name in (SUMMARY, MATRIX):
+        if name not in changed or not (old_dir / name).exists():
+            continue
+        new, old = pd.read_csv(new_dir / name), pd.read_csv(old_dir / name)
+        pairs = _paired(new, old)
+        if len(pairs) != len(new) or len(new) != len(old):
+            lines.append(f"{name}: {len(old)} districts before, {len(new)} now, {len(pairs)} in both")
+        for column in [c for c in new if "drive" in c and "hours" in c and c in old]:
+            delta = pairs[f"{column}_new"] - pairs[f"{column}_old"]
+            lost = int((pairs[f"{column}_new"].isna() & pairs[f"{column}_old"].notna()).sum())
+            slower, faster = delta > 0.05, delta < -0.05
+            if lost or slower.any() or faster.any():
+                worst = f"; most slower: {pairs.loc[delta.idxmax(), 'district']} +{delta.max():.1f} h" if slower.any() else ""
+                lines.append(f"{column}: {int(slower.sum())} slower, {int(faster.sum())} faster, {lost} lost{worst}")
+    for name, column in ((FREIGHT, "optimal_mode"), (HINTERLAND, "primary_port")):
+        if name in changed and (old_dir / name).exists():
+            pairs = _paired(pd.read_csv(new_dir / name, keep_default_na=False), pd.read_csv(old_dir / name, keep_default_na=False))
+            moved = pairs[pairs[f"{column}_new"] != pairs[f"{column}_old"]]
+            lines.append(f"{column}: {len(moved)} districts changed" + (", e.g. " + ", ".join(moved.district.head(5)) if len(moved) else ""))
+    return lines
 
 
-def promote_staged_outputs(stage_dir, target_dir, backup_dir, *, validate):
-    """Require a successful validator before any target mutation.
+def publish(stage_dir, target_dir, *, source_root, cache_dir) -> None:
+    """Copy a run that passes every Stage 4 check over the published one, manifest last."""
+    stage, target, failed = Path(stage_dir), Path(target_dir), []
 
-    ``validate`` receives the analysis directory and returns a list of issues.
-    The caller must supply all semantic/source/consumer validation, not just
-    schema checks. Existing backup directories are never reused. No caller or
-    concurrent process may mutate either generation during this operation.
-    """
-    stage, target, backup = (Path(value).resolve() for value in (stage_dir, target_dir, backup_dir))
-    roots = (stage, target, backup)
-    if any(a == b or a.is_relative_to(b) or b.is_relative_to(a)
-           for i, a in enumerate(roots) for b in roots[i + 1:]):
-        raise ValueError("Stage, target and backup roots must be disjoint")
-    if not callable(validate):
-        raise ValueError("A validation callback is required")
-    if backup.exists():
-        raise ValueError("Backup directory already exists")
-    for name in PUBLICATION_NAMES:
-        path = stage / name
-        if not path.is_file() or path.is_symlink():
-            raise ValueError("Incomplete or unsafe staging generation")
-        existing = target / name
-        if existing.is_symlink() or (existing.exists() and not existing.is_file()):
-            raise ValueError("Unsafe existing publication target")
-    initial_stage = {name: sha256_file(stage / name) for name in PUBLICATION_NAMES}
-    issues = validate(stage)
-    if not isinstance(issues, list) or issues:
-        raise ValueError("Staged validation did not succeed")
-    if any(sha256_file(stage / name) != initial_stage[name] for name in PUBLICATION_NAMES):
-        raise ValueError("Staging generation changed during validation")
-    prior = {name: sha256_file(target / name) if (target / name).exists() else None
-             for name in PUBLICATION_NAMES}
-    journal = {"status": "backing_up", "prior_hashes": prior,
-               "staged_hashes": initial_stage, "published": [], "attempting": None,
-               "rollback_errors": [],
-               "atomic_dataset_transaction": False}
-    receipt_path = backup / "publication_receipt.json"
-    backup.mkdir(parents=True, exist_ok=False)
-    # Complete and verify every backup before creating or changing targets.
-    try:
-        _receipt(receipt_path, journal)
-        for name, previous_hash in prior.items():
-            if previous_hash is not None:
-                journal["attempting"] = name
-                _receipt(receipt_path, journal)
-                shutil.copyfile(target / name, backup / name)
-                if sha256_file(backup / name) != previous_hash:
-                    raise PublicationError("Backup verification failed before publication")
-        journal.update(status="backed_up", attempting=None)
-        _receipt(receipt_path, journal)
-    except BaseException as error:
-        journal.update(status="not_published", attempting=None)
-        receipt_error = False
-        try:
-            _receipt(receipt_path, journal)
-        except BaseException:
-            receipt_error = True
-        if not isinstance(error, Exception):
-            raise
-        suffix = "; receipt unavailable" if receipt_error else ""
-        raise PublicationError("Backup failed; not_published" + suffix) from error
-    try:
-        journal["status"] = "publishing"
-        _receipt(receipt_path, journal)
-        target.mkdir(parents=True, exist_ok=True)
-        for name in PUBLICATION_NAMES:
-            if sha256_file(stage / name) != initial_stage[name]:
-                raise PublicationError("Staging generation changed during publication")
-            journal["attempting"] = name
-            _receipt(receipt_path, journal)
-            _replace_copy(stage / name, target / name)
-            if sha256_file(target / name) != initial_stage[name]:
-                raise PublicationError("Published file failed hash verification")
-            journal["published"].append(name)
-            journal["attempting"] = None
-            _receipt(receipt_path, journal)
-        if any(sha256_file(target / name) != initial_stage[name] for name in PUBLICATION_NAMES):
-            raise PublicationError("Published generation failed final hash verification")
-        journal["status"] = "published"
-        _receipt(receipt_path, journal)
-        return journal
-    except BaseException as error:
-        journal.update(status="rolling_back", attempting=None)
-        try:
-            _receipt(receipt_path, journal)
-        except BaseException:
-            pass  # Receipt availability must never prevent restoration.
-        # Restore the entire prior generation, not merely files replaced so far.
-        # Withdraw the new manifest first; skip already-correct locked files.
-        for name, previous_hash in reversed(list(prior.items())):
-            path = target / name
-            try:
-                actual = sha256_file(path) if path.exists() else None
-                if actual != previous_hash:
-                    if previous_hash is None:
-                        path.unlink(missing_ok=True)
-                    else:
-                        if sha256_file(backup / name) != previous_hash:
-                            raise PublicationError("Backup changed before rollback")
-                        _replace_copy(backup / name, path)
-                actual = sha256_file(path) if path.exists() else None
-                if actual != previous_hash:
-                    raise PublicationError("Rollback hash verification failed")
-            except BaseException:
-                # A copy can raise after replacement (e.g. temp cleanup). Judge
-                # restoration by observed content, not the copy return alone.
-                try:
-                    actual = sha256_file(path) if path.exists() else None
-                    if actual != previous_hash:
-                        journal["rollback_errors"].append(name)
-                except BaseException:
-                    journal["rollback_errors"].append(name)
-        journal["rollback_errors"].sort(key=PUBLICATION_NAMES.index)
-        journal["status"] = "rollback_incomplete" if journal["rollback_errors"] else "restored"
-        receipt_error = False
-        try:
-            _receipt(receipt_path, journal)
-        except BaseException:
-            receipt_error = True
-        if not isinstance(error, Exception):
-            raise
-        suffix = "; receipt unavailable" if receipt_error else ""
-        raise PublicationError("Publication failed; " + journal["status"] + suffix) from error
+    def check(dataset, name, severity, ok, detail=""):
+        if not ok and severity == "FAIL":
+            failed.append(f"{dataset}: {name} ({detail})")
+    stage4_checks.run(check, source_root, stage, cache_dir)
+    if failed:
+        raise ValueError("The staged run is not publishable: " + "; ".join(failed))
+    target.mkdir(parents=True, exist_ok=True)
+    for name in (*REQUIRED_ARTIFACTS, MANIFEST_FILENAME):
+        temporary = target / f".{name}.new"
+        shutil.copyfile(stage / name, temporary)
+        os.replace(temporary, target / name)
+    issues = validate_manifest(target, source_root=source_root, code_root=REPO_ROOT)
+    if issues:
+        raise ValueError("Published files do not match the staged run: " + "; ".join(issues))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("stage", type=Path)
+    parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "data")
+    parser.add_argument("--cache-dir", type=Path, default=REPO_ROOT / "outputs" / "cache", help="highway-graph cache")
+    parser.add_argument("--compare-only", action="store_true")
+    args = parser.parse_args(argv)
+    target = args.data_dir / "analysis"
+    print("\n".join(compare_runs(args.stage, target)))
+    if not args.compare_only:
+        publish(args.stage, target, source_root=args.data_dir, cache_dir=args.cache_dir)
+        print(f"published to {target}")
+
+
+if __name__ == "__main__":
+    main()

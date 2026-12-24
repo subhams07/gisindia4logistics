@@ -40,7 +40,7 @@ All datasets in this repository follow these conventions.
   - `village_code` — the Survey of India village code (LGD) where available
   - In the village files every code column is text (as the source pads them,
     e.g. `"055"`, `"05614"`), and `state` is the LGD state name on every row
-    (`scripts/clean/normalize_village_properties.py`; the audit enforces both).
+    (`scripts/clean/village_files.py`; the audit enforces both).
     A value that is not available is null, never the text `NA` or `Null`.
     Read the village access CSVs with
     `scripts/analyze/village_access_io.read_village_access_csv`, or with
@@ -140,7 +140,8 @@ To provide both human-readable inspectability and high-throughput analytical que
 1. **Human & Web Tier (`.geojson`, `.csv`)**:
    - Small administrative boundaries, points of interest, and demo outputs are stored in standard GeoJSON and CSV for direct browser/Leaflet rendering, `jq`/`curl` inspectability, and Git line diffs.
 2. **Analytical & Big Data Tier (`.parquet`)**:
-   - Heavy spatial datasets (142k National Highway segments, 658k village polygons, 6.6k subdistricts) are exported to **OGC GeoParquet** with Snappy compression using `scripts/clean/export_geoparquet.py`.
+   - The 658k village polygons are stored only as **GeoParquet** (zstd), written by `scripts/clean/village_files.py`.
+   - The other heavy spatial datasets (the National Highway network, 6.6k sub-districts) have a GeoParquet copy next to their GeoJSON or GeoPackage, exported with `scripts/clean/export_geoparquet.py`.
    - GeoParquet delivers **65%–80% smaller file sizes** and **10× faster load speeds** with column and bounding box predicate pushdown.
 
 ### Python GeoParquet Usage:
@@ -152,6 +153,9 @@ nh_gdf = gpd.read_parquet("data/roads/india_nh_network.parquet")
 
 # Direct reading of state village boundaries
 villages_gdf = gpd.read_parquet("data/administrative/villages_parquet/haryana_soi_villages.parquet")
+
+# A GeoJSON copy, for tools that do not read GeoParquet
+villages_gdf.to_file("haryana_villages.geojson")
 ```
 
 ## Metadata

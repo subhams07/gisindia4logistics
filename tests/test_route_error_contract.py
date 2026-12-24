@@ -5,10 +5,11 @@ import pytest
 from pydantic import ValidationError
 
 from server.models.phase1 import HighwayRoutePlanRequest
-from server.services.error_contract import domain_error_from_status, route_error_contract
+from server.services.error_contract import http_error_contract, route_error_contract
 from server.services.exceptions import (
     AmbiguousLocationError, InvalidLocationError, RouteNotAvailableError,
     LocationNotFoundError, DataIntegrityError, UnsupportedScenarioError,
+    AmbiguousError, DataUnavailableError, InvalidRequestError, NotFoundError, ServiceError,
 )
 from server.services.serialization import serialize_nearest_facilities
 
@@ -67,12 +68,19 @@ def test_invalid_candidate_fails_closed(candidate):
     json.dumps(result, allow_nan=False)
 
 
-@pytest.mark.parametrize("status,cls", [(409, AmbiguousLocationError), (422, InvalidLocationError),
-                                        (400, InvalidLocationError), (404, LocationNotFoundError),
-                                        (503, DataIntegrityError), (500, RuntimeError)])
-def test_bridge(status, cls):
-    error = domain_error_from_status(status)
-    assert isinstance(error, cls)
+@pytest.mark.parametrize("cls,domain,status,code", [
+    (NotFoundError, LocationNotFoundError, 404, "not_found"),
+    (AmbiguousError, AmbiguousLocationError, 409, "ambiguous_location"),
+    (InvalidRequestError, InvalidLocationError, 422, "invalid_request"),
+    (DataUnavailableError, DataIntegrityError, 503, "data_unavailable")])
+def test_service_errors_are_domain_errors_with_a_message_for_rest(cls, domain, status, code):
+    error = cls("Written for the caller")
+    assert isinstance(error, domain) and isinstance(error, ServiceError)
+    assert http_error_contract(error.status_code, str(error)) == {
+        "status": status, "code": code, "message": "Written for the caller"}
+    # Where messages stay fixed (MCP), the domain type decides.
+    assert route_error_contract(error)["status"] == status
+    assert "Written" not in route_error_contract(error)["message"]
 
 
 def test_nearest_policy():

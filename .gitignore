@@ -13,9 +13,8 @@ outputs/
 # session artifacts
 .zcode/
 
-# SoI raw zips stay local; standardized village GeoJSONs are committed
+# SoI raw zips stay local; the standardized village files are committed
 data/raw/soi_villages/
-data/administrative/villages/worker*.log
 data/cache/
 docs/audit_report_fast.md
 

@@ -6,14 +6,17 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scripts.analyze import freight_cost_core as core
 from scripts.analyze import intermodal_cost_engine as engine
+from server.error_handlers import install_error_handlers
 from server.dependencies import get_data_store
 from server.models.schemas import CostParametersOverride, FreightCostSimulationRequest
 from server.routers import simulation
+from server.services import freight
+from server.services.exceptions import InvalidRequestError
 
 
 ROW = {
@@ -33,6 +36,7 @@ COLUMNS = ["state", "district", "district_code", "pop_2011", "is_island", "targe
 def interfaces():
     store = SimpleNamespace(travel_time_df=pd.DataFrame([ROW]), port_matrix_df=None)
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(simulation.router)
     app.dependency_overrides[get_data_store] = lambda: store
     with TestClient(app, raise_server_exceptions=False) as client:
@@ -60,13 +64,13 @@ def batch(tmp_path, monkeypatch):
 
 
 def live(frame, **kwargs):
-    return simulation.simulate_freight_cost(FreightCostSimulationRequest(
+    return freight.simulate_freight_cost(FreightCostSimulationRequest(
         origin_district_code=521, **kwargs), SimpleNamespace(travel_time_df=frame, port_matrix_df=None))
 
 
 def expected(unit, shipment, state, payload):
     def breakdown(mode, total):
-        return simulation.ModalCostBreakdown(cost_per_ton_inr=round(mode.cost_per_ton_inr, 1),
+        return freight.ModalCostBreakdown(cost_per_ton_inr=round(mode.cost_per_ton_inr, 1),
             total_shipment_cost_inr=round(total, 1), transit_time_hours=round(mode.transit_time_hours, 1))
     return dict(origin_district="Synthetic", state=state, target_port="Synthetic Port",
         road_distance_km=round(unit.road.distance_km, 1), road=breakdown(unit.road, shipment.road),
@@ -257,8 +261,8 @@ def test_mutated_typed_request_revalidated_before_source(nested):
         req.custom_parameters.__dict__["truck_payload_tons"] = 0.
     else:
         req.__dict__["payload_tons"] = -1.
-    with pytest.raises(HTTPException) as exc:
-        simulation.simulate_freight_cost(req, SimpleNamespace(travel_time_df=None))
+    with pytest.raises(InvalidRequestError) as exc:
+        freight.simulate_freight_cost(req, SimpleNamespace(travel_time_df=None))
     assert exc.value.status_code == 422
 
 

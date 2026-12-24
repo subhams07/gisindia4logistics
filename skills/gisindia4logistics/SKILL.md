@@ -28,7 +28,7 @@ where things are, how far and how long, which district or port is better, and wh
 | Which port for a district; who a port serves | `gis_get_port_options`; `gis_get_facility_catchment` |
 | Lists of facilities (ICDs in Gujarat, toll plazas on NH48, NSG2 stations) | `gis_list_facilities` |
 | Facilities near a point | `gis_find_nearest_facilities` |
-| A route, its time and its toll plazas | `gis_route_toll_plazas` (or `gis_plan_highway_route` for geometry) |
+| A route, its time and its toll plazas | `gis_route_toll_plazas` (or `gis_plan_highway_route` for a quick estimate or the route line) |
 | Closest of several origins to several destinations | `gis_distance_matrix` |
 | Road vs rail vs DFC cost to a port | `gis_calculate_intermodal_freight_cost` |
 | Port hinterland shares under other assumptions | `gis_simulate_port_catchment` |

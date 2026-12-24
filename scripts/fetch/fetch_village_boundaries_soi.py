@@ -20,7 +20,6 @@ Mizoram, Nagaland) are NOT published on the SoI page.
 
 Usage:
     python scripts/fetch/fetch_village_boundaries_soi.py --state Sikkim
-    python scripts/fetch/fetch_village_boundaries_soi.py --state Maharashtra --district Pune
     python scripts/fetch/fetch_village_boundaries_soi.py --list
 """
 from __future__ import annotations
@@ -34,7 +33,8 @@ import zipfile
 import geopandas as gpd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
-from standardize import DATA_DIR, http_session, write_geojson  # noqa: E402
+from standardize import DATA_DIR, http_session  # noqa: E402
+from village_files import write_village_file  # noqa: E402
 
 BASE = "https://surveyofindia.gov.in/documents"
 
@@ -168,7 +168,6 @@ def robust_prep(geom, tol: float):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--state", help="state name as used in this repo (e.g. 'Sikkim')")
-    ap.add_argument("--district", help="optionally filter to one district")
     ap.add_argument("--simplify", type=float, default=0.0005, metavar="TOL",
                     help="geometry simplification tolerance in degrees (default 0.0005 ~ 50 m; 0 disables)")
     ap.add_argument("--list", action="store_true", help="list states published by SoI")
@@ -185,12 +184,6 @@ def main() -> None:
     slug = slug_for(args.state)
     state_name = STATE_ZIPS[slug]
     gdf = load_standardized(fetch(slug))
-    if args.district:
-        gdf = gdf[gdf["district"].str.lower() == args.district.strip().lower()]
-        label = args.district.strip().lower().replace(" ", "_")
-    else:
-        label = state_name.lower().replace(" ", "_")
-
     gdf.geometry = gdf.geometry.map(lambda g: robust_prep(g, args.simplify))
     # a handful of source rows carry zero-area/empty geometry (e.g. Dhaond in
     # MP's Burhanpur) — drop and report rather than write nulls
@@ -208,13 +201,7 @@ def main() -> None:
     print(f"null village codes: {gdf.village_code.isna().sum()} | "
           f"valid geometries: {gdf.geometry.is_valid.all()}")
 
-    out_dir = DATA_DIR / "administrative" / "villages"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{label}_soi_villages.geojson"
-    fc = __import__("json").loads(gdf.to_json())
-    fc["name"] = f"{label}_soi_villages"
-    fc["attribution"] = "Village boundaries: Survey of India, Government of India"
-    write_geojson(path, fc)
+    path = write_village_file(gdf, state_name, "Village boundaries: Survey of India, Government of India")
     print(f"Wrote {path} ({path.stat().st_size/1e6:.1f} MB)")
 
 

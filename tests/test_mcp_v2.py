@@ -49,7 +49,7 @@ def test_initialize_advertises_resources_prompts_and_instructions():
 
 def test_every_tool_has_a_title_and_matching_annotations():
     tools = rpc("tools/list")["result"]["tools"]
-    assert len(tools) == 23
+    assert len(tools) == 22
     for tool in tools:
         assert tool["title"] and tool["annotations"]["title"] == tool["title"]
         assert tool["inputSchema"]["additionalProperties"] is False

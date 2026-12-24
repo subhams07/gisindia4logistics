@@ -4,7 +4,7 @@ Pydantic data validation schemas for GIS4Logistics API.
 """
 
 import math
-from typing import List, Optional, Dict, Any, Union, Literal
+from typing import Any, Dict, Optional, Union
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
 
@@ -111,45 +111,6 @@ class NearestFacilitiesRequest(BaseModel):
     latitude: float = Field(..., ge=-90, le=90, description="Latitude of query location")
     longitude: float = Field(..., ge=-180, le=180, description="Longitude of query location")
     top_k: int = Field(3, ge=1, le=10, description="Number of nearest facilities per category")
-
-
-# --- Routing Schemas ---
-class RouteRequest(BaseModel):
-    model_config = ConfigDict(validate_assignment=True)
-    origin: List[float] = Field(..., description="[latitude, longitude] of origin point", min_length=2, max_length=2)
-    destination: List[float] = Field(..., description="[latitude, longitude] of destination point", min_length=2, max_length=2)
-    vehicle_type: Literal["LMV", "LCV", "2_AXLE_TRUCK", "MAV_20T", "7_AXLE_OVERSIZED"] = Field(
-        "MAV_20T",
-        description="Vehicle type: LMV, LCV, 2_AXLE_TRUCK, MAV_20T, 7_AXLE_OVERSIZED",
-    )
-
-    @field_validator("origin", "destination")
-    @classmethod
-    def validate_coordinate_pair(cls, value: List[float]) -> List[float]:
-        latitude, longitude = value
-        if not all(math.isfinite(float(item)) for item in value):
-            raise ValueError("coordinates must be finite numbers")
-        if not -90.0 <= latitude <= 90.0:
-            raise ValueError("latitude must be between -90 and 90")
-        if not -180.0 <= longitude <= 180.0:
-            raise ValueError("longitude must be between -180 and 180")
-        return value
-
-
-class RouteResponse(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False)
-    distance_km: float
-    drive_time_hours: float
-    drive_time_formatted: str
-    tolls_encountered_count: int
-    estimated_toll_cost_inr: float
-    toll_estimation_method: str
-    routing_scope: str
-    origin_snapped: List[float]
-    destination_snapped: List[float]
-    # Dict diagnostics avoid the phase1 -> schemas CostParametersOverride cycle.
-    route_quality: Optional[Dict[str, Any]] = None
-    metadata: Optional[Dict[str, Any]] = None
 
 
 # --- Simulation Schemas ---

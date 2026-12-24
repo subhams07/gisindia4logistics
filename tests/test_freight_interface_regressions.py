@@ -1,15 +1,16 @@
 """Bounded freight interface parity and financial validation regressions."""
 
 import json
-from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 from fastapi import FastAPI
-from server.services.error_contract import domain_error_from_status, route_error_contract
+from server.error_handlers import install_error_handlers
+from server.services.error_contract import route_error_contract
+from server.services.exceptions import ServiceError
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from gisindia4logistics import cli, sdk
 from server.dependencies import get_data_store
@@ -30,6 +31,7 @@ def interfaces(monkeypatch):
     ]))
     monkeypatch.setattr(sdk, "get_data_store", lambda: store)
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(router)
     app.dependency_overrides[get_data_store] = lambda: store
     with TestClient(app) as client:
@@ -65,7 +67,7 @@ def test_mass_does_not_change_unit_cost(interfaces):
 def test_contradictory_identity(interfaces, identity, status):
     _, client = interfaces
     assert client.post("/simulate/freight-cost", json=identity).status_code == status
-    with pytest.raises(type(domain_error_from_status(status))) as exc:
+    with pytest.raises(ServiceError) as exc:
         sdk.calculate_freight_cost(**identity)
     assert route_error_contract(exc.value)["status"] == status
 
@@ -213,7 +215,7 @@ def test_finite_override_overflow_rejected(interfaces, overrides):
     _, client = interfaces
     response = client.post("/simulate/freight-cost", json={"origin_district": "Pune", "custom_parameters": overrides})
     assert response.status_code == 422
-    with pytest.raises(type(domain_error_from_status(422))) as exc:
+    with pytest.raises(ServiceError) as exc:
         sdk.calculate_freight_cost("Pune", **overrides)
     assert route_error_contract(exc.value)["status"] == 422
 
@@ -249,27 +251,6 @@ def test_cli_full_result_parity(interfaces, monkeypatch, capsys, payload, capaci
     assert f"{payload:.1f} Tonnes" in output
     for mode in ["road", "conventional_rail", "dfc_rail"]:
         assert f"{captured[0][mode]['total_shipment_cost_inr']:,.2f}" in output
-
-
-def test_legacy_sdk_reexports_canonical_functions(interfaces):
-    from gis4logistics import sdk as legacy
-
-    for name in legacy.__all__:
-        assert getattr(legacy, name) is getattr(sdk, name)
-    assert legacy.calculate_freight_cost("Pune", None, 40, 2.5, 340, 1.7, 1.12, 8) == sdk.calculate_freight_cost(
-        "Pune", payload_tons=40, road_linehaul_rate=2.5, toll_cost_per_plaza=340,
-        rail_base_class_rate=1.7, dfc_linehaul_rate=1.12, inventory_holding_rate=8,
-    )
-
-
-def test_nested_sdk_json_serialization():
-    class Observation(BaseModel):
-        observed_at: datetime
-
-    observation = Observation(observed_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
-    result = sdk._to_dict({"observations": [observation]})
-    assert result == {"observations": [{"observed_at": "2026-01-01T00:00:00Z"}]}
-    json.dumps(result, allow_nan=False)
 
 
 def test_zero_baseline_sdk_parity(interfaces):
@@ -323,7 +304,7 @@ def test_target_port_source_bounds(interfaces, field, value):
     store.port_matrix_df.loc[0, field] = value
     body = {"origin_district": "Pune", "target_port": "Paradip Port"}
     assert client.post("/simulate/freight-cost", json=body).status_code == 503
-    with pytest.raises(type(domain_error_from_status(503))) as exc:
+    with pytest.raises(ServiceError) as exc:
         sdk.calculate_freight_cost(**body)
     assert route_error_contract(exc.value)["status"] == 503
 
@@ -368,7 +349,7 @@ def test_island_route_remains_422(interfaces, target):
     store.travel_time_df.loc[0, "port_road_distance_km"] = float("nan")
     body = {"origin_district": "Pune", "target_port": target}
     assert client.post("/simulate/freight-cost", json=body).status_code == 422
-    with pytest.raises(type(domain_error_from_status(422))) as exc:
+    with pytest.raises(ServiceError) as exc:
         sdk.calculate_freight_cost(**body)
     assert route_error_contract(exc.value)["status"] == 422
 

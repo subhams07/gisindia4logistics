@@ -4,6 +4,45 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-24
+
+Simplification release: the same data and models with one way to do each thing. `data/` shrinks from 1.1 GB to 480 MB, a shallow clone downloads about 190 MB instead of 330 MB, and there are about 11,500 fewer lines of code and tests. The major version is for the removed duplicates listed below.
+
+Stage 4 run `linux-2026-12-24-run18`: all seven outputs are byte-identical to run17. Data version stays `2026.12`.
+
+### Breaking changes
+| Removed or changed | Use instead |
+|---|---|
+| REST `POST /route/highway` with `[lat, lon]` pairs and `estimated_toll_cost_inr` | The same path takes typed locations (`{"type": "coordinate", "latitude": .., "longitude": ..}`, a district or a hub) and returns the route contract of the former `/route/highway/plan`, with tolls in `toll_estimate` (`plaza_count`, `cost_inr`, `method`) |
+| REST `POST /route/highway/plan` | `POST /route/highway` |
+| SDK `route_highway((lat, lon), (lat, lon))` | `plan_highway_route`, which now also takes `(lat, lon)` pairs |
+| CLI `route-plan`, `--no-geometry` | `route --json`, with `--geometry simplified` or `full` for the line |
+| MCP `gis_highway_route_and_tolls` (23 tools become 22) | `gis_plan_highway_route`, which now includes the toll estimate |
+| Village polygons as GeoJSON (`data/administrative/villages/*.geojson`) | The same data in `data/administrative/villages_parquet/` (GeoPandas, DuckDB, QGIS) |
+| The `gis4logistics` alias package and command | `gisindia4logistics` |
+| `data/analysis/producer_limitations.json` | `limitations` in `producer_manifest.json` (now schema 2: hashes of outputs, inputs and code, graph, configuration) |
+| `audit_all.py --national`, `--require-manifest`, `--analysis-dir` | `audit_all.py`: there is one full audit |
+| `fetch_village_boundaries_soi.py --district` | Filter the state file |
+
+Errors from the SDK and CLI now carry the service's own message (for example, which argument is ambiguous) instead of a generic one per error class.
+
+### Changed
+- **One service layer.** District, facility, freight and routing logic lives in `server/services/`; REST, SDK, CLI and MCP translate arguments and errors only. 428 REST requests and 346 SDK and MCP calls gave the same answers before and after, apart from the removed operations, the toll estimate added to the route answer and one text label.
+- **The data pipeline is independent of the server.** Producers import nothing from `server/`, and the version is written only in `gisindia4logistics/__init__.py`, so a release or a server edit no longer needs a 25-minute Stage 4 rerun.
+- **Village polygons only as GeoParquet** with zstd compression: 84 MB instead of 175 MB, geometry and attributes unchanged, attribution in the file metadata.
+- **Smaller verification for the seven Stage 4 outputs** (`scripts/audit/stage4_checks.py`). About 4,700 lines of code and 8,300 lines of tests became about 1,900 and 420. A rule is one result that names the rows breaking it, instead of one result per row, so the audit runs 652 checks instead of 5,551 (the sections outside Stage 4 keep the same number) in under 2 minutes instead of 14. It now checks the nearest facility's straight-line distance for all 780 districts, and recomputes 24 districts and all 32 catchments on the highway graph (12 districts and 4 hubs before). Tests corrupt the outputs in 31 ways; each must fail a named check.
+- `stage4_publication.py` prints what a new run changes for users (districts slower, faster, new port or freight mode), audits the run and only then copies it to `data/analysis/`.
+- `docs/audit_report.md` is written without column padding (57 KB instead of 7.5 MB, most of it from the shorter list).
+- The server image is 495 MB compressed (577 MB in 2.6.1) and 1.71 GB on disk (1.96 GB).
+- The MCP tool-selection evaluation was rerun on the 22 tools: a mid-size and a small model both picked the right tool for 28 of 28 questions, and every call ran ([`docs/review/mcp_tool_eval_2026-12.md`](docs/review/mcp_tool_eval_2026-12.md)).
+
+### Removed
+- Request and response models for a corridor planner and reports that were never built; `mapclassify` and `tabulate` from the requirements.
+- Finished plans, handoff notes and drift reports from `docs/` (in the git history up to `v2.6.1`). `AGENTS.md` is ordered by topic and holds only rules that apply; the phase-by-phase history is in `docs/build_log.md`.
+
+### Fixed
+- `catalog.yaml` said in five places that Stage 4 had not been rerun for the November station, terminal and toll refresh (it was, in 2.0.0), and gave a mean freight saving of 27.3% (24.0% since the 2.4.0 road network).
+
 ## [2.6.1] - 2026-12-22
 
 Fix release: village maps small enough for Claude Desktop, and README figures and images that match the data.

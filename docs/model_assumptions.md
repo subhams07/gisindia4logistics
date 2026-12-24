@@ -10,11 +10,11 @@ They do not calculate road distance, border crossing feasibility, ferry access, 
 
 ## 2. National Highway routing
 
-The route engine is a strategic accessibility model built from the committed National Highway network.
+The route engine is a strategic accessibility model built from the committed highway layer: National Highways and National Expressways, plus `gap_fill` rows of other real roads that join the network and shorten its longest detours.
 
 Current assumptions:
 
-- network geometry is projected to EPSG:7755;
+- network geometry is projected to EPSG:7755; edge lengths are WGS84 geodesic;
 - modeled speeds are 90 km/h for motorway, 70 km/h for trunk, 55 km/h for primary, and 50 km/h for unclassified fallback edges;
 - nearby disconnected nodes may be bridged at up to 350 m and modeled at 35 km/h;
 - real network edges take precedence over synthetic bridges;
@@ -23,7 +23,9 @@ Current assumptions:
 - returned route distance sums the selected graph-path edge lengths plus feeder access;
 - one-way restrictions, turn restrictions, live traffic, height/weight limits, closures, ferries, and local-road navigation are not modeled.
 
-Toll count is currently estimated from average 65 km spacing. It is not calculated by intersecting the route with official toll-plaza records. The API returns a `toll_estimation_method` field to make this explicit.
+The modelled toll figure of a route is an estimate from average 65 km spacing, not a count of plazas on the route; the answer names the method. The MCP tool `gis_route_toll_plazas` instead matches the OpenStreetMap toll plazas along the route. Both price a plaza at modelled rates, not official tariffs.
+
+The entry and exit nodes are the nearest compatible ones, chosen before the path is computed. A slightly farther node can therefore give a much shorter route: from New Delhi station to Jaipur the nearest node once gave 379 km where another gave 289 km. Do not read the result as the best door-to-door route.
 
 Appropriate use: national and regional accessibility comparison, high-level logistics scenarios, and analytical screening.
 
@@ -48,13 +50,23 @@ Defaults are scenario parameters, not market quotations. Users should override t
 
 The current Huff/Reilly-inspired endpoint computes utility from port throughput capacity and drive-time friction. It then assigns each district to the port with the highest utility.
 
+The parameters (α 0.85 on capacity, β 1.65 on drive time) are **uncalibrated**: the repository has no observed district-to-port cargo flows, and fitting them to port throughput would be circular. The ranking depends almost entirely on the ratio α/β. This table counts the districts (of 781, October 2026) whose primary port differs from the 0.85/1.65 result:
+
+| α \ β | 1.0 | 1.5 | 1.65 | 2.0 | 2.5 |
+|---|---|---|---|---|---|
+| 0.50 | 2 | 79 | 112 | 158 | 168 |
+| 0.85 | 84 | 17 | **0** | 29 | 72 |
+| 1.00 | 105 | 54 | 35 | 2 | 35 |
+| 1.20 | 134 | 73 | 60 | 28 | 12 |
+| 1.50 | 190 | 105 | 92 | 65 | 28 |
+
 Despite the `market_share` field name retained for API compatibility, this is a winner-take-all district assignment—not a fractional probability allocation. Results should be described as assigned hinterland share unless the implementation is upgraded to normalized probabilistic shares.
 
 ## 5. Population and accessibility
 
 Current-district population fields combine official Census 2011 values with documented allocations for post-2011 administrative geography. Consult `data/demographic/district_population_estimates.csv` for the method and flags attached to each district.
 
-Village accessibility tables generally use projected straight-line distance unless a field explicitly identifies NH graph road distance or drive time.
+Village accessibility tables use WGS84 geodesic straight-line distance unless a field explicitly identifies NH graph road distance or drive time.
 
 ## 6. Boundary and source limitations
 

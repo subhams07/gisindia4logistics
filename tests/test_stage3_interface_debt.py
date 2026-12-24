@@ -7,15 +7,18 @@ from types import SimpleNamespace
 import geopandas as gpd
 import pandas as pd
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter, ValidationError
 from shapely.geometry import Point
 
 from mcp_server import tools
+from server.error_handlers import install_error_handlers
 from server.dependencies import get_data_store
 from server.models.schemas import FreightCostSimulationResponse, PortMarketShareItem
 from server.routers import simulation
+from server.services import freight
+from server.services.exceptions import ServiceError
 
 
 @pytest.fixture
@@ -23,7 +26,7 @@ def interfaces(monkeypatch):
     row = {"district_code": 521, "district": "Pune", "state": "Maharashtra",
            "nearest_port_name": "JNPT", "port_road_distance_km": 150.0,
            "port_drive_time_hours": 3.0}
-    cols = list(simulation.PORT_MATRIX_DATA)
+    cols = list(freight.PORT_MATRIX_DATA)
     matrix = pd.DataFrame([
         {"state": "Maharashtra", "district": "Pune", "district_code": 521, cols[0]: 5.0, cols[1]: 10.0},
         {"state": "Maharashtra", "district": "Raigad", "district_code": 522, cols[0]: 10.0, cols[1]: 5.0},
@@ -36,6 +39,7 @@ def interfaces(monkeypatch):
                                                        "pop_2011": [100000, 200000, 300000]}))
     monkeypatch.setattr(tools, "store", store)
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(simulation.router)
     app.dependency_overrides[get_data_store] = lambda: store
     with TestClient(app, raise_server_exceptions=False) as client:
@@ -61,11 +65,11 @@ def test_gravity_ordinary_zero_defaults_and_full_mcp_parity(interfaces, alpha, b
     assert tools.tool_simulate_port_catchment(alpha=alpha, beta=beta) == result
     a = 0.85 if alpha is None else alpha
     b = 1.65 if beta is None else beta
-    counts = dict.fromkeys((name for name, _ in simulation.PORT_MATRIX_DATA.values()), 0)
+    counts = dict.fromkeys((name for name, _ in freight.PORT_MATRIX_DATA.values()), 0)
     populations = dict.fromkeys(counts, 0)
     for _, row in store.port_matrix_df.iterrows():
         utility = {name: cap ** a / ((row[col] / 5) ** b)
-                   for col, (name, cap) in simulation.PORT_MATRIX_DATA.items()
+                   for col, (name, cap) in freight.PORT_MATRIX_DATA.items()
                    if col in row and pd.notna(row[col]) and row[col] > 0}
         if utility:
             winner = max(utility, key=utility.get)
@@ -95,7 +99,7 @@ def test_representable_extreme_capacity_and_zero_beta_remain_supported(interface
 
 def test_custom_capacity_exact_tie_keeps_first_port_order(interfaces):
     store, client = interfaces
-    cols = list(simulation.PORT_MATRIX_DATA)
+    cols = list(freight.PORT_MATRIX_DATA)
     store.port_matrix_df[cols[1]] = store.port_matrix_df[cols[0]]
     response = client.post("/simulate/port-gravity", json={"alpha": 2, "beta": 2,
         "custom_port_capacities": {"Paradip Port": 100, "Deendayal Port (Kandla)": 100}})
@@ -120,18 +124,18 @@ def test_unknown_capacity_key_is_422_even_without_matrix_column(interfaces):
 def test_rest_mcp_gravity_exponent_validation(interfaces, field, value):
     _, client = interfaces
     assert client.post("/simulate/port-gravity", json={field: value}).status_code == 422
-    with pytest.raises((HTTPException, ValidationError)):
+    with pytest.raises(ValidationError):
         tools.tool_simulate_port_catchment(**{field: value})
 
 
 @pytest.mark.parametrize("value", [float("inf"), -1, "bad", 1e-308, 1e308])
 def test_stored_gravity_time_range_is_503_rest_and_mcp(interfaces, value):
     store, client = interfaces
-    col = next(iter(simulation.PORT_MATRIX_DATA))
+    col = next(iter(freight.PORT_MATRIX_DATA))
     store.port_matrix_df[col] = pd.Series([value, 5.0, None], dtype=object)
     response = client.post("/simulate/port-gravity", json={"beta": 10})
     assert response.status_code == 503, response.text
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ServiceError) as exc:
         tools.tool_simulate_port_catchment(beta=10)
     assert exc.value.status_code == 503
 
@@ -141,7 +145,7 @@ def test_stored_gravity_population_nonfinite_is_503(interfaces, value):
     store, client = interfaces
     store.districts_df["pop_2011"] = pd.Series([value, 200000, 300000], dtype=object)
     assert client.post("/simulate/port-gravity", json={}).status_code == 503
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ServiceError) as exc:
         tools.tool_simulate_port_catchment()
     assert exc.value.status_code == 503
 
@@ -152,7 +156,7 @@ def test_missing_gravity_population_source_is_503_rest_and_mcp(interfaces, colum
     store.districts_df = None if columns is None else store.districts_df[columns]
     response = client.post("/simulate/port-gravity", json={})
     assert response.status_code == 503, response.text
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ServiceError) as exc:
         tools.tool_simulate_port_catchment()
     assert exc.value.status_code == 503
 
@@ -168,7 +172,7 @@ def test_freight_required_source_text_by_explicit_code_is_503(interfaces, field,
     response = client.post("/simulate/freight-cost", json={"origin_district_code": 521})
     assert response.status_code == 503, response.text
     assert "521" not in response.text
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ServiceError) as exc:
         tools.tool_calculate_intermodal_freight_cost(origin_district_code=521)
     assert exc.value.status_code == 503
 
@@ -190,18 +194,18 @@ def map_data(tmp_path, monkeypatch):
     matplotlib.use("Agg")
     from scripts.analyze import plot_villages
     root = tmp_path / "data"
-    village_dir = root / "administrative" / "villages"
+    village_dir = root / "administrative" / "villages_parquet"
     village_dir.mkdir(parents=True)
     for state, district in [("odisha", "Cuttack"), ("delhi", "New Delhi"),
                             ("chhattisgarh", "Bilaspur"),
                             ("uttar_pradesh", "Hamirpur"), ("himachal_pradesh", "Hamirpur")]:
         gdf = gpd.GeoDataFrame({"district": [district], "village": ["Map fixture"],
                                "dist_rail_station_km": [3.0]}, geometry=[Point(77, 28)], crs="EPSG:4326")
-        gdf.to_file(village_dir / f"{state}_soi_villages.geojson", driver="GeoJSON")
+        gdf.to_parquet(village_dir / f"{state}_soi_villages.parquet")
     gpd.GeoDataFrame({"district": ["Bilaspur", "Hamirpur"], "village": ["Fixture A", "Fixture B"],
                       "dist_rail_station_km": [3.0, 4.0]},
-                     geometry=[Point(77, 28), Point(77.1, 28.1)], crs="EPSG:4326").to_file(
-                         village_dir / "himachal_pradesh_soi_villages.geojson", driver="GeoJSON")
+                     geometry=[Point(77, 28), Point(77.1, 28.1)], crs="EPSG:4326").to_parquet(
+                         village_dir / "himachal_pradesh_soi_villages.parquet")
     monkeypatch.setattr(plot_villages, "DATA_DIR", root)
     monkeypatch.setattr(tools.settings, "OUTPUT_PATH", tmp_path / "output")
     return tmp_path
@@ -238,31 +242,31 @@ def test_same_name_cross_state_map_outputs_never_overwrite(map_data, district, s
 
 @pytest.mark.parametrize("state", ["../secret", "Haryana/..", "imaginary"])
 def test_map_invalid_state_rejected_before_read(map_data, monkeypatch, state):
-    monkeypatch.setattr(gpd, "read_file", lambda *a, **k: pytest.fail("Must not read invalid state"))
-    with pytest.raises(HTTPException) as exc:
+    monkeypatch.setattr(gpd, "read_parquet", lambda *a, **k: pytest.fail("Must not read invalid state"))
+    with pytest.raises(ServiceError) as exc:
         tools.tool_plot_villages_map(state, "Bilaspur")
     assert exc.value.status_code == 422
 
 
 def test_map_metric_validation_before_read(map_data, monkeypatch):
-    monkeypatch.setattr(gpd, "read_file", lambda *a, **k: pytest.fail("Must not read invalid metric"))
+    monkeypatch.setattr(gpd, "read_parquet", lambda *a, **k: pytest.fail("Must not read invalid metric"))
     with pytest.raises(ValueError, match="Unsupported accessibility metric"):
         tools.tool_plot_villages_map("Orissa", "Cuttack", metric="../secret")
 
 
 def test_map_resolved_input_escape_rejected_before_read(map_data, monkeypatch):
-    target = map_data / "data/administrative/villages/odisha_soi_villages.geojson"
+    target = map_data / "data/administrative/villages_parquet/odisha_soi_villages.parquet"
     original = Path.resolve
 
     def escaped(path, *args, **kwargs):
-        return map_data / "private.geojson" if path == target else original(path, *args, **kwargs)
+        return map_data / "private.parquet" if path == target else original(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "resolve", escaped)
-    monkeypatch.setattr(gpd, "read_file", lambda *a, **k: pytest.fail("Must not read escaped path"))
-    with pytest.raises(HTTPException) as exc:
+    monkeypatch.setattr(gpd, "read_parquet", lambda *a, **k: pytest.fail("Must not read escaped path"))
+    with pytest.raises(ServiceError) as exc:
         tools.tool_plot_villages_map("Orissa", "Cuttack")
     assert exc.value.status_code == 422
-    assert "private" not in str(exc.value.detail)
+    assert "private" not in str(exc.value)
 
 
 @pytest.mark.parametrize("alpha,beta", [(0.85, 1.65), (0, 0), (0, 2), (2, 0), (10, 10)])
@@ -276,11 +280,11 @@ def test_committed_gravity_winner_counts_and_population_unchanged(interfaces, al
     for r in store.districts_df.itertuples():
         population[(r.state, r.district_code) if pd.notna(r.district_code) else (r.state, r.district)] = r.pop_2011
     assert sum(isinstance(k, str) for _, k in population) == 4  # Nazul, Shahdara, Mirpur, Muzaffarabad are counted
-    counts = dict.fromkeys((name for name, _ in simulation.PORT_MATRIX_DATA.values()), 0)
+    counts = dict.fromkeys((name for name, _ in freight.PORT_MATRIX_DATA.values()), 0)
     populations = dict.fromkeys(counts, 0)
     for _, row in store.port_matrix_df.iterrows():
         utility = {name: cap ** alpha / ((float(row[col]) / 5) ** beta)
-                   for col, (name, cap) in simulation.PORT_MATRIX_DATA.items()
+                   for col, (name, cap) in freight.PORT_MATRIX_DATA.items()
                    if col in row and pd.notna(row[col]) and float(row[col]) > 0}
         if utility:
             winner = max(utility, key=utility.get)
@@ -307,7 +311,7 @@ def test_freight_absent_required_route_columns_are_503(interfaces, columns):
     store.travel_time_df = store.travel_time_df.drop(columns=columns)
     response = client.post("/simulate/freight-cost", json={"origin_district_code": 521, "payload_tons": None})
     assert response.status_code == 503, response.text
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ServiceError) as exc:
         tools.tool_calculate_intermodal_freight_cost(origin_district_code=521, payload_tons=None)
     assert exc.value.status_code == 503
 

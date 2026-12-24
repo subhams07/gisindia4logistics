@@ -18,6 +18,7 @@ from server.models.phase1 import (
     ResolvedLocation,
     RoutePoint,
     RouteQuality,
+    TollEstimate,
     VehicleType,
 )
 from server.services.exceptions import DataIntegrityError, LocationNotFoundError, RouteNotAvailableError
@@ -38,6 +39,17 @@ VEHICLE_SPEED_FACTORS: dict[VehicleType, float] = {
     VehicleType.LMV: 1.0, VehicleType.LCV: 0.95, VehicleType.TRUCK_2AXLE: 0.85,
     VehicleType.MAV_20T: 0.80, VehicleType.OVERSIZED_7AXLE: 0.65,
 }
+# Modelled toll per plaza (INR) by vehicle class; not an NHAI tariff. Rates rise strictly
+# with class. LMV 120 and MAV_20T 340 are the long-standing anchors; LCV, 2-axle and
+# 7-axle follow the NHAI fee-rule ratios relative to their neighbours.
+TOLL_RATE_PER_PLAZA_INR = {"LMV": 120.0, "LCV": 195.0, "2_AXLE_TRUCK": 280.0,
+                           "MAV_20T": 340.0, "7_AXLE_OVERSIZED": 410.0}
+
+
+def estimate_tolls(distance_km: float, vehicle_type: VehicleType) -> TollEstimate:
+    """One plaza per 65 km, none under 40 km."""
+    count = max(round(distance_km / 65.0), 1) if distance_km >= 40.0 else 0
+    return TollEstimate(plaza_count=count, cost_inr=count * TOLL_RATE_PER_PLAZA_INR[VehicleType(vehicle_type).value])
 
 
 @dataclass(frozen=True)
@@ -201,7 +213,8 @@ class RoutingService:
             origin_access_distance_km=0.0 if zero else round(okm, 2),
             destination_access_distance_km=0.0 if zero else round(dkm, 2),
             network_distance_km=round(network_km, 2), origin_snapped=snapped(u),
-            destination_snapped=snapped(v), route_geometry=geometry, route_quality=quality,
+            destination_snapped=snapped(v), toll_estimate=estimate_tolls(total_km, vehicle_type),
+            route_geometry=geometry, route_quality=quality,
             metadata=self.metadata_service.get_metadata(custom_limitations=[
                 "National Highway fastest graph path after minimum compatible feeder snap-sum selection",
                 "Snap model: all nodes within 150km per endpoint; straight-line feeders, no global door-to-door optimum",

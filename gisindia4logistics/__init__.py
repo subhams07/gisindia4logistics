@@ -2,11 +2,11 @@
 GISIndia4Logistics — Open Geospatial & Multimodal Freight Intelligence Platform for India
 """
 
-__version__ = "2.6.1"
+# The only place the version is written: pyproject.toml, the API, MCP and the citation read it from here.
+__version__ = "3.0.0"
 
 __all__ = [
     "get_district",
-    "route_highway",
     "plan_highway_route",
     "calculate_freight_cost",
     "find_nearest",

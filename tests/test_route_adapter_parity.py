@@ -11,7 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from server.models.phase1 import HighwayRoutePlanRequest, VehicleType
-from server.models.schemas import RouteRequest
 from server.services import routing_facade
 from server.services.error_contract import route_error_contract
 from server.services.exceptions import (
@@ -79,7 +78,7 @@ def assert_timestamps(payloads, before, after):
 @pytest.mark.parametrize('vehicle', [v.value for v in VehicleType])
 @pytest.mark.parametrize('detail,include', [('none', True), ('full', True),
                                            ('simplified', True), ('full', False)])
-def test_rich_surfaces_reach_one_engine_and_agree(interfaces, vehicle, detail, include):
+def test_every_surface_reaches_one_engine_and_agrees(interfaces, vehicle, detail, include):
     sdk, rpc, client, store, refs = interfaces
     request = dict(origin=refs[0], destination=refs[1], vehicle_type=vehicle,
                    geometry_detail=detail, include_route_geometry=include)
@@ -92,7 +91,7 @@ def test_rich_surfaces_reach_one_engine_and_agree(interfaces, vehicle, detail, i
 
     before = datetime.now(timezone.utc)
     with patch.object(RoutingService, 'calculate_highway_route', spy):
-        response = client.post('/api/v1/route/highway/plan', json=request)
+        response = client.post('/api/v1/route/highway', json=request)
         assert response.status_code == 200, response.text
         rest = response.json()
         python = sdk.plan_highway_route(**request)
@@ -108,33 +107,10 @@ def test_rich_surfaces_reach_one_engine_and_agree(interfaces, vehicle, detail, i
     assert all(without_timestamp(value) == without_timestamp(canonical) for value in outputs)
     assert_timestamps(outputs, before, after)
     assert (rest['route_geometry'] is not None) == (include and detail != 'none')
+    assert 'not official' in rest['toll_estimate']['method']
+    assert rest['route_quality']['warnings']
     assert response.headers['X-GIS4L-Data-Version'] == rest['metadata']['data_version']
     assert response.headers['X-GIS4L-Model-Version'] == rest['metadata']['model_version']
-
-
-@pytest.mark.parametrize('vehicle', [v.value for v in VehicleType])
-def test_legacy_surfaces_keep_quality_and_labelled_heuristic(interfaces, vehicle):
-    sdk, rpc, client, store, refs = interfaces
-    origin = [refs[0]['latitude'], refs[0]['longitude']]
-    destination = [refs[1]['latitude'], refs[1]['longitude']]
-    request = dict(origin=origin, destination=destination, vehicle_type=vehicle)
-    before = datetime.now(timezone.utc)
-    response = client.post('/api/v1/route/highway', json=request)
-    assert response.status_code == 200, response.text
-    python = sdk.route_highway(**request)
-    tool = tool_call(rpc, 'gis_highway_route_and_tolls', dict(
-        origin_lat=origin[0], origin_lon=origin[1], dest_lat=destination[0],
-        dest_lon=destination[1], vehicle_type=vehicle))
-    assert not tool.get('isError', False), tool
-    mcp = json.loads(tool['content'][0]['text'])
-    canonical = routing_facade.legacy_highway_route(RouteRequest.model_validate(request), store)
-    after = datetime.now(timezone.utc)
-    outputs = [response.json(), python, mcp, canonical]
-    assert all(without_timestamp(value) == without_timestamp(canonical) for value in outputs)
-    assert_timestamps(outputs, before, after)
-    assert 'not official' in canonical['toll_estimation_method']
-    assert canonical['route_quality']['warnings']
-    assert response.headers['X-GIS4L-Data-Version'] == canonical['metadata']['data_version']
 
 
 @pytest.mark.parametrize('error_class', [AmbiguousLocationError, InvalidLocationError,
@@ -149,7 +125,7 @@ def test_domain_errors_have_same_safe_contract(interfaces, error_class):
                                  path='C:/secret/private-source.csv')]
     expected = route_error_contract(error)
     with patch.object(RoutingService, 'calculate_highway_route', side_effect=error):
-        response = client.post('/api/v1/route/highway/plan', json=request)
+        response = client.post('/api/v1/route/highway', json=request)
         assert response.status_code == expected['status']
         assert response.json()['detail'] == expected
         with pytest.raises(error_class) as caught:
@@ -175,7 +151,7 @@ def test_committed_corridor_parity_including_cli(tmp_path, monkeypatch):
                    vehicle_type='LCV', geometry_detail='simplified')
     before = datetime.now(timezone.utc)
     with TestClient(app, raise_server_exceptions=False) as client:
-        response = client.post('/api/v1/route/highway/plan', json=request)
+        response = client.post('/api/v1/route/highway', json=request)
     assert response.status_code == 200, response.text
     python = sdk.plan_highway_route(**request)
     tool = tool_call(rpc, 'gis_plan_highway_route', request)
@@ -185,7 +161,7 @@ def test_committed_corridor_parity_including_cli(tmp_path, monkeypatch):
     env['PYTHONDONTWRITEBYTECODE'] = '1'
     env['GIS4LOGISTICS_CACHE_PATH'] = os.environ.get('GIS4L_TEST_SHARED_GRAPH_CACHE') or str(tmp_path / 'cli-cache')
     env['GIS4LOGISTICS_OUTPUT_PATH'] = str(tmp_path / 'outputs')
-    command = [sys.executable, '-B', '-m', 'gisindia4logistics.cli', 'route-plan',
+    command = [sys.executable, '-B', '-m', 'gisindia4logistics.cli', 'route',
                '--origin', json.dumps(request['origin']), '--dest', json.dumps(request['destination']),
                '--vehicle', request['vehicle_type'], '--geometry', request['geometry_detail']]
     completed = subprocess.run(command, env=env, capture_output=True, text=True, timeout=180)

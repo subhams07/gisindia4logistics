@@ -1,6 +1,6 @@
 """
 server/models/phase1.py
-Frozen Domain Models and API Schemas for GISIndia4Logistics Decision Workbench (Phase 1).
+Location, route, toll and district-comparison models shared by REST, the SDK, the CLI and MCP.
 """
 
 from __future__ import annotations
@@ -8,8 +8,6 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal, Optional, List, Dict, Any, Annotated, Union
 from pydantic import BaseModel, Field, ConfigDict, model_validator
-
-from server.models.schemas import CostParametersOverride
 
 
 # ==========================================
@@ -157,6 +155,14 @@ class RouteQuality(BaseModel):
     warnings: List[str] = Field(default_factory=list, description="Diagnostic warnings regarding route feasibility")
 
 
+class TollEstimate(BaseModel):
+    """Modelled toll outlay from the route length; not the plazas on the route, not official tariffs."""
+    plaza_count: int = Field(..., ge=0, description="One plaza per 65 km (none under 40 km)")
+    cost_inr: float = Field(..., ge=0.0, description="plaza_count times the modelled rate of the vehicle class (INR)")
+    method: str = ("distance-based estimate using average 65 km toll spacing; not route-plaza intersection; "
+                   "modelled vehicle rates, not official tariffs")
+
+
 class HighwayRouteResult(BaseModel):
     """Complete strategic highway route calculation with vector geometry and diagnostics."""
     origin: ResolvedLocation
@@ -172,6 +178,8 @@ class HighwayRouteResult(BaseModel):
 
     origin_snapped: RoutePoint = Field(..., description="Coordinates of the network entry node")
     destination_snapped: RoutePoint = Field(..., description="Coordinates of the network exit node")
+
+    toll_estimate: TollEstimate = Field(..., description="Distance-based toll estimate for the vehicle class")
 
     route_geometry: Optional[Dict[str, Any]] = Field(
         None,
@@ -237,74 +245,7 @@ class TollSummary(BaseModel):
 
 
 # ==========================================
-# 5. Multimodal Corridor Planner Models
-# ==========================================
-
-class ModalCostBreakdown(BaseModel):
-    cost_per_ton_inr: float = Field(..., ge=0.0)
-    total_shipment_cost_inr: float = Field(..., ge=0.0)
-    transit_time_hours: float = Field(..., ge=0.0)
-
-
-class ModalScenario(BaseModel):
-    """Comparative scenario result for a specific transport mode."""
-    mode: Literal["road", "conventional_rail", "dfc"] = Field(..., description="Transport mode")
-    feasible: bool = Field(..., description="Whether this mode is operationally feasible for the corridor")
-    infeasibility_reason: Optional[str] = Field(None, description="Explanation if the mode is not feasible")
-
-    distance_km: Optional[float] = Field(None, ge=0.0, description="Mode-specific distance (km)")
-    transit_time_hours: Optional[float] = Field(None, ge=0.0, description="Total door-to-door transit time (hours)")
-
-    cost_per_ton_inr: Optional[float] = Field(None, ge=0.0, description="Cost per metric tonne (INR)")
-    total_shipment_cost_inr: Optional[float] = Field(None, ge=0.0, description="Total shipment expense (INR)")
-
-    first_mile_km: Optional[float] = Field(None, ge=0.0, description="First-mile road access distance (km)")
-    last_mile_km: Optional[float] = Field(None, ge=0.0, description="Last-mile road egress distance (km)")
-
-    transfer_count: int = Field(0, ge=0, description="Number of intermodal transshipment / siding transfers required")
-    assumptions: List[str] = Field(default_factory=list, description="Mode-specific operational assumptions")
-    warnings: List[str] = Field(default_factory=list)
-
-
-class CorridorPlanRequest(BaseModel):
-    """High-level corridor planning request orchestrating routing, tolls, and intermodal modal shift."""
-    origin: LocationReference = Field(..., description="Origin location reference (coordinate, district, or hub)")
-    destination: LocationReference = Field(..., description="Destination location reference (coordinate, district, or hub)")
-
-    vehicle_type: VehicleType = Field(VehicleType.MAV_20T, description="Commercial vehicle type for road leg")
-    payload_tons: float = Field(20.0, gt=0.0, le=1000.0, description="Shipment payload in metric tonnes")
-    commodity: str = Field("General Merchandise", description="Cargo commodity classification")
-
-    cost_parameters: Optional[CostParametersOverride] = Field(
-        None, description="Optional overrides for modal transport cost and operational parameters"
-    )
-
-    include_road: bool = Field(True, description="Evaluate road trucking scenario")
-    include_rail: bool = Field(True, description="Evaluate conventional rail freight scenario")
-    include_dfc: bool = Field(True, description="Evaluate Dedicated Freight Corridor scenario if corridor eligible")
-
-    include_route_geometry: bool = Field(True, description="Include GeoJSON LineString in response")
-    geometry_detail: Literal["full", "simplified", "none"] = Field("simplified", description="Level of geometry detail")
-
-
-class CorridorPlanResponse(BaseModel):
-    """Comprehensive decision-ready corridor comparison response."""
-    origin: ResolvedLocation
-    destination: ResolvedLocation
-
-    road_route: Optional[HighwayRouteResult] = Field(None, description="Highway route result if road evaluated")
-    tolls: Optional[TollSummary] = Field(None, description="Route-matched toll plaza summary")
-
-    modal_scenarios: List[ModalScenario] = Field(..., description="Comparative evaluations across transport modes")
-
-    recommended_mode: Optional[str] = Field(None, description="Recommended least-cost or optimal mode")
-    recommendation_reason: str = Field(..., description="Transparent rationale balancing cost, duration, and transfers")
-
-    metadata: ResponseMetadata
-
-
-# ==========================================
-# 6. Multi-Criteria District Comparison
+# 5. Multi-Criteria District Comparison
 # ==========================================
 
 class MetricDefinition(BaseModel):
@@ -383,20 +324,4 @@ class DistrictComparisonResponse(BaseModel):
     weights_used: Dict[str, float] = Field(..., description="Normalized metric weights applied")
     missing_value_policy: str
     cohort_size: int = Field(..., ge=2, le=50, description="Number of districts successfully compared")
-    metadata: ResponseMetadata
-
-
-# ==========================================
-# 7. Downloadable Report Models
-# ==========================================
-
-class GeneratedReport(BaseModel):
-    """Metadata detailing a generated report document ready for download."""
-    report_id: str = Field(..., description="Unique UUID identifier for the report")
-    report_type: Literal["corridor_report", "district_comparison_report"] = Field(..., description="Report document type")
-    formats_available: Dict[str, str] = Field(
-        ..., description="Map of available format ('html', 'pdf', 'xlsx') to relative download URL"
-    )
-    created_at_utc: datetime = Field(..., description="UTC creation timestamp")
-    file_size_bytes: Optional[Dict[str, int]] = Field(None, description="File sizes per format")
     metadata: ResponseMetadata

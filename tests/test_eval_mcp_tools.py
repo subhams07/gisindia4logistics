@@ -16,7 +16,7 @@ def test_heldout_cases_are_deterministic_disjoint_and_cover_all_tools():
     tool_names = {t["name"] for t in tools}
     covered = {c["expect"][0] for c in first}
     assert covered == tool_names
-    assert len(first) == len(tool_names)
+    assert len({c["id"] for c in first}) == len(first)
 
     # Disjointness from tuning district/state/port entities
     for c in first:

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest code on the default branch. Tags are `v1.0.0` (2026-08-29), `v2.0.0` (2026-11-25), `v2.1.0` (2026-12-02), `v2.2.0` (2026-12-06), `v2.3.0` (2026-12-06), `v2.4.0` (2026-12-06), `v2.5.0` (2026-12-07), `v2.6.0` (2026-12-20) and `v2.6.1` (2026-12-22); tagged and other older commits are not separately supported.
+Security fixes are applied to the latest code on the default branch and go into the next [release](https://github.com/subhams07/gisindia4logistics/releases). Older releases and commits are not supported separately.
 
 ## Reporting a vulnerability
 

@@ -15,6 +15,13 @@ from scripts.analyze import highway_pair_kernel as kernel
 from scripts.clean.graph_builder import edge_lengths_km
 
 
+def _selected_pair(selected, slot):
+    u, v, od, hd, labels = selected
+    if u[slot] < 0:
+        return None
+    return int(u[slot]), int(v[slot]), float(od[slot]), float(hd[slot]), int(labels[slot])
+
+
 def test_missing_root_does_not_fall_back(tmp_path):
     with pytest.raises(FileNotFoundError):
         matrix.build_travel_outputs(data_dir=tmp_path, cache_dir=tmp_path / 'cache')
@@ -48,7 +55,7 @@ def test_pairs_vectorized_scalar_parity():
         expected = kernel.select_compatible_pair(
             [v[0] for v in origin.values()], [v[1] for v in origin.values()],
             [v[0] for v in dest.values()], [v[1] for v in dest.values()], labels)
-        assert matrix._selected_pair(selected, i) == expected
+        assert _selected_pair(selected, i) == expected
 
 
 def test_writer_same_frame_nulls(tmp_path):
@@ -272,7 +279,7 @@ def test_inclusive_radius_sparse_ties_and_permutations():
     for o in (origin, dict(reversed(list(origin.items())))):
         for d in (dest, dict(reversed(list(dest.items())))):
             selected = matrix._compatible_hubs(o, matrix._hub_components([d]), 1)
-            assert matrix._selected_pair(selected, 0) == expected
+            assert _selected_pair(selected, 0) == expected
 
 
 def test_summary_contract_against_authoritative_headers():

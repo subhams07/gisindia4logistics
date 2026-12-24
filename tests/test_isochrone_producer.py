@@ -12,6 +12,7 @@ from shapely.geometry import LineString, MultiPoint, Point
 
 from scripts.analyze import generate_isochrones as iso
 from scripts.clean import graph_builder as builder
+from server.error_handlers import install_error_handlers
 from server.dependencies import get_data_store
 from server.routers import routing
 
@@ -76,6 +77,7 @@ def test_null_geometry_identity_roundtrip_and_both_rest(sources):
     iso.write_isochrones(ports, mmlps, ports_path=analysis / "major_ports_isochrones.geojson",
                          mmlps_path=analysis / "mmlp_isochrones.geojson")
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(routing.router)
     app.dependency_overrides[get_data_store] = lambda: SimpleNamespace(data_dir=sources[0])
     with TestClient(app, raise_server_exceptions=False) as client:
@@ -189,14 +191,13 @@ def test_far_snap_no_fabrication_and_invalid_coords(sources):
     assert ports.geometry.isna().all() and ports.reachable_node_count.eq(0).all()
 
 
-def test_cli_custom_paths_and_legacy_alias(sources, monkeypatch):
+def test_cli_custom_paths(sources, monkeypatch):
     calls = []
     monkeypatch.setattr(iso, "generate_isochrones", lambda **kw: calls.append(kw))
     iso.main(["--data-dir", str(sources[0]), "--cache-dir", str(sources[1]),
               "--output-dir", str(sources[1] / "output")])
     assert calls[0]["data_dir"] == sources[0]
     assert calls[0]["cache_dir"] == sources[1]
-    assert callable(iso.generate_hub_isochrones)
 
 
 def test_nearest_small_component_not_mainland_or_larger_component(monkeypatch):
@@ -265,7 +266,7 @@ def test_invalid_coordinate_values(coordinates):
     assert iso._coordinate(dict(longitude=coordinates[0], latitude=coordinates[1])) is None
 
 
-def test_actual_synthetic_cli_and_zero_argument_alias(sources, monkeypatch):
+def test_actual_synthetic_cli_and_zero_argument_call(sources, monkeypatch):
     destination = sources[1] / "derivatives"
     result = iso.main(["--data-dir", str(sources[0]), "--cache-dir", str(sources[1]),
                        "--output-dir", str(destination)])
@@ -273,7 +274,7 @@ def test_actual_synthetic_cli_and_zero_argument_alias(sources, monkeypatch):
     assert len(gpd.read_file(destination / "major_ports_isochrones.geojson")) == 8
     monkeypatch.setenv("GIS4LOGISTICS_DATA_PATH", str(sources[0]))
     monkeypatch.setenv("GIS4LOGISTICS_CACHE_PATH", str(sources[1]))
-    result = iso.generate_hub_isochrones()
+    result = iso.generate_isochrones()
     assert len(result[0]) == 8
 
 

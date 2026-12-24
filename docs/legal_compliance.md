@@ -66,10 +66,10 @@ distribution, plugin listings, or hosted services. The ABDB GeoJSONs embed
 "Administrative boundaries: Survey of India, Administrative Boundary Database
 (ABDB), 2024-25; district codes: Local Government Directory (lgdirectory.gov.in).
 Simplified and indicative; not an authoritative depiction of India's boundaries",
-the SoI portal village GeoJSONs embed "Village boundaries: Survey of India,
-Government of India" and the NWDP village GeoJSONs name Survey of India and the
-National Water Data Portal; the Parquet and GeoPackage copies and the DataMeet
-layers embed none. Survey of India attribution, DST 2021 Geospatial Guidelines
+the SoI portal village files name "Village boundaries: Survey of India,
+Government of India" and the NWDP village files name Survey of India and the
+National Water Data Portal (in the Parquet metadata, `attribution`); the other
+Parquet and GeoPackage files and the DataMeet layers embed none. Survey of India attribution, DST 2021 Geospatial Guidelines
 compliance, and the indicative-boundary disclaimer remain mandatory, and if SoI
 objects to any file, affected files will be removed promptly.
 
