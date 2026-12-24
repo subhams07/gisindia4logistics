@@ -12,8 +12,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from shapely.geometry import box
 
+from server.error_handlers import install_error_handlers
 from server.dependencies import DataStore, get_data_store
 from server.routers import admin, hubs
+from server.services import districts
 
 
 def _toll(name, nh):
@@ -30,6 +32,7 @@ def api():
                                      _toll("D", "NH 444"), _toll("E", None)]),
     )
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(admin.router, prefix="/api/v1")
     app.include_router(hubs.router, prefix="/api/v1")
     app.dependency_overrides[get_data_store] = lambda: store
@@ -229,11 +232,11 @@ def test_village_access_reads_are_cached_until_the_file_changes(tmp_path):
     import os
     path = tmp_path / "x_village_access.csv"
     pd.DataFrame({"district": ["A"], "v": [1]}).to_csv(path, index=False)
-    admin._read_village_access_cached.cache_clear()
-    first = admin.read_village_access(path)
+    districts._read_village_access_cached.cache_clear()
+    first = districts.read_village_access(path)
     first.loc[0, "v"] = 99  # callers get a copy; the cache is not mutated
-    assert admin.read_village_access(path).v.tolist() == [1]
-    assert admin._read_village_access_cached.cache_info().hits == 1
+    assert districts.read_village_access(path).v.tolist() == [1]
+    assert districts._read_village_access_cached.cache_info().hits == 1
     pd.DataFrame({"district": ["A"], "v": [2]}).to_csv(path, index=False)
     os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
-    assert admin.read_village_access(path).v.tolist() == [2]
+    assert districts.read_village_access(path).v.tolist() == [2]

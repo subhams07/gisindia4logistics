@@ -205,17 +205,14 @@ import gisindia4logistics as gis
 pune = gis.get_district("Pune")
 print(pune["nearest_highway_km"], pune["nearest_port"]["name"])
 
-# Strategic highway route with a modelled toll estimate (not an official tariff)
-route = gis.route_highway(origin=(18.5204, 73.8567), destination=(18.9500, 72.9500), vehicle_type="MAV_20T")
-print(route["distance_km"], route["drive_time_formatted"], route["estimated_toll_cost_inr"])
-
-# Rich route: strict location references, quality warnings, provenance, optional geometry
-plan = gis.plan_highway_route(
-    origin={"type": "district", "district_code": 490},  # Pune (LGD code)
+# Strategic highway route between coordinates, districts or hubs, with a modelled toll estimate (not a tariff)
+route = gis.plan_highway_route(
+    origin=(18.5204, 73.8567),  # or {"type": "district", "district_code": 490}
     destination={"type": "hub", "hub_type": "port", "name": "JNPT"},
-    vehicle_type="LCV", geometry_detail="simplified",
+    vehicle_type="MAV_20T",     # geometry_detail="simplified" adds the route line
 )
-print(plan["route_quality"]["warnings"])
+print(route["distance_km"], route["drive_time_formatted"], route["toll_estimate"]["cost_inr"])
+print(route["route_quality"]["warnings"])
 
 # Road vs rail vs DFC (DFC applies to origins near the corridors, e.g. Ludhiana)
 freight = gis.calculate_freight_cost(origin_district="Ludhiana", payload_tons=24.0, road_linehaul_rate=3.80)
@@ -234,7 +231,7 @@ print(ports[0]["port_name"], ports[0]["captured_districts_count"])
 
 ```bash
 gisindia4logistics route --origin 18.5204,73.8567 --dest 18.9500,72.9500 --vehicle MAV_20T
-gisindia4logistics route-plan --origin '{"type":"district","district_code":490}' --dest '{"type":"hub","hub_type":"port","name":"JNPT"}' --vehicle LCV --geometry simplified
+gisindia4logistics route --origin '{"type":"district","district_code":490}' --dest '{"type":"hub","hub_type":"port","name":"JNPT"}' --json
 gisindia4logistics cost --origin Ludhiana --payload 24.0 --road-rate 3.80
 gisindia4logistics district Pune
 gisindia4logistics serve --port 8000     # REST API
@@ -247,10 +244,10 @@ gisindia4logistics mcp                   # MCP server (stdio)
 gisindia4logistics serve --port 8000
 # or: uvicorn server.app:app --host 0.0.0.0 --port 8000
 # or, as a container (data baked in, Cloud Run-like limits): cp .env.example .env && docker compose up --build
-# or, without cloning (no release image is on GHCR yet; build from the Dockerfile until one is): docker run -p 8080:8080 -e GIS4LOGISTICS_MCP_API_KEYS=me:<token> ghcr.io/subhams07/gisindia4logistics:2.6.1
+# or, without cloning (no release image is on GHCR yet; build from the Dockerfile until one is): docker run -p 8080:8080 -e GIS4LOGISTICS_MCP_API_KEYS=me:<token> ghcr.io/subhams07/gisindia4logistics:latest
 ```
 
-Interactive docs are served at `http://localhost:8000/docs` (OpenAPI 3.1). Endpoints cover district scorecards, highway routes (`/api/v1/route/highway` and the richer `/api/v1/route/highway/plan`), precomputed port and MMLP isochrones, freight-cost and port-gravity simulation, and village maps. Every error returns the same structured `detail` (`status`, `code`, `message`); see the [User Manual](docs/USER_MANUAL.md) for the contract. The server is for evaluation; validate it independently before operational deployment.
+Interactive docs are served at `http://localhost:8000/docs` (OpenAPI 3.1). Endpoints cover district scorecards, highway routes (`/api/v1/route/highway`), precomputed port and MMLP isochrones, freight-cost and port-gravity simulation, and village maps. Every error returns the same structured `detail` (`status`, `code`, `message`); see the [User Manual](docs/USER_MANUAL.md) for the contract. The server is for evaluation; validate it independently before operational deployment.
 
 ### 5. AI agents (Model Context Protocol)
 
@@ -275,7 +272,7 @@ claude mcp add --transport http gisindia4logistics http://localhost:8080/mcp --h
 
 Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes the server refuse to start instead, and `GIS4LOGISTICS_MCP_ONLY=true` hides the REST API. Over HTTP, village maps come back as inline PNG images only (no files are kept). `scripts/audit/smoke_mcp_http.py <url>` checks a running server end to end. Settings: [`.env.example`](.env.example) and the [User Manual](docs/USER_MANUAL.md).
 
-23 tools, each with a title and annotations (all read-only except the two map tools, which write image files on a local install). Bad input comes back with the fixed error contract plus a `Hint:` block naming what to fix.
+22 tools, each with a title and annotations (all read-only except the two map tools, which write image files on a local install). Bad input comes back with the fixed error contract plus a `Hint:` block naming what to fix.
 
 | Tool | What it does |
 |---|---|
@@ -301,10 +298,9 @@ Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes 
 | `gis_plot_villages_map` | Leaflet HTML or 300 DPI PNG accessibility map (returned inline as a reduced PNG) |
 | `gis_get_freight_statistics` | Reconciled annual rail loading, port throughput, and MoRTH road length series (142 records) |
 | **Routes** | |
-| `gis_plan_highway_route` | Canonical route with quality warnings and provenance |
+| `gis_plan_highway_route` | Route between coordinates, districts or hubs, with a distance-based toll estimate and quality warnings |
 | `gis_route_toll_plazas` | Route plus the OpenStreetMap toll plazas along it, at modelled rates |
 | `gis_distance_matrix` | Drive time and road distance for up to 10 x 10 origin-destination pairs |
-| `gis_highway_route_and_tolls` | Coordinate route plus a distance-based toll estimate |
 | **Sources** | |
 | `gis_get_dataset_info` | Source, licence, vintage and quality of each dataset |
 

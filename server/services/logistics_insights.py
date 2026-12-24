@@ -1411,7 +1411,8 @@ def route_toll_plazas(store, origin: dict, destination: dict, vehicle_type: str 
                       buffer_m: float = 200.0) -> dict[str, Any]:
     """Highway route plus the OpenStreetMap toll plazas it passes (Phase 1 TollSummary, modelled tariffs)."""
     from server.models.phase1 import RouteTollPlaza, TollSummary
-    from server.services.routing_facade import TOLL_RATE_PER_PLAZA_INR, plan_highway_route
+    from server.services.routing_facade import plan_highway_route
+    from server.services.routing_service import TOLL_RATE_PER_PLAZA_INR
 
     if not (25 <= buffer_m <= 500):
         raise ToolInputError("buffer_m must be between 25 and 500")
@@ -1441,16 +1442,15 @@ def route_toll_plazas(store, origin: dict, destination: dict, vehicle_type: str 
         plaza["osm_url"] = m["source_url"]
         if m["also_matched"]:
             plaza["also_matched"] = m["also_matched"]
-    distance_based = int(max(round(route.distance_km / 65.0), 1)) if route.distance_km >= 40.0 else 0
     return {
         "origin": route.origin.model_dump(mode="json"), "destination": route.destination.model_dump(mode="json"),
         "vehicle_type": vehicle, "distance_km": round(route.distance_km, 1),
         "drive_time_hours": round(route.drive_time_hours, 2), "drive_time_formatted": route.drive_time_formatted,
         "route_quality": route.route_quality.quality, "buffer_m": buffer_m,
         "tolls": summary,
-        "distance_based_estimate": {"plaza_count": distance_based,
-                                    "estimated_toll_inr": round(distance_based * rate, 2),
-                                    "method": "one plaza per 65 km (gis_highway_route_and_tolls)"},
+        "distance_based_estimate": {"plaza_count": route.toll_estimate.plaza_count,
+                                    "estimated_toll_inr": route.toll_estimate.cost_inr,
+                                    "method": "one plaza per 65 km"},
     }
 
 

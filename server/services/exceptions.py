@@ -38,3 +38,28 @@ class RouteNotAvailableError(GISIndia4LogisticsError):
 class UnsupportedScenarioError(GISIndia4LogisticsError):
     """Raised when an unsupported operational scenario (e.g. island-to-mainland freight) is requested."""
     pass
+
+
+class ServiceError(GISIndia4LogisticsError):
+    """A refusal whose message is written for the caller: every interface may show it.
+
+    The subclasses are also the matching domain error, so `except LocationNotFoundError`
+    catches a missing district as well as a missing route end.
+    """
+    status_code = 500
+
+
+class NotFoundError(ServiceError, LocationNotFoundError):
+    status_code = 404
+
+
+class AmbiguousError(ServiceError, AmbiguousLocationError):
+    status_code = 409
+
+
+class InvalidRequestError(ServiceError, InvalidLocationError):
+    status_code = 422
+
+
+class DataUnavailableError(ServiceError, DataIntegrityError):
+    status_code = 503

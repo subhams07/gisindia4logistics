@@ -3,24 +3,21 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
 from pydantic import ValidationError
 
 from gisindia4logistics import cli, sdk
 from server.models.phase1 import CoordinateLocation, DistrictLocation, HubLocation, VehicleType
 from server.services import routing_facade as facade
-from server.services.error_contract import domain_error_from_status, route_error_contract
+from server.services.error_contract import route_error_contract
 from server.services.exceptions import (
-    AmbiguousLocationError, DataIntegrityError, InvalidLocationError,
-    LocationNotFoundError, RouteNotAvailableError,
+    AmbiguousError, AmbiguousLocationError, DataIntegrityError, DataUnavailableError, InvalidLocationError,
+    InvalidRequestError, LocationNotFoundError, NotFoundError, RouteNotAvailableError,
 )
 from server.services.routing_service import RoutingService
 from tests import test_routing_facade as facade_tests
-from tests.routing_helpers import toll_rate
 
 synthetic = facade_tests.synthetic
 
@@ -42,14 +39,13 @@ def test_one_engine_and_geometry(synthetic, vehicle, detail, include):
         rich = sdk.plan_highway_route(refs[0], refs[1].model_dump(), vehicle, include_route_geometry=include, geometry_detail=detail)
         assert len(calls) == 1
         assert calls[0]['include_route_geometry'] is include
-        legacy = sdk.route_highway(coords(refs[0]), coords(refs[1]), vehicle)
+        pairs = sdk.plan_highway_route(coords(refs[0]), coords(refs[1]), vehicle, include_route_geometry=include, geometry_detail=detail)
         assert len(calls) == 2
     assert (rich['route_geometry'] is not None) == (include and detail != 'none')
-    assert legacy['distance_km'] == round(rich['distance_km'], 1)
-    assert legacy['drive_time_hours'] == round(rich['drive_time_hours'], 2)
-    assert legacy['route_quality']['warnings'] == rich['route_quality']['warnings']
+    for result in (rich, pairs):
+        result['metadata'].pop('generated_at_utc')
+    assert pairs == rich  # (lat, lon) pairs are coordinate references
     json.dumps(rich, allow_nan=False)
-    json.dumps(legacy, allow_nan=False)
 
 
 @pytest.mark.parametrize('bad', ['string', 'bool', 'unknown', 'mutated', 'nested_mutated'])
@@ -73,28 +69,25 @@ def test_strict_before_store(bad):
             sdk.plan_highway_route(origin, {'type': 'coordinate', 'latitude': 22, 'longitude': 78})
 
 
-@pytest.mark.parametrize('status', [400, 409, 422, 404, 503, 500])
+@pytest.mark.parametrize('error', [InvalidRequestError, NotFoundError, AmbiguousError, DataUnavailableError])
 @pytest.mark.parametrize('name,args,target', [
     ('get_district', ('Pune',), 'get_district_scorecard'),
     ('calculate_freight_cost', ('Pune',), 'simulate_freight_cost'),
     ('find_nearest', (22, 78), 'get_nearest_hubs'),
     ('simulate_port_catchment', (), 'simulate_port_gravity'),
 ])
-def test_http_bridge(status, name, args, target):
-    with patch.object(sdk, 'get_data_store', return_value=object()), patch.object(sdk, target, side_effect=HTTPException(status, detail='C:/private/source.csv')):
-        with pytest.raises(type(domain_error_from_status(status))) as exc:
+def test_service_errors_reach_the_caller_unchanged(error, name, args, target):
+    raised = error('what was wrong')
+    with patch.object(sdk, 'get_data_store', return_value=object()), patch.object(sdk, target, side_effect=raised):
+        with pytest.raises(error, match='what was wrong') as exc:
             getattr(sdk, name)(*args)
-    assert not isinstance(exc.value, HTTPException)
-    assert route_error_contract(exc.value) == route_error_contract(domain_error_from_status(status))
-    assert 'private' not in str(exc.value)
+    assert exc.value is raised
 
 
-def test_ambiguity_candidates():
-    candidates = [{'district': 'Pune', 'district_code': 521, 'path': 'C:/private'}, {'district_code': True}]
-    with patch.object(sdk, 'get_data_store', return_value=object()), patch.object(sdk, 'get_district_scorecard', side_effect=HTTPException(409, detail={'candidates': candidates, 'message': 'private'})):
-        with pytest.raises(AmbiguousLocationError) as exc:
-            sdk.get_district('Pune')
-    assert exc.value.candidates == [{'district': 'Pune', 'district_code': 521}]
+def test_sdk_does_not_load_the_rest_routes():
+    code = 'import sys, gisindia4logistics.sdk; assert not [m for m in sys.modules if m.startswith("server.routers")]'
+    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize('field', ['distance_km', 'latitude'])
@@ -115,11 +108,10 @@ def test_committed_nearest_strict_json():
     (AmbiguousLocationError('C:/private'), 2),
     (ValidationError.from_exception_data('C:/private', []), 2),
 ])
-@pytest.mark.parametrize('command', ['route-plan', 'route', 'cost', 'district'])
+@pytest.mark.parametrize('command', ['route', 'cost', 'district'])
 def test_cli_error_matrix(monkeypatch, capsys, error, code, command):
     target, args = {
-        'route-plan': ('plan_highway_route', ['--origin', '{"type":"district","district_code":521}', '--dest', '{"type":"hub","hub_type":"port","name":"JNPT"}']),
-        'route': ('route_highway', ['--origin', '22,78', '--dest', '22,78']),
+        'route': ('plan_highway_route', ['--origin', '22,78', '--dest', '{"type":"hub","hub_type":"port","name":"JNPT"}']),
         'cost': ('calculate_freight_cost', ['--origin', 'Pune']),
         'district': ('get_district', ['Pune']),
     }[command]
@@ -134,15 +126,13 @@ def test_cli_error_matrix(monkeypatch, capsys, error, code, command):
 
 
 @pytest.mark.parametrize('vehicle', [v.value for v in VehicleType])
-@pytest.mark.parametrize('detail,include', [('none', True), ('full', True), ('simplified', True), ('full', False)])
-def test_cli_rich_exact_payload(synthetic, monkeypatch, capsys, vehicle, detail, include):
+@pytest.mark.parametrize('detail', ['none', 'full', 'simplified'])
+def test_cli_json_exact_payload(synthetic, monkeypatch, capsys, vehicle, detail):
     store, refs = synthetic
-    args = ['gisindia4logistics', 'route-plan', '--origin', json.dumps(refs[0].model_dump()), '--dest', json.dumps(refs[1].model_dump()), '--vehicle', vehicle, '--geometry', detail]
-    if not include:
-        args.append('--no-geometry')
+    args = ['gisindia4logistics', 'route', '--json', '--origin', json.dumps(refs[0].model_dump()), '--dest', json.dumps(refs[1].model_dump()), '--vehicle', vehicle, '--geometry', detail]
     monkeypatch.setattr(sys, 'argv', args)
     with patch.object(facade, 'get_data_store', return_value=store):
-        expected = sdk.plan_highway_route(*refs, vehicle, include_route_geometry=include, geometry_detail=detail)
+        expected = sdk.plan_highway_route(*refs, vehicle, geometry_detail=detail)
         cli.main()
     actual = json.loads(capsys.readouterr().out)
     for result in (actual, expected):
@@ -150,31 +140,17 @@ def test_cli_rich_exact_payload(synthetic, monkeypatch, capsys, vehicle, detail,
     assert actual == expected
 
 
-@pytest.mark.parametrize('origin', ['{bad', '{"type":"coordinate","latitude":NaN,"longitude":78}', '{"type":"coordinate","latitude":"22","longitude":78}', '{"type":"coordinate","latitude":true,"longitude":78}'])
+@pytest.mark.parametrize('origin', ['{bad', '22', '22,78,1', 'a,b', 'nan,78', '91,78', '{"type":"coordinate","latitude":NaN,"longitude":78}', '{"type":"coordinate","latitude":"22","longitude":78}', '{"type":"coordinate","latitude":true,"longitude":78}'])
 def test_subprocess_invalid_input(origin):
     env = {k: v for k, v in os.environ.items() if k not in {'PYTHONPATH', 'PYTHONHOME'}}
-    result = subprocess.run([sys.executable, '-m', 'gisindia4logistics.cli', 'route-plan', '--origin', origin, '--dest', '{"type":"coordinate","latitude":22,"longitude":78}'], capture_output=True, text=True, env=env)
+    result = subprocess.run([sys.executable, '-m', 'gisindia4logistics.cli', 'route', '--origin', origin, '--dest', '{"type":"coordinate","latitude":22,"longitude":78}'], capture_output=True, text=True, env=env)
     assert result.returncode == 2
     assert 'Request input is invalid.' in result.stderr
     assert not result.stdout and 'Traceback' not in result.stderr and 'C:/' not in result.stderr
 
 
-def test_committed_pune_jnpt_parity_fresh_timestamp():
-    before = datetime.now(timezone.utc)
-    rich = sdk.plan_highway_route({'type': 'district', 'district_code': 521}, {'type': 'hub', 'hub_type': 'port', 'name': 'JNPT'})
-    legacy = sdk.route_highway((rich['origin']['latitude'], rich['origin']['longitude']), (rich['destination']['latitude'], rich['destination']['longitude']))
-    after = datetime.now(timezone.utc)
-    for result in (rich, legacy):
-        timestamp = datetime.fromisoformat(result['metadata']['generated_at_utc'].replace('Z', '+00:00'))
-        assert before <= timestamp <= after
-    assert rich['metadata']['generated_at_utc'] != legacy['metadata']['generated_at_utc']
-    assert legacy['distance_km'] == round(rich['distance_km'], 1)
-    assert legacy['drive_time_hours'] == rich['drive_time_hours']
-    assert legacy['route_quality'] == rich['route_quality']
-
-
 @pytest.mark.parametrize('vehicle', [v.value for v in VehicleType])
-def test_legacy_cli_old_flags_and_truthful_labels(synthetic, monkeypatch, capsys, vehicle):
+def test_cli_summary_from_coordinates_with_truthful_labels(synthetic, monkeypatch, capsys, vehicle):
     store, refs = synthetic
     monkeypatch.setattr(sys, 'argv', ['gisindia4logistics', 'route', '--origin',
         ','.join(map(str, coords(refs[0]))), '--dest', ','.join(map(str, coords(refs[0]))), '--vehicle', vehicle])
@@ -198,56 +174,33 @@ def test_sdk_defaults_and_no_http_or_calculation_reclassification(synthetic):
     assert engine.call_args.kwargs['geometry_detail'] == 'none'
     assert engine.call_args.kwargs['vehicle_type'] == VehicleType.MAV_20T
     assert result['route_geometry'] is None
-    for function, args, target in [
-        (sdk.plan_highway_route, refs, 'plan_highway_route'),
-        (sdk.route_highway, [coords(r) for r in refs], 'legacy_highway_route'),
-    ]:
-        for error in [DataIntegrityError('private'), RouteNotAvailableError('private'), ValueError('private')]:
-            with patch.object(facade, target, side_effect=error), pytest.raises(type(error)) as exc:
-                function(*args)
-            assert exc.value is error
+    for error in [DataIntegrityError('private'), RouteNotAvailableError('private'), ValueError('private')]:
+        with patch.object(facade, 'plan_highway_route', side_effect=error), pytest.raises(type(error)) as exc:
+            sdk.plan_highway_route(*refs)
+        assert exc.value is error
 
 
-@pytest.mark.parametrize('distance,count', [(0, 0), (39, 0), (40, 1), (65, 1), (130, 2)])
-@pytest.mark.parametrize('vehicle', [v.value for v in VehicleType])
-def test_sdk_legacy_precision_and_rates(synthetic, distance, count, vehicle):
-    store, refs = synthetic
-    result = facade.plan_highway_route({'origin': refs[0], 'destination': refs[1]}, store)
-    result.distance_km = distance
-    result.drive_time_hours = 1.23456
-    with patch.object(facade, 'get_data_store', return_value=store), patch.object(
-        RoutingService, 'calculate_highway_route', return_value=result
-    ) as engine:
-        legacy = sdk.route_highway(*[coords(r) for r in refs], vehicle)
-    assert engine.call_count == 1
-    assert legacy['distance_km'] == round(distance, 1)
-    assert legacy['drive_time_hours'] == 1.23
-    assert legacy['tolls_encountered_count'] == count
-    rate = toll_rate(vehicle)
-    assert legacy['estimated_toll_cost_inr'] == count * rate
-    assert legacy['origin_snapped'] == [result.origin_snapped.latitude, result.origin_snapped.longitude]
-
-
-@pytest.mark.parametrize('status,code', [(400, 2), (409, 2), (422, 2), (404, 2), (503, 1), (500, 1)])
-def test_subprocess_exit_matrix(status, code):
+@pytest.mark.parametrize('error,code', [('InvalidRequestError', 2), ('AmbiguousError', 2), ('NotFoundError', 2),
+                                        ('DataUnavailableError', 1)])
+def test_subprocess_exit_matrix(error, code):
     script = (
-        'import sys; from unittest.mock import patch; from fastapi import HTTPException; '
-        'from gisindia4logistics import cli, sdk; '
+        'import sys; from unittest.mock import patch; '
+        'from gisindia4logistics import cli, sdk; from server.services import exceptions; '
         'sys.argv=["gisindia4logistics","district","Pune"]; '
-        f'ctx=patch.object(sdk,"get_district_scorecard",side_effect=HTTPException({status},detail="C:/private")); '
-        'ctx.start(); patch.object(sdk,"get_data_store",return_value=object()).start(); cli.main()'
+        f'patch.object(sdk,"get_district_scorecard",side_effect=exceptions.{error}("what was wrong")).start(); '
+        'patch.object(sdk,"get_data_store",return_value=object()).start(); cli.main()'
     )
     result = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True)
     assert result.returncode == code
-    assert route_error_contract(domain_error_from_status(status))['message'] in result.stderr
-    assert not result.stdout and 'Traceback' not in result.stderr and 'C:/' not in result.stderr
+    assert result.stderr.strip().endswith('error: what was wrong')
+    assert not result.stdout and 'Traceback' not in result.stderr
 
 
 def test_subprocess_rich_committed_payload():
     origin = {'type': 'district', 'district_code': 521}
     destination = {'type': 'hub', 'hub_type': 'port', 'name': 'JNPT'}
-    result = subprocess.run([sys.executable, '-m', 'gisindia4logistics.cli', 'route-plan',
-        '--origin', json.dumps(origin), '--dest', json.dumps(destination)], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, '-m', 'gisindia4logistics.cli', 'route',
+        '--json', '--origin', json.dumps(origin), '--dest', json.dumps(destination)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     actual = json.loads(result.stdout)
     expected = sdk.plan_highway_route(origin, destination)
@@ -256,7 +209,7 @@ def test_subprocess_rich_committed_payload():
     assert actual == expected
 
 
-def test_nearest_observations_and_only_http_caught():
+def test_nearest_observations_and_errors_untouched():
     with patch.object(sdk, 'get_data_store', return_value=object()), patch.object(
         sdk, 'get_nearest_hubs', return_value={'ports': [{'name': float('nan'), 'distance_km': 1.2}]}
     ):
@@ -274,8 +227,9 @@ def test_no_router_engine_import_and_mcp_command_stays_lazy():
     from pathlib import Path
     sdk_tree = ast.parse(Path(sdk.__file__).read_text(encoding='utf-8'))
     assert not any(isinstance(node, ast.ImportFrom) and node.module in {
-        'server.routers.routing', 'server.services.routing_service'
-    } for node in ast.walk(sdk_tree))
+        'server.services.routing_service'
+    } or isinstance(node, ast.ImportFrom) and (node.module or '').startswith('server.routers')
+        for node in ast.walk(sdk_tree))
     tree = ast.parse(Path(cli.__file__).read_text(encoding='utf-8'))
     command = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'cmd_mcp')
     imports = [node.module for node in ast.walk(command) if isinstance(node, ast.ImportFrom)]
@@ -328,21 +282,17 @@ def test_mutable_typed_nested_revalidation(kind, value):
 
 
 @pytest.mark.parametrize('origin', [(22, 78, 0), (True, 78), ('22', 78), (float('inf'), 78)])
-def test_legacy_strict_before_store(origin):
+def test_coordinate_pairs_strict_before_store(origin):
     with patch.object(facade, 'get_data_store', side_effect=AssertionError('early store')):
         with pytest.raises(ValidationError):
-            sdk.route_highway(origin, (22, 78))
+            sdk.plan_highway_route(origin, (22, 78))
 
 
-@pytest.mark.parametrize('surface', ['rich', 'legacy'])
-def test_calculated_route_nonfinite_not_success(synthetic, surface):
+def test_calculated_route_nonfinite_not_success(synthetic):
     store, refs = synthetic
     result = facade.plan_highway_route({'origin': refs[0], 'destination': refs[1]}, store)
     result.distance_km = float('nan')
     with patch.object(facade, 'get_data_store', return_value=store), patch.object(
         RoutingService, 'calculate_highway_route', return_value=result
     ), pytest.raises(ValueError):
-        if surface == 'rich':
-            sdk.plan_highway_route(*refs)
-        else:
-            sdk.route_highway(*[coords(r) for r in refs])
+        sdk.plan_highway_route(*refs)

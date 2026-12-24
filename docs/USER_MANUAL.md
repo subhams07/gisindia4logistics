@@ -178,27 +178,28 @@ print(f"Savings vs Road: {result['modal_shift_savings_pct']:.1f}%")
 
 ---
 
-### 4.2 Commercial Highway Dijkstra Routing & Toll Friction
-Computes strategic highway-network distance and modelled driving hours and toll expense. Snapping, synthetic connectivity and source coverage limit operational accuracy; tolls are not verified official FASTag tariffs.
+### 4.2 Highway Routes and Toll Estimate
+Strategic distance, driving hours and a modelled toll outlay on the National Highway network. Snapping, synthetic connectivity and source coverage limit accuracy.
 
 ```python
 import gisindia4logistics as gis
 
-# Route from Pune (18.5204, 73.8567) to JNPT Port (18.9500, 72.9500)
-route = gis.route_highway(
-    origin=(18.5204, 73.8567),
-    destination=(18.9500, 72.9500),
-    vehicle_type="MAV_20T"
+route = gis.plan_highway_route(
+    origin=(18.5204, 73.8567),                                       # a (latitude, longitude) pair
+    destination={"type": "hub", "hub_type": "port", "name": "JNPT"}, # or a location reference
+    vehicle_type="MAV_20T",
 )
-print(f"Distance: {route['distance_km']:.1f} km")
-print(f"Drive Time: {route['drive_time_formatted']} ({route['drive_time_hours']:.2f} hrs)")
-print(f"Modelled Toll Count: {route['tolls_encountered_count']}")
-print(f"Estimated Toll Outlay: ₹{route['estimated_toll_cost_inr']:.2f}")
+print(f"{route['distance_km']:.1f} km, {route['drive_time_formatted']}")
+print(route["toll_estimate"]["plaza_count"], route["toll_estimate"]["cost_inr"])
+print(route["route_quality"]["warnings"])
 ```
 
-For the rich result, use `gis.plan_highway_route(origin={"type": "district", "district_code": 521}, destination={"type": "hub", "hub_type": "port", "name": "JNPT"}, vehicle_type="LCV", geometry_detail="simplified")`. The equivalent REST endpoint is `/api/v1/route/highway/plan`, CLI command is `route-plan`, and MCP tool is `gis_plan_highway_route`. Each delegates to the same service. Coordinate references use `{"type": "coordinate", "latitude": ..., "longitude": ...}`; display GeoJSON uses `[longitude, latitude]`. The district reference resolves a district representative, not necessarily its city centre.
+There is one route operation in each interface, and all of them call the same service: SDK `plan_highway_route`, REST `POST /api/v1/route/highway`, CLI `route` (add `--json` for the full result), MCP `gis_plan_highway_route`.
 
-Rich geometry defaults to `none`; `include_route_geometry=False` suppresses it even when a detail is requested. Inspect `route_quality` warnings/limitations and `metadata`; synthetic connectivity, minimum-feeder snapping and ignored direction restrictions prevent navigation guarantees. Rich results do not contain tolls. The legacy `tolls_encountered_count` key remains for compatibility but represents a distance-based heuristic, not observed passage.
+- **Ends**: a district (`{"type": "district", "district_code": 490}`, which resolves to a representative point, not necessarily the city centre), a hub, or a coordinate (`{"type": "coordinate", "latitude": ..., "longitude": ...}`). The SDK also takes `(latitude, longitude)` pairs and the CLI `lat,lon`.
+- **Tolls**: `toll_estimate` is one plaza per 65 km (none under 40 km) at a modelled rate for the vehicle class. It is not the plazas on the route (use the MCP tool `gis_route_toll_plazas` for those) and not a FASTag tariff.
+- **Route line**: `geometry_detail` is `none` by default; `simplified` or `full` adds GeoJSON with `[longitude, latitude]` coordinates.
+- **Limits**: read `route_quality` and `metadata["limitations"]`; synthetic junction links, nearest-node snapping and ignored one-way rules mean this is not navigation.
 
 ---
 
@@ -327,18 +328,17 @@ GIS4LOGISTICS_MCP_TOKEN=<token> python scripts/audit/smoke_mcp_http.py http://lo
 | `/api/v1/hubs/rail/stations` | `GET` | `search`, `zone`, `category` | Query 8,697 railway stations |
 | `/api/v1/hubs/rail/dfc` | `GET` | — | 3 DFC corridors & 54 junction yards |
 | `/api/v1/hubs/roads/toll-plazas` | `GET` | `state`, `nh_number` | Query 1,585 toll plazas |
-| `/api/v1/route/highway` | `POST` | `origin`, `destination`, `vehicle_type` | Legacy strategic highway routing & modelled toll heuristic |
-| `/api/v1/route/highway/plan` | `POST` | Strict location references, vehicle, geometry controls | Canonical route geometry, quality and provenance; no toll fields |
+| `/api/v1/route/highway` | `POST` | `origin`, `destination` (location references), `vehicle_type`, `geometry_detail` | Highway route, toll estimate, quality and provenance |
 | `/api/v1/simulate/freight-cost` | `POST` | `origin_district`, `custom_parameters` | Intermodal freight cost optimization |
 | `/api/v1/simulate/port-gravity` | `POST` | `alpha`, `beta`, `custom_port_capacities` | National port hinterland gravity capture |
 
-**Errors.** Every REST error has the same body: `{"detail": {"status": 404, "code": "not_found", "message": "..."}}`, with `candidates` added for an ambiguous location (409). Codes: `invalid_request` and the domain codes (`invalid_location`, `location_not_found`, `ambiguous_location`, `route_not_available`, `data_integrity`, `unsupported_scenario`), and for router errors `bad_request`, `not_found`, `method_not_allowed`, `invalid_request`, `data_unavailable`. Validation errors never echo the input.
+**Errors.** Every REST error has the same body: `{"detail": {"status": 404, "code": "not_found", "message": "..."}}`, with `candidates` added for an ambiguous location (409). Codes: `invalid_request` and the domain codes (`invalid_location`, `location_not_found`, `ambiguous_location`, `route_not_available`, `data_integrity`, `unsupported_scenario`), and for service errors `bad_request`, `not_found`, `method_not_allowed`, `invalid_request`, `data_unavailable`. Validation errors never echo the input.
 
 **Labels.** States use the LGD spellings ("Andaman and Nicobar Islands", "Jammu and Kashmir", "Dadra and Nagar Haveli and Daman and Diu"); spelling variants such as "Orissa" or "Andaman & Nicobar" are accepted. Major ports use the names in `data/logistics_hubs/ports.csv` (e.g. "Jawaharlal Nehru Port (JNPT/Navi Mumbai)"); the earlier gravity labels "Jawaharlal Nehru Port (JNPT)" and "Syama Prasad Mookerjee Port (Kolkata/Haldia)" are still accepted in requests. `/api/v1/simulate/port-gravity`, `gis.simulate_port_catchment(...)` and the MCP tool all take `custom_port_capacities` (MT by port name).
 
 **Fields.** `/admin/states` and `/admin/districts` return `state_code` (LGD). Districts also return `area_sqkm` (equal-area ESRI:102028) and `subdistrict_count`. `/admin/villages` returns the latitude/longitude of the point distances are measured from, and `/hubs/rail/stations` returns the NSG `category` whenever the community roster has the station.
 
-SDK `get_district(name_or_code)` returns a dictionary, not an object with attribute access. SDK `find_nearest(latitude, longitude, top_k=3)` returns category-keyed results and has no `facility_types` argument. Highway SDK results use the legacy dictionary envelope shown in section 4.2.
+SDK `get_district(name_or_code)` returns a dictionary, not an object with attribute access. SDK `find_nearest(latitude, longitude, top_k=3)` returns category-keyed results and has no `facility_types` argument.
 
 
 ---
@@ -399,13 +399,12 @@ Every tool has a display title and annotations (all read-only except the two map
 18. `gis_get_freight_statistics`: annual rail loading, major-port throughput and road-length series.
 
 **Routes**
-19. `gis_plan_highway_route`: canonical highway route with quality warnings, provenance and optional geometry.
+19. `gis_plan_highway_route`: highway route between coordinates, districts or hubs, with a distance-based toll estimate (one plaza per 65 km, not a tariff), quality warnings, provenance and optional geometry.
 20. `gis_route_toll_plazas`: the route plus the OpenStreetMap toll plazas within `buffer_m` (25-500 m, default 200) of it, in order, each at the modelled vehicle-class rate (the Phase 1 `TollSummary` contract; not NHAI tariffs). OSM often maps one plaza as several points; points within 1.5 km along the route count once (`also_matched`).
 21. `gis_distance_matrix`: drive time, road distance and straight-line distance for up to 10 x 10 origin-destination pairs (at most 50), with the nearest origin per destination; a pair that cannot be routed carries its own error.
-22. `gis_highway_route_and_tolls`: coordinate route with a distance-based toll estimate (one plaza per 65 km), not verified FASTag/NHAI tariffs.
 
 **Sources**
-23. `gis_get_dataset_info`: catalogue entries (source, licence, vintage, resolution, quality status).
+22. `gis_get_dataset_info`: catalogue entries (source, licence, vintage, resolution, quality status).
 
 Locations in route tools are objects: `{"type": "district", "district": "Pune", "state": "Maharashtra"}` (or `"district_code": 490`), `{"type": "hub", "hub_type": "port", "name": "JNPT"}` (or `"code": "INNSA"`), or `{"type": "coordinate", "latitude": 18.52, "longitude": 73.86}`.
 

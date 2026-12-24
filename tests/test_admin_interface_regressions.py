@@ -6,8 +6,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from server.error_handlers import install_error_handlers
 from server.dependencies import get_data_store
 from server.routers import admin, hubs
+from server.services import districts
 
 
 @pytest.fixture
@@ -34,6 +36,7 @@ def api(tmp_path):
         ]),
     )
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(admin.router, prefix="/api/v1")
     app.include_router(hubs.router, prefix="/api/v1")
     app.dependency_overrides[get_data_store] = lambda: store
@@ -141,8 +144,8 @@ def test_scorecard_same_state_duplicates_remain_ambiguous(api, identifier):
 
 def test_scorecard_direct_call_preserves_store_positional_argument(api):
     _, store = api
-    assert admin.get_district_scorecard("2", store)["district"] == "Bracket [ Town"
-    assert admin.get_district_scorecard("Ambala", store, state="haryana")["state"] == "Haryana"
+    assert districts.get_district_scorecard("2", store)["district"] == "Bracket [ Town"
+    assert districts.get_district_scorecard("Ambala", store, state="haryana")["state"] == "Haryana"
 
 
 @pytest.mark.parametrize("table", ["travel_time_df", "district_access_df"])
@@ -444,7 +447,7 @@ def test_cli_district_state_disambiguation(api, monkeypatch, capsys):
     with pytest.raises(SystemExit) as exc:
         cli.main()
     assert exc.value.code == 2
-    assert capsys.readouterr().err == "error: Location is ambiguous; supply distinguishing identifiers.\n"
+    assert capsys.readouterr().err == "error: Ambiguous district data; specify state or correct duplicate records\n"
 
 
 def test_district_listing_and_scorecard_preserve_null_name(api):

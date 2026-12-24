@@ -16,7 +16,6 @@ TOOL_NAMES = {
     "gis_get_district_scorecard",
     "gis_calculate_intermodal_freight_cost",
     "gis_find_nearest_facilities",
-    "gis_highway_route_and_tolls",
     "gis_plan_highway_route",
     "gis_simulate_port_catchment",
     "gis_plot_villages_map",
@@ -53,12 +52,8 @@ def test_real_stdio_handshake(tmp_path):
     assert schemas["gis_calculate_intermodal_freight_cost"]["anyOf"] == [
         {"required": ["origin_district"]}, {"required": ["origin_district_code"]},
     ]
-    assert schemas["gis_highway_route_and_tolls"]["required"] == [
-        "origin_lat", "origin_lon", "dest_lat", "dest_lon",
-    ]
-    from server.models.phase1 import HighwayRoutePlanRequest, VehicleType
+    from server.models.phase1 import HighwayRoutePlanRequest
     assert schemas["gis_plan_highway_route"] == HighwayRoutePlanRequest.model_json_schema()
-    assert schemas["gis_highway_route_and_tolls"]["properties"]["vehicle_type"]["enum"] == [v.value for v in VehicleType]
 
 
 def test_handshake_never_initializes_store(tmp_path):
@@ -89,9 +84,9 @@ def test_real_stdio_successful_committed_data_calls(tmp_path):
     requests = _handshake()
     calls = [
         ("gis_calculate_intermodal_freight_cost", {"origin_district": "Pune", "payload_tons": 25.0}),
-        ("gis_highway_route_and_tolls", {
-            "origin_lat": 18.5204, "origin_lon": 73.8567,
-            "dest_lat": 18.9500, "dest_lon": 72.9500,
+        ("gis_plan_highway_route", {
+            "origin": {"type": "coordinate", "latitude": 18.5204, "longitude": 73.8567},
+            "destination": {"type": "coordinate", "latitude": 18.95, "longitude": 72.95},
         }),
         ("gis_simulate_port_catchment", {"alpha": 0.9, "beta": 1.7}),
         ("gis_get_district_scorecard", {"district_name_or_code": "Pune"}),
@@ -117,7 +112,7 @@ def test_real_stdio_successful_committed_data_calls(tmp_path):
         assert freight[mode]["total_shipment_cost_inr"] > 0
     assert route["distance_km"] > 0
     assert route["drive_time_hours"] > 0
-    assert len(route["origin_snapped"]) == len(route["destination_snapped"]) == 2
+    assert route["toll_estimate"]["cost_inr"] > 0
     assert len(shares) == 12
     assert sum(share["captured_districts_count"] for share in shares) > 0
     assert 99 <= sum(share["market_share_districts_pct"] for share in shares) <= 101
@@ -133,14 +128,15 @@ def test_real_stdio_successful_committed_data_calls(tmp_path):
     assert "Wrote static map" in stderr
 
 
-@pytest.mark.parametrize("wrapper,router,args", [
-    ("tool_highway_route_and_tolls", "legacy_highway_route", {
-        "origin_lat": 18.5, "origin_lon": 73.8, "dest_lat": 19.0, "dest_lon": 73.0,
+@pytest.mark.parametrize("wrapper,service,args", [
+    ("tool_plan_highway_route", "plan_highway_route", {
+        "origin": {"type": "coordinate", "latitude": 18.5, "longitude": 73.8},
+        "destination": {"type": "coordinate", "latitude": 19.0, "longitude": 73.0},
     }),
     ("tool_simulate_port_catchment", "simulate_port_gravity", {}),
 ])
 @pytest.mark.parametrize("model_result", [False, True])
-def test_wrappers_recursively_serialize_router_results(monkeypatch, wrapper, router, args, model_result):
+def test_wrappers_recursively_serialize_service_results(monkeypatch, wrapper, service, args, model_result):
     from mcp_server import tools
 
     class NestedValue(BaseModel):
@@ -158,15 +154,15 @@ def test_wrappers_recursively_serialize_router_results(monkeypatch, wrapper, rou
     payload = Envelope(nested=nested) if model_result else {
         "nested": nested, "sequence": (nested, {"deep": [nested]}), "optional": None,
     }
-    response = [payload] if router == "simulate_port_gravity" else payload
+    response = [payload] if service == "simulate_port_gravity" else payload
     injected = SimpleNamespace(marker="injected")
     monkeypatch.setattr(tools, "store", injected)
 
-    def delegate(*, req, store):
+    def delegate(*, store, **request):
         assert store is injected
         return response
 
-    monkeypatch.setattr(tools, router, delegate)
+    monkeypatch.setattr(tools, service, delegate)
     result = getattr(tools, wrapper)(**args)
     serialized = json.loads(json.dumps(result))
     item = serialized[0] if isinstance(serialized, list) else serialized
@@ -411,7 +407,6 @@ def test_rpc_null_id_and_invalid_request_shapes():
     ("gis_find_nearest_facilities", {"latitude": True, "longitude": 73}),
     ("gis_calculate_intermodal_freight_cost", {"origin_district_code": 521.0}),
     ("gis_calculate_intermodal_freight_cost", {"origin_district": "Pune", "payload_tons": True}),
-    ("gis_highway_route_and_tolls", {"origin_lat": "18", "origin_lon": 73, "dest_lat": 19, "dest_lon": 74}),
     ("gis_simulate_port_catchment", {"alpha": True}),
     ("gis_plot_villages_map", {"state": "Haryana", "district": "Ambala", "unknown": 1}),
 ])
@@ -423,7 +418,7 @@ def test_argument_types_and_unknown_keys_rejected_before_dispatch(monkeypatch, n
 
     for attribute in (
         "tool_get_district_scorecard", "tool_find_nearest_facilities",
-        "tool_calculate_intermodal_freight_cost", "tool_highway_route_and_tolls",
+        "tool_calculate_intermodal_freight_cost", "tool_plan_highway_route",
         "tool_simulate_port_catchment",
     ):
         monkeypatch.setattr(server, attribute, forbidden)
@@ -495,11 +490,13 @@ def test_committed_full_rest_sdk_mcp_freight_parity(
     from gisindia4logistics import sdk
     from mcp_server import server, tools
     from server.dependencies import get_data_store
+    from server.error_handlers import install_error_handlers
     from server.routers.simulation import router
 
     monkeypatch.setattr(sdk, "get_data_store", lambda: committed_store)
     monkeypatch.setattr(tools, "store", committed_store)
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(router)
     app.dependency_overrides[get_data_store] = lambda: committed_store
     args = {**identity, "payload_tons": payload, "target_port": target_port, **overrides}
@@ -539,9 +536,8 @@ def test_committed_mcp_quantity_capacity_and_null_fallback(monkeypatch, committe
 
 
 def test_committed_duplicate_resolution_and_scorecard_state(monkeypatch, committed_store):
-    from fastapi import HTTPException
-
     from mcp_server import server, tools
+    from server.services.exceptions import AmbiguousLocationError
 
     monkeypatch.setattr(tools, "store", committed_store)
     duplicates = committed_store.travel_time_df[
@@ -553,7 +549,7 @@ def test_committed_duplicate_resolution_and_scorecard_state(monkeypatch, committ
     }))
     assert ambiguous["result"]["isError"] is True
     assert _strict_json(ambiguous["result"]["content"][0]["text"])["code"] == "ambiguous_location"
-    with pytest.raises(HTTPException):
+    with pytest.raises(AmbiguousLocationError):
         tools.tool_get_district_scorecard("Bilaspur")
     for state, code in (("Chhattisgarh", 375), ("Himachal Pradesh", 15)):  # LGD codes
         by_state = _success(server.handle_rpc_request(_rpc(2, "tools/call", {

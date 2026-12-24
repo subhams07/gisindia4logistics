@@ -155,6 +155,14 @@ class RouteQuality(BaseModel):
     warnings: List[str] = Field(default_factory=list, description="Diagnostic warnings regarding route feasibility")
 
 
+class TollEstimate(BaseModel):
+    """Modelled toll outlay from the route length; not the plazas on the route, not official tariffs."""
+    plaza_count: int = Field(..., ge=0, description="One plaza per 65 km (none under 40 km)")
+    cost_inr: float = Field(..., ge=0.0, description="plaza_count times the modelled rate of the vehicle class (INR)")
+    method: str = ("distance-based estimate using average 65 km toll spacing; not route-plaza intersection; "
+                   "modelled vehicle rates, not official tariffs")
+
+
 class HighwayRouteResult(BaseModel):
     """Complete strategic highway route calculation with vector geometry and diagnostics."""
     origin: ResolvedLocation
@@ -170,6 +178,8 @@ class HighwayRouteResult(BaseModel):
 
     origin_snapped: RoutePoint = Field(..., description="Coordinates of the network entry node")
     destination_snapped: RoutePoint = Field(..., description="Coordinates of the network exit node")
+
+    toll_estimate: TollEstimate = Field(..., description="Distance-based toll estimate for the vehicle class")
 
     route_geometry: Optional[Dict[str, Any]] = Field(
         None,

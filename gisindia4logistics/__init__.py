@@ -7,7 +7,6 @@ __version__ = "3.0.0"
 
 __all__ = [
     "get_district",
-    "route_highway",
     "plan_highway_route",
     "calculate_freight_cost",
     "find_nearest",

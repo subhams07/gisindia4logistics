@@ -6,14 +6,14 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from fastapi import HTTPException
 
 from mcp_server import server, tools
 from server.models.phase1 import HighwayRoutePlanRequest, RoutePoint, VehicleType
 from server.services.error_contract import route_error_contract
 from server.services.exceptions import (
-    AmbiguousLocationError, DataIntegrityError, InvalidLocationError,
-    LocationNotFoundError, RouteNotAvailableError, UnsupportedScenarioError,
+    AmbiguousError, AmbiguousLocationError, DataIntegrityError, DataUnavailableError,
+    InvalidLocationError, InvalidRequestError, LocationNotFoundError, NotFoundError,
+    RouteNotAvailableError, UnsupportedScenarioError,
 )
 from server.services.routing_service import RoutingService
 from tests.mcp_helpers import _handshake, _rpc, _stdio, _success, _strict_json
@@ -22,7 +22,6 @@ from tests.routing_helpers import graph, location, toll_rate
 RICH = "gis_plan_highway_route"
 VALID = {"origin": {"type": "district", "district_code": 521},
          "destination": {"type": "hub", "hub_type": "port", "name": "JNPT"}}
-LEGACY = {"origin_lat": 22, "origin_lon": 78, "dest_lat": 22.01, "dest_lon": 78.01}
 
 
 def call(args, name=RICH):
@@ -43,7 +42,7 @@ def test_generated_schema():
         assert schemas[RICH]["properties"][field]["discriminator"]["propertyName"] == "type"
     for model in ("CoordinateLocation", "DistrictLocation", "HubLocation"):
         assert schemas[RICH]["$defs"][model]["additionalProperties"] is False
-    assert schemas["gis_highway_route_and_tolls"]["properties"]["vehicle_type"]["enum"] == [v.value for v in VehicleType]
+    assert "gis_highway_route_and_tolls" not in schemas  # one route tool since 3.0.0
 
 
 INVALID = [
@@ -92,16 +91,16 @@ def test_initialized_stdio_committed_batch(tmp_path):
         _rpc(i, "tools/call", {"name": RICH, "arguments": args})
         for i, args in enumerate(calls, 4)
     ]
-    requests += [_rpc(80 + i, "tools/call", {"name": "gis_highway_route_and_tolls", "arguments": {
-        "origin_lat": 18.5204, "origin_lon": 73.8567,
-        "dest_lat": 18.95, "dest_lon": 72.95, "vehicle_type": v.value,
-    }}) for i, v in enumerate(VehicleType)]
     requests += [_rpc(100, "ping")]
     responses, _ = _stdio(requests, tmp_path)
     finished = datetime.now(timezone.utc)
     results = [_success(r) for r in responses[3:3 + valid_count]]
     assert len({r["distance_km"] for r in results}) == 1
     assert all(a["drive_time_hours"] < b["drive_time_hours"] for a, b in zip(results[:5], results[1:5]))
+    for vehicle, result in zip(VehicleType, results):
+        tolls = result["toll_estimate"]
+        assert tolls["plaza_count"] > 0 and tolls["cost_inr"] == tolls["plaza_count"] * toll_rate(vehicle)
+        assert "not official" in tolls["method"]
     for index, result in enumerate(results):
         assert result["origin"]["district_code"] == 521
         assert result["destination"]["type"] == "hub"
@@ -111,18 +110,9 @@ def test_initialized_stdio_committed_batch(tmp_path):
         stamp = datetime.fromisoformat(result["metadata"]["generated_at_utc"].replace("Z", "+00:00"))
         assert stamp.utcoffset().total_seconds() == 0
         assert started <= stamp <= finished
-        assert "tolls_encountered_count" not in result
     assert len(results[6]["route_geometry"]["coordinates"]) <= len(results[5]["route_geometry"]["coordinates"])
-    for response in responses[3 + valid_count:-6]:
+    for response in responses[3 + valid_count:-1]:
         assert failure(response)["status"] == 422
-    legacy = [_success(r) for r in responses[-6:-1]]
-    assert len({r["distance_km"] for r in legacy}) == 1
-    assert all(r["distance_km"] > 0 and r["drive_time_hours"] > 0 for r in legacy)
-    for vehicle, result in zip(VehicleType, legacy):
-        rate = toll_rate(vehicle)
-        assert result["estimated_toll_cost_inr"] == result["tolls_encountered_count"] * rate
-        assert "not official" in result["toll_estimation_method"]
-        assert len(result["origin_snapped"]) == len(result["destination_snapped"]) == 2
     assert responses[-1]["result"] == {}
 
 
@@ -134,35 +124,31 @@ ERRORS = [AmbiguousLocationError("C:/private", [{"name": "Pune", "district_code"
 
 
 @pytest.mark.parametrize("error", ERRORS)
-@pytest.mark.parametrize("name,args,handler", [
-    (RICH, VALID, "tool_plan_highway_route"),
-    ("gis_highway_route_and_tolls", LEGACY, "tool_highway_route_and_tolls"),
-])
-def test_safe_domain_matrix(monkeypatch, error, name, args, handler):
+def test_safe_domain_matrix(monkeypatch, error):
     def fail(**kwargs):
         raise error
-    monkeypatch.setattr(server, handler, fail)
-    assert failure(call(args, name)) == route_error_contract(error)
+    monkeypatch.setattr(server, "tool_plan_highway_route", fail)
+    assert failure(call(VALID)) == route_error_contract(error)
 
 
-@pytest.mark.parametrize("status", [400, 409, 422, 404, 503, 500])
-def test_http_status_only_bridge(monkeypatch, status):
-    from server.services.error_contract import domain_error_from_status
+@pytest.mark.parametrize("error,status,code", [
+    (InvalidRequestError, 422, "invalid_location"), (NotFoundError, 404, "location_not_found"),
+    (DataUnavailableError, 503, "data_integrity"), (AmbiguousError, 409, "ambiguous_location")])
+def test_service_errors_keep_the_fixed_mcp_contract(monkeypatch, error, status, code):
+    """REST shows a service error's own message; an MCP client gets the fixed one (no submitted values)."""
+    raised = error("C:/private")
+    if error is AmbiguousError:
+        raised.candidates = [{"district": "Pune", "district_code": 521, "private": "C:/private"},
+                             {"district_code": True}]
     def fail(**kwargs):
-        raise HTTPException(status, detail={"message": "C:/private", "candidates": [
-            {"district": "Pune", "district_code": 521, "private": "C:/private"},
-            {"district_code": True},
-        ]})
+        raise raised
     monkeypatch.setattr(server, "tool_get_district_scorecard", fail)
     result = failure(call({"district_name_or_code": "Pune"}, "gis_get_district_scorecard"))
-    expected = route_error_contract(domain_error_from_status(status))
-    if status == 409:
-        expected["candidates"] = [{"district": "Pune", "district_code": 521}]
-    assert result == expected
+    assert (result["status"], result["code"]) == (status, code)
+    assert result.get("candidates") == ([{"district": "Pune", "district_code": 521}] if status == 409 else None)
 
 
-@pytest.mark.parametrize("args,name", [({}, RICH), ({}, "gis_highway_route_and_tolls"),
-    ({**LEGACY, "origin_lat": 91}, "gis_highway_route_and_tolls"),
+@pytest.mark.parametrize("args,name", [({}, RICH),
     ({"latitude": True, "longitude": 78}, "gis_find_nearest_facilities")])
 def test_flat_and_missing_input_safe_422(args, name):
     assert failure(call(args, name)) == {"status": 422, "code": "invalid_request", "message": "Request input is invalid."}
@@ -181,8 +167,7 @@ def synthetic(tmp_path, monkeypatch):
     return store, args
 
 
-@pytest.mark.parametrize("surface", ["rich", "legacy"])
-def test_one_canonical_engine_and_diagnostics(synthetic, surface):
+def test_one_canonical_engine_and_diagnostics(synthetic):
     store, args = synthetic
     original = RoutingService.calculate_highway_route
     observed = []
@@ -193,13 +178,7 @@ def test_one_canonical_engine_and_diagnostics(synthetic, surface):
         result.metadata.limitations.append("sentinel limitation")
         return result
     with patch.object(RoutingService, "calculate_highway_route", spy):
-        if surface == "rich":
-            result = _success(call(args))
-        else:
-            result = _success(call({"origin_lat": args["origin"]["latitude"], "origin_lon": args["origin"]["longitude"],
-                "dest_lat": args["destination"]["latitude"], "dest_lon": args["destination"]["longitude"]},
-                "gis_highway_route_and_tolls"))
-            assert "not official" in result["toll_estimation_method"]
+        result = _success(call(args))
     assert len(observed) == 1
     assert observed[0]["store"] is store
     assert result["route_quality"]["warnings"][-1] == "sentinel warning"
@@ -236,31 +215,21 @@ def test_direct_rich_wrapper_strict_before_store(monkeypatch, field, value):
         tools.tool_plan_highway_route(origin, VALID["destination"])
 
 
-@pytest.mark.parametrize("surface", ["rich", "legacy"])
-def test_engine_model_validation_is_data_failure(synthetic, surface):
+def test_engine_model_validation_is_data_failure(synthetic):
     _, args = synthetic
     def broken(self, **kwargs):
         return RoutePoint(latitude="not a coordinate", longitude=78)
     with patch.object(RoutingService, "calculate_highway_route", broken):
-        if surface == "rich":
-            result = call(args)
-        else:
-            result = call(LEGACY, "gis_highway_route_and_tolls")
+        result = call(args)
     assert failure(result) == route_error_contract(DataIntegrityError(""))
 
 
-@pytest.mark.parametrize("surface", ["rich", "legacy"])
-def test_zero_movement(synthetic, surface):
+def test_zero_movement(synthetic):
     _, args = synthetic
     args = {**args, "destination": args["origin"], "geometry_detail": "full"}
-    if surface == "rich":
-        result = _success(call(args))
-        assert result["route_geometry"] is None
-    else:
-        p = args["origin"]
-        result = _success(call({"origin_lat": p["latitude"], "origin_lon": p["longitude"],
-            "dest_lat": p["latitude"], "dest_lon": p["longitude"]}, "gis_highway_route_and_tolls"))
-        assert result["tolls_encountered_count"] == result["estimated_toll_cost_inr"] == 0
+    result = _success(call(args))
+    assert result["route_geometry"] is None
+    assert result["toll_estimate"]["plaza_count"] == result["toll_estimate"]["cost_inr"] == 0
     assert result["distance_km"] == result["drive_time_hours"] == 0
     assert any("Zero movement" in line for line in result["route_quality"]["warnings"])
 

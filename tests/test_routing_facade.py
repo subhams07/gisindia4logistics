@@ -11,9 +11,8 @@ from pydantic import ValidationError
 
 from server.config import settings
 from server.models.phase1 import CoordinateLocation, HighwayRoutePlanRequest, VehicleType
-from server.models.schemas import RouteRequest, RouteResponse
 from server.services import routing_facade as facade
-from server.services.routing_service import RoutingService
+from server.services.routing_service import RoutingService, estimate_tolls
 from tests.routing_helpers import graph, location, toll_rate
 
 
@@ -33,13 +32,7 @@ def rich(refs, **kwargs):
     return HighwayRoutePlanRequest(origin=refs[0], destination=refs[1], **kwargs)
 
 
-def legacy(refs, **kwargs):
-    return RouteRequest(origin=[refs[0].latitude, refs[0].longitude],
-                        destination=[refs[1].latitude, refs[1].longitude], **kwargs)
-
-
-@pytest.mark.parametrize("surface", ["rich", "legacy"])
-def test_exactly_one_engine(synthetic, surface):
+def test_exactly_one_engine(synthetic):
     store, refs = synthetic
     original = RoutingService.calculate_highway_route
     calls = []
@@ -49,10 +42,7 @@ def test_exactly_one_engine(synthetic, surface):
         return original(self, *args, **kwargs)
 
     with patch.object(RoutingService, "calculate_highway_route", spy):
-        if surface == "rich":
-            facade.plan_highway_route(rich(refs), store)
-        else:
-            facade.legacy_highway_route(legacy(refs), store)
+        facade.plan_highway_route(rich(refs), store)
     assert len(calls) == 1
     assert calls[0]["store"] is store
     assert calls[0]["geometry_detail"] == "none"
@@ -97,31 +87,35 @@ def test_display_simplification_actual_vertices(synthetic):
 
 @pytest.mark.parametrize("distance,count", [(0, 0), (39, 0), (40, 1), (65, 1), (130, 2)])
 @pytest.mark.parametrize("vehicle,rate", [(v.value, toll_rate(v)) for v in VehicleType])
-def test_legacy_thresholds_and_rates(synthetic, distance, count, vehicle, rate):
-    store, refs = synthetic
-    result = facade.plan_highway_route(rich(refs), store).model_copy(update={"distance_km": float(distance)})
-    with patch.object(RoutingService, "calculate_highway_route", return_value=result) as engine:
-        envelope = facade.legacy_highway_route(legacy(refs, vehicle_type=vehicle), store)
-    assert engine.call_count == 1
-    assert envelope["tolls_encountered_count"] == count
-    assert envelope["estimated_toll_cost_inr"] == count * rate
-    assert envelope["origin_snapped"] == [result.origin_snapped.latitude, result.origin_snapped.longitude]
-    assert envelope["drive_time_formatted"] == result.drive_time_formatted
-    assert set(RouteResponse.model_fields) == set(envelope)
-    RouteResponse.model_validate(envelope)
-    json.dumps(envelope, allow_nan=False)
-    assert "not official" in envelope["toll_estimation_method"]
+def test_toll_thresholds_and_rates(distance, count, vehicle, rate):
+    estimate = estimate_tolls(float(distance), vehicle)
+    assert (estimate.plaza_count, estimate.cost_inr) == (count, count * rate)
+    assert "not official" in estimate.method and "not route-plaza intersection" in estimate.method
+
+
+@pytest.mark.parametrize("vehicle", list(VehicleType))
+def test_result_carries_the_toll_estimate_of_its_distance_and_vehicle(synthetic, vehicle):
+    store, _ = synthetic
+    service = RoutingService()
+    base = np.array(service.to_proj.transform(78, 22))
+    longer = graph([base, base + (130000, 0)], [(0, 1)])
+    longer.data_dir = store.data_dir
+    refs = [CoordinateLocation(latitude=p.latitude, longitude=p.longitude)
+            for p in (location(service, base), location(service, base + (130000, 0)))]
+    result = facade.plan_highway_route(rich(refs, vehicle_type=vehicle), longer)
+    assert result.toll_estimate.plaza_count == 2
+    assert result.toll_estimate == estimate_tolls(result.distance_km, vehicle)
 
 
 def test_zero_and_same_snap_warnings(synthetic):
     store, refs = synthetic
-    zero = facade.legacy_highway_route(legacy([refs[0], refs[0]]), store)
-    assert zero["distance_km"] == zero["drive_time_hours"] == zero["estimated_toll_cost_inr"] == 0
-    assert any("Zero movement" in w for w in zero["route_quality"]["warnings"])
+    zero = facade.plan_highway_route(rich([refs[0], refs[0]]), store)
+    assert zero.distance_km == zero.drive_time_hours == zero.toll_estimate.cost_inr == 0
+    assert any("Zero movement" in w for w in zero.route_quality.warnings)
     nearby = refs[0].model_copy(update={"latitude": refs[0].latitude + .00001})
-    result = facade.legacy_highway_route(legacy([refs[0], nearby]), store)
-    assert result["route_quality"]["quality"] == "low_confidence"
-    assert any("same snap node" in w for w in result["route_quality"]["warnings"])
+    result = facade.plan_highway_route(rich([refs[0], nearby]), store)
+    assert result.route_quality.quality == "low_confidence"
+    assert any("same snap node" in w for w in result.route_quality.warnings)
 
 
 def test_actual_roots_and_refresh(synthetic, tmp_path, monkeypatch):
@@ -189,17 +183,6 @@ def test_mutated_nested_reference_rejected_before_loading(synthetic, reference, 
     engine.assert_not_called()
 
 
-def test_mutated_legacy_coordinate_list_rejected_before_loading(synthetic):
-    _, refs = synthetic
-    request = legacy(refs)
-    request.origin.clear()
-    with patch.object(facade, "get_data_store", side_effect=AssertionError("data loaded")), \
-            patch.object(RoutingService, "calculate_highway_route") as engine:
-        with pytest.raises(ValidationError):
-            facade.legacy_highway_route(request)
-    engine.assert_not_called()
-
-
 def test_import_is_data_lazy():
     code = '''import sys
 from unittest.mock import patch
@@ -238,22 +221,7 @@ def test_raw_fixture_compatibility_and_graph_revalidation(synthetic):
         facade.plan_highway_route(rich(refs), store)
 
 
-def test_legacy_precision_and_nonfinite_rejection(synthetic):
-    store, refs = synthetic
-    result = facade.plan_highway_route(rich(refs), store)
-    precise = result.model_copy(update={"distance_km": 65.16, "drive_time_hours": 1.234})
-    with patch.object(RoutingService, "calculate_highway_route", return_value=precise):
-        envelope = facade.legacy_highway_route(legacy(refs), store)
-    assert envelope["distance_km"] == 65.2
-    assert envelope["drive_time_hours"] == 1.23
-    invalid = result.model_copy(update={"drive_time_hours": float("nan")})
-    with patch.object(RoutingService, "calculate_highway_route", return_value=invalid):
-        with pytest.raises(ValueError, match="Non-finite"):
-            facade.legacy_highway_route(legacy(refs), store)
-
-
-@pytest.mark.parametrize("surface", ["rich", "legacy"])
-def test_engine_model_validation_is_data_integrity(synthetic, surface):
+def test_engine_model_validation_is_data_integrity(synthetic):
     from server.models.phase1 import RoutePoint
     from server.services.error_contract import route_error_contract
     from server.services.exceptions import DataIntegrityError
@@ -265,10 +233,7 @@ def test_engine_model_validation_is_data_integrity(synthetic, surface):
 
     with patch.object(RoutingService, "calculate_highway_route", side_effect=invalid_calculation):
         with pytest.raises(DataIntegrityError) as caught:
-            if surface == "rich":
-                facade.plan_highway_route(rich(refs), store)
-            else:
-                facade.legacy_highway_route(legacy(refs), store)
+            facade.plan_highway_route(rich(refs), store)
     assert route_error_contract(caught.value)["status"] == 503
 
 
@@ -287,19 +252,7 @@ def test_stored_invalid_station_code_is_data_integrity(synthetic):
         facade.plan_highway_route(request, store)
 
 
-def test_invalid_calculated_envelope_is_not_client_validation(synthetic):
-    from server.services.error_contract import route_error_contract
-    from server.services.exceptions import DataIntegrityError
-
-    store, refs = synthetic
-    result = facade.plan_highway_route(rich(refs), store).model_copy(update={"distance_km": -1})
-    with patch.object(RoutingService, "calculate_highway_route", return_value=result):
-        with pytest.raises(DataIntegrityError) as caught:
-            facade.legacy_highway_route(legacy(refs), store)
-    assert route_error_contract(caught.value)["status"] == 503
-
-
-def test_committed_corridor_metadata_and_legacy_parity():
+def test_committed_corridor_metadata():
     from server.dependencies import get_data_store
 
     store = get_data_store()
@@ -310,18 +263,11 @@ def test_committed_corridor_metadata_and_legacy_parity():
     assert result.route_geometry is None
     assert result.metadata.data_version == facade.metadata_for_store(store).data_version
     assert result.metadata.road_network_vintage is not None
-    refs = [CoordinateLocation(latitude=p.latitude, longitude=p.longitude)
-            for p in (result.origin, result.destination)]
-    envelope = facade.legacy_highway_route(legacy(refs), store)
-    assert envelope["distance_km"] == round(result.distance_km, 1)
-    assert envelope["drive_time_hours"] == round(result.drive_time_hours, 2)
-    assert envelope["route_quality"] == result.route_quality.model_dump(mode="json")
-    json.dumps(envelope, allow_nan=False)
 
 
 def test_toll_rates_rise_strictly_with_vehicle_class():
     from server.models.phase1 import VehicleType
-    from server.services.routing_facade import TOLL_RATE_PER_PLAZA_INR
+    from server.services.routing_service import TOLL_RATE_PER_PLAZA_INR
     order = [VehicleType.LMV, VehicleType.LCV, VehicleType.TRUCK_2AXLE, VehicleType.MAV_20T, VehicleType.OVERSIZED_7AXLE]
     rates = [TOLL_RATE_PER_PLAZA_INR[v.value] for v in order]
     assert set(TOLL_RATE_PER_PLAZA_INR) == {v.value for v in VehicleType}

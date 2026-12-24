@@ -36,8 +36,8 @@ def opener_for(base_url: str):
 
 CALLS = [
     ("gis_get_district_scorecard", {"district_name_or_code": "Pune"}, "text"),
-    ("gis_highway_route_and_tolls",
-     {"origin_lat": 18.52, "origin_lon": 73.86, "dest_lat": 21.15, "dest_lon": 79.09}, "text"),
+    ("gis_plan_highway_route", {"origin": {"type": "coordinate", "latitude": 18.52, "longitude": 73.86},
+                                "destination": {"type": "coordinate", "latitude": 21.15, "longitude": 79.09}}, "text"),
     ("gis_get_subdistrict_profile", {"sub_district_code": "05330N001"}, "text"),
     ("gis_get_freight_statistics", {"series": "port", "fy": "2023-24", "limit": 3}, "text"),
     ("gis_plot_villages_map", {"state": "Sikkim", "district": "Gangtok"}, "image"),

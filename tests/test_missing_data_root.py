@@ -39,7 +39,6 @@ def absent(tmp_path, monkeypatch):
 SDK_CALLS = {
     "get_district": lambda: sdk.get_district("Pune"),
     "find_nearest": lambda: sdk.find_nearest(18.5, 73.8),
-    "route_highway": lambda: sdk.route_highway((22.0, 78.0), (23.0, 79.0)),
     "plan_highway_route": lambda: sdk.plan_highway_route(COORD, COORD2),
     "calculate_freight_cost": lambda: sdk.calculate_freight_cost("Pune"),
     "simulate_port_catchment": lambda: sdk.simulate_port_catchment(),

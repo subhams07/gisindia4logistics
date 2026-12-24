@@ -12,6 +12,7 @@ from shapely.geometry import LineString, MultiPoint, Point
 
 from scripts.analyze import generate_isochrones as iso
 from scripts.clean import graph_builder as builder
+from server.error_handlers import install_error_handlers
 from server.dependencies import get_data_store
 from server.routers import routing
 
@@ -76,6 +77,7 @@ def test_null_geometry_identity_roundtrip_and_both_rest(sources):
     iso.write_isochrones(ports, mmlps, ports_path=analysis / "major_ports_isochrones.geojson",
                          mmlps_path=analysis / "mmlp_isochrones.geojson")
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(routing.router)
     app.dependency_overrides[get_data_store] = lambda: SimpleNamespace(data_dir=sources[0])
     with TestClient(app, raise_server_exceptions=False) as client:

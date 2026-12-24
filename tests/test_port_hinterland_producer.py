@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from scripts.analyze import port_hinterland_model as gravity
-from server.routers.simulation import PORT_MATRIX_DATA
+from server.services.freight import PORT_MATRIX_DATA
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_exponent_constraints(inputs, field, value):
 def test_zero_exponents_preserve_formula_live_winner_and_ties(inputs, alpha, beta):
     from types import SimpleNamespace
     from server.models.schemas import PortGravitySimulationRequest
-    from server.routers.simulation import simulate_port_gravity
+    from server.services.freight import simulate_port_gravity
 
     matrix, population = inputs
     for i, col in enumerate(PORT_MATRIX_DATA):
@@ -215,7 +215,7 @@ def test_overflow_fails(inputs):
 def test_two_port_shares_sum_100_rounding_and_live_winner(inputs):
     from types import SimpleNamespace
     from server.models.schemas import PortGravitySimulationRequest
-    from server.routers.simulation import simulate_port_gravity
+    from server.services.freight import simulate_port_gravity
 
     matrix, population = inputs
     for col in list(PORT_MATRIX_DATA)[2:]:

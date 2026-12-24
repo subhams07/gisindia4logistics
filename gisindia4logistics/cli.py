@@ -29,26 +29,6 @@ def _warn_if_data_missing():
         print(f"warning: {PUBLIC_MESSAGE}", file=sys.stderr)
 
 
-def cmd_route_plan(args):
-    """Emit a strict JSON strategic highway plan."""
-    import json
-    from gisindia4logistics.sdk import plan_highway_route
-
-    def reject_constant(value):
-        raise ValueError("Non-finite JSON input")
-
-    try:
-        origin = json.loads(args.origin, parse_constant=reject_constant)
-        destination = json.loads(args.dest, parse_constant=reject_constant)
-    except (ValueError, TypeError):
-        raise _invalid_cli_input() from None
-    result = plan_highway_route(
-        origin, destination, args.vehicle,
-        include_route_geometry=not args.no_geometry, geometry_detail=args.geometry,
-    )
-    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
-
-
 def _load_env_file(path):
     """Load KEY=value lines (e.g. .env) before any setting is read.
 
@@ -85,36 +65,48 @@ def cmd_mcp(args):
     run_stdio_server()
 
 
-def cmd_route(args):
-    """Calculate commercial highway shortest-path route and tolls."""
-    from gisindia4logistics.sdk import route_highway
+def _route_end(text):
+    """'lat,lon', or a location reference as JSON."""
+    import json
+
+    def reject_constant(value):
+        raise ValueError("Non-finite JSON input")
+
     try:
-        orig_lat, orig_lon = map(float, args.origin.split(","))
-        dest_lat, dest_lon = map(float, args.dest.split(","))
+        if text.lstrip().startswith("{"):
+            return json.loads(text, parse_constant=reject_constant)
+        latitude, longitude = map(float, text.split(","))
+        return latitude, longitude
     except (ValueError, TypeError):
         raise _invalid_cli_input() from None
 
-    res = route_highway(
-        origin=(orig_lat, orig_lon),
-        destination=(dest_lat, dest_lon),
-        vehicle_type=args.vehicle
-    )
 
+def cmd_route(args):
+    """Plan a strategic highway route and print a summary, or the full result as JSON."""
+    from gisindia4logistics.sdk import plan_highway_route
+    result = plan_highway_route(_route_end(args.origin), _route_end(args.dest), args.vehicle,
+                                geometry_detail=args.geometry)
+    if args.json or args.geometry != "none":
+        import json
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+        return
+    tolls, quality = result["toll_estimate"], result["route_quality"]
     print("\n" + "=" * 60)
     print("  HIGHWAY SHORTEST-PATH ROUTE & TOLL SUMMARY")
     print("=" * 60)
-    print(f"  Driving Distance : {res['distance_km']:.1f} km")
-    print(f"  Transit Duration : {res.get('drive_time_formatted', str(res.get('drive_time_hours', '')) + ' hrs')} ({res['drive_time_hours']:.2f} hrs)")
+    print(f"  From             : {result['origin']['canonical_name']}")
+    print(f"  To               : {result['destination']['canonical_name']}")
+    print(f"  Driving Distance : {result['distance_km']:.1f} km")
+    print(f"  Transit Duration : {result['drive_time_formatted']} ({result['drive_time_hours']:.2f} hrs)")
     print(f"  Vehicle Class    : {args.vehicle}")
-    print(f"  Estimated Plazas : {res.get('tolls_encountered_count', 0)} (distance-based heuristic)")
-    print(f"  Estimated Toll   : INR {res['estimated_toll_cost_inr']:,.2f}")
-    print(f"  Toll Method      : {res['toll_estimation_method']}")
-    print(f"  Routing Scope    : {res['routing_scope']}")
-    quality = res.get('route_quality') or {}
-    print(f"  Route Quality    : {quality.get('quality', 'unknown')}")
-    for warning in quality.get('warnings', []):
+    print(f"  Estimated Plazas : {tolls['plaza_count']} (distance-based heuristic)")
+    print(f"  Estimated Toll   : INR {tolls['cost_inr']:,.2f}")
+    print(f"  Toll Method      : {tolls['method']}")
+    print(f"  Routing Scope    : {result['routing_scope']}")
+    print(f"  Route Quality    : {quality['quality']}")
+    for warning in quality["warnings"]:
         print(f"  Warning          : {warning}")
-    for limitation in (res.get('metadata') or {}).get('limitations', []):
+    for limitation in result["metadata"]["limitations"]:
         print(f"  Limitation       : {limitation}")
     print("=" * 60 + "\n")
 
@@ -195,19 +187,18 @@ def cmd_audit(args):
 
 
 def _dispatch(args):
-    if args.command in {"route", "route-plan", "cost", "district"}:
-        from fastapi import HTTPException
-        from server.services.error_contract import domain_error_from_status, route_error_contract
+    if args.command in {"route", "cost", "district"}:
+        from server.services.error_contract import route_error_contract
+        from server.services.exceptions import ServiceError
         from gisindia4logistics.data_root import DataNotFoundError
         try:
             args.func(args)
         except Exception as exc:
             if isinstance(exc, DataNotFoundError):
                 raise
-            if isinstance(exc, HTTPException):
-                exc = domain_error_from_status(exc.status_code)
             contract = route_error_contract(exc)
-            print(f"error: {contract['message']}", file=sys.stderr)
+            message = str(exc) if isinstance(exc, ServiceError) else contract["message"]
+            print(f"error: {message}", file=sys.stderr)
             raise SystemExit(2 if contract['status'] in {400, 404, 409, 422} else 1) from None
     else:
         args.func(args)
@@ -239,18 +230,14 @@ def main():
     # route
     vehicles = ["LMV", "LCV", "2_AXLE_TRUCK", "MAV_20T", "7_AXLE_OVERSIZED"]
     p_route = subparsers.add_parser("route", help="Calculate strategic highway route and heuristic toll estimates")
-    p_route.add_argument("--origin", type=str, required=True, help="Origin coordinates 'lat,lon' (e.g. 18.5204,73.8567)")
-    p_route.add_argument("--dest", type=str, required=True, help="Destination coordinates 'lat,lon' (e.g. 18.9500,72.9500)")
-    p_route.add_argument("--vehicle", type=str, default="MAV_20T", choices=vehicles, help="Vehicle class")
+    end = "'lat,lon' (e.g. 18.5204,73.8567) or a location reference as JSON"
+    p_route.add_argument("--origin", required=True, help=end)
+    p_route.add_argument("--dest", required=True, help=end)
+    p_route.add_argument("--vehicle", default="MAV_20T", choices=vehicles, help="Vehicle class")
+    p_route.add_argument("--json", action="store_true", help="Print the full result as JSON")
+    p_route.add_argument("--geometry", default="none", choices=["none", "full", "simplified"],
+                         help="Include the route line (implies --json)")
     p_route.set_defaults(func=cmd_route)
-
-    p_plan = subparsers.add_parser("route-plan", help="Emit a rich strategic highway route as strict JSON")
-    p_plan.add_argument("--origin", required=True, help="Origin location reference JSON")
-    p_plan.add_argument("--dest", required=True, help="Destination location reference JSON")
-    p_plan.add_argument("--vehicle", default="MAV_20T", choices=vehicles)
-    p_plan.add_argument("--geometry", default="none", choices=["none", "full", "simplified"])
-    p_plan.add_argument("--no-geometry", action="store_true", help="Suppress geometry regardless of detail")
-    p_plan.set_defaults(func=cmd_route_plan)
 
     # cost
     p_cost = subparsers.add_parser("cost", help="Calculate intermodal freight cost (Road vs Rail vs DFC)")

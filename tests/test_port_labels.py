@@ -1,11 +1,11 @@
 """One canonical label per major port (ports.csv names); earlier labels stay accepted (decision item 24)."""
 import pandas as pd
 import pytest
-from fastapi import HTTPException
 
 from scripts.analyze import port_hinterland_model as gravity
 from scripts.clean.standardize import PORT_NAME_ALIASES, canonical_port_label
-from server.routers import simulation
+from server.services import freight
+from server.services.exceptions import NotFoundError
 
 JNPT = "Jawaharlal Nehru Port (JNPT/Navi Mumbai)"
 KOLKATA = "Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex"
@@ -27,12 +27,12 @@ def test_aliases_resolve_to_one_label(alias, label):
 
 def _route(target):
     cols = {}
-    for i, column in enumerate(simulation.PORT_MATRIX_DATA):
+    for i, column in enumerate(freight.PORT_MATRIX_DATA):
         cols[column] = [1.0 + i]
         cols[column.replace("drive_hours_to_", "road_km_to_", 1)] = [100.0 + i]
     matrix = pd.DataFrame({"state": ["Maharashtra"], "district": ["Pune"], "district_code": [521], **cols})
     row = pd.Series({"state": "Maharashtra", "district": "Pune", "district_code": 521})
-    return simulation._requested_port_route(target, row, matrix)[0]
+    return freight._requested_port_route(target, row, matrix)[0]
 
 
 @pytest.mark.parametrize("target,label", [("Jawaharlal Nehru Port (JNPT)", JNPT), ("JNPT", JNPT), (JNPT, JNPT),
@@ -49,7 +49,7 @@ def test_capacity_overrides_take_aliases_but_not_two_keys_for_one_port():
 
 
 def test_unknown_port_still_404():
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(NotFoundError) as exc:
         _route("Atlantis Port")
     assert exc.value.status_code == 404
 

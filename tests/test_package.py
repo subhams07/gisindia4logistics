@@ -35,17 +35,17 @@ def test_get_district_sdk():
     assert "nearest_port" in pune
 
 
-def test_route_highway_sdk():
-    """Verify route_highway SDK calculates distance, duration, and tolls."""
-    route = gis.route_highway(
+def test_plan_highway_route_sdk():
+    """Verify plan_highway_route SDK calculates distance, duration, and tolls."""
+    route = gis.plan_highway_route(
         origin=(18.5204, 73.8567),      # Pune
         destination=(18.9500, 72.9500), # JNPT
         vehicle_type="MAV_20T"
     )
     assert route["distance_km"] > 100.0
     assert route["drive_time_hours"] > 1.0
-    assert route["tolls_encountered_count"] >= 1
-    assert route["estimated_toll_cost_inr"] > 0.0
+    assert route["toll_estimate"]["plaza_count"] >= 1
+    assert route["toll_estimate"]["cost_inr"] > 0.0
 
 
 def test_calculate_freight_cost_sdk():

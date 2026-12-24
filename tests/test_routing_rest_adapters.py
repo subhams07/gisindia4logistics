@@ -15,7 +15,6 @@ from gisindia4logistics import __version__
 from server.config import settings
 from server.dependencies import DataStore, get_data_store
 from server.models.phase1 import HighwayRoutePlanRequest, VehicleType
-from server.models.schemas import RouteRequest
 from server.routers import routing
 from server.services import routing_facade as facade
 from server.services.error_contract import route_error_contract
@@ -28,8 +27,7 @@ from server.services.serialization import serialize_result
 from tests.routing_helpers import graph, location
 
 app_module = importlib.import_module("server.app")
-PLAN = "/api/v1/route/highway/plan"
-LEGACY = "/api/v1/route/highway"
+PLAN = "/api/v1/route/highway"
 
 
 @pytest.fixture
@@ -55,29 +53,21 @@ def client(synthetic):
     app_module.app.dependency_overrides.update(previous)
 
 
-def legacy_body(body):
-    return {key: [body[key]["latitude"], body[key]["longitude"]]
-            for key in ["origin", "destination"]}
-
-
-@pytest.mark.parametrize("surface", ["rich", "legacy"])
-def test_patchable_facade_one_call(client, synthetic, surface):
+def test_patchable_facade_one_call(client, synthetic):
     store, body = synthetic
-    if surface == "rich":
-        expected = facade.plan_highway_route(HighwayRoutePlanRequest.model_validate(body), store)
-        symbol, url, payload = "plan_highway_route", PLAN, body
-    else:
-        payload = legacy_body(body)
-        expected = facade.legacy_highway_route(RouteRequest.model_validate(payload), store)
-        symbol, url = "legacy_highway_route", LEGACY
-    with patch.object(facade, symbol, return_value=expected) as sentinel, \
+    expected = facade.plan_highway_route(HighwayRoutePlanRequest.model_validate(body), store)
+    with patch.object(facade, "plan_highway_route", return_value=expected) as sentinel, \
             patch.object(facade, "metadata_for_store", side_effect=AssertionError("metadata twice")):
-        response = client.post(url, json=payload)
+        response = client.post(PLAN, json=body)
     assert response.status_code == 200, response.text
     assert sentinel.call_count == 1
     assert sentinel.call_args.args[1] is store
     assert response.json() == serialize_result(expected)
     assert not any(hasattr(routing, name) for name in ["dijkstra", "np", "transformer_to_lcc"])
+
+
+def test_the_second_route_operation_is_gone(client, synthetic):
+    assert client.post(PLAN + "/plan", json=synthetic[1]).status_code == 404
 
 
 @pytest.mark.parametrize("mutation", [
@@ -135,10 +125,7 @@ def test_all_five_vehicles_real_http(client, synthetic, vehicle):
     actual.pop("metadata")
     expected.pop("metadata")
     assert actual == expected
-    legacy = client.post(LEGACY, json={**legacy_body(body), "vehicle_type": vehicle})
-    assert legacy.status_code == 200, legacy.text
-    assert legacy.json()["distance_km"] == round(actual["distance_km"], 1)
-    assert "not route-plaza intersection" in legacy.json()["toll_estimation_method"]
+    assert "not route-plaza intersection" in actual["toll_estimate"]["method"]
 
 
 @pytest.mark.parametrize("detail,include", [("none", True), ("full", False),
@@ -165,17 +152,17 @@ def test_default_and_simplification(client, synthetic):
 
 
 @pytest.mark.parametrize("same", [True, False])
-def test_zero_same_snap_legacy_warnings(client, synthetic, same):
+def test_zero_same_snap_warnings(client, synthetic, same):
     _, body = synthetic
     body = deepcopy(body)
     body["destination"] = deepcopy(body["origin"])
     if not same:
         body["destination"]["latitude"] += .00001
-    data = client.post(LEGACY, json=legacy_body(body)).json()
+    data = client.post(PLAN, json=body).json()
     warning = "Zero movement" if same else "same snap node"
     assert any(warning in w for w in data["route_quality"]["warnings"])
     if same:
-        assert data["distance_km"] == data["drive_time_hours"] == data["estimated_toll_cost_inr"] == 0
+        assert data["distance_km"] == data["drive_time_hours"] == data["toll_estimate"]["cost_inr"] == 0
     else:
         assert data["route_quality"]["quality"] == "low_confidence"
 
@@ -184,13 +171,10 @@ def test_zero_same_snap_legacy_warnings(client, synthetic, same):
     InvalidLocationError("C:/secret"), LocationNotFoundError("C:/secret"),
     DataIntegrityError("C:/secret"), RouteNotAvailableError("C:/secret"),
     ValueError("C:/secret"), RuntimeError("C:/secret")])
-@pytest.mark.parametrize("surface", ["rich", "legacy"])
-def test_domain_and_unexpected_safe_matrix(client, synthetic, error, surface):
+def test_domain_and_unexpected_safe_matrix(client, synthetic, error):
     _, body = synthetic
-    symbol = "plan_highway_route" if surface == "rich" else "legacy_highway_route"
-    with patch.object(facade, symbol, side_effect=error):
-        response = client.post(PLAN if surface == "rich" else LEGACY,
-                               json=body if surface == "rich" else legacy_body(body))
+    with patch.object(facade, "plan_highway_route", side_effect=error):
+        response = client.post(PLAN, json=body)
     contract = route_error_contract(error)
     assert response.status_code == contract["status"]
     assert response.json() == {"detail": contract}
@@ -220,13 +204,12 @@ def test_headers_actual_root_a_b_a(client, synthetic, tmp_path, monkeypatch):
             "data_version": "data-" + root_name, "model_version": "model-" + root_name}))
     for root_name in ["A", "B", "A"]:
         store.data_dir = tmp_path / root_name
-        for url, payload in [(PLAN, body), (LEGACY, legacy_body(body))]:
-            response = client.post(url, json=payload)
-            assert response.status_code == 200, response.text
-            metadata = response.json()["metadata"]
-            assert response.headers["X-GIS4L-API-Version"] == metadata["api_version"] == __version__
-            for field, header in [("data_version", "X-GIS4L-Data-Version"), ("model_version", "X-GIS4L-Model-Version")]:
-                assert response.headers[header] == metadata[field] == field.split("_")[0] + "-" + root_name
+        response = client.post(PLAN, json=body)
+        assert response.status_code == 200, response.text
+        metadata = response.json()["metadata"]
+        assert response.headers["X-GIS4L-API-Version"] == metadata["api_version"] == __version__
+        for field, header in [("data_version", "X-GIS4L-Data-Version"), ("model_version", "X-GIS4L-Model-Version")]:
+            assert response.headers[header] == metadata[field] == field.split("_")[0] + "-" + root_name
 
 
 def test_liveness_and_header_only_are_data_lazy(tmp_path, monkeypatch):
@@ -245,7 +228,7 @@ def test_liveness_and_header_only_are_data_lazy(tmp_path, monkeypatch):
             assert client.head(PLAN).status_code == 405
 
 
-def test_untouched_http_exception_status(client):
+def test_missing_isochrones_are_not_found(client):
     response = client.get("/api/v1/route/isochrones/ports")
     assert response.status_code == 404
     assert response.json() == {"detail": {"status": 404, "code": "not_found",

@@ -19,8 +19,8 @@ from mcp_server.insight_catalog import (
     ARGUMENT_MODELS, INSIGHT_HANDLERS, NEAREST_FACILITY_TYPES_SCHEMA, TOOL_TITLES, insight_tools,
 )
 from server.models.insight_vocabulary import metric_registry
-from server.models.phase1 import HighwayRoutePlanRequest, VehicleType
-from server.models.schemas import CostParametersOverride, FreightCostSimulationRequest, PortGravitySimulationRequest, RouteRequest
+from server.models.phase1 import HighwayRoutePlanRequest
+from server.models.schemas import CostParametersOverride, FreightCostSimulationRequest, PortGravitySimulationRequest
 
 LOGGER = logging.getLogger(__name__)
 MCP_PROTOCOL_VERSION = "2025-06-18"
@@ -73,25 +73,6 @@ TOOLS_METADATA = [
         }
     },
     {
-        "name": "gis_highway_route_and_tolls",
-        "description": "Quick coordinate-to-coordinate National Highway distance/time with a modelled distance-based toll count/outlay (one plaza per 65 km). For the toll plazas actually along a route use gis_route_toll_plazas; for districts or hubs as ends use gis_plan_highway_route. Not official FASTag tariffs or navigation.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "origin_lat": {"type": "number", "description": "Origin latitude"},
-                "origin_lon": {"type": "number", "description": "Origin longitude"},
-                "dest_lat": {"type": "number", "description": "Destination latitude"},
-                "dest_lon": {"type": "number", "description": "Destination longitude"},
-                "vehicle_type": {
-                    "type": "string",
-                    "enum": [v.value for v in VehicleType],
-                    "description": "Modelled vehicle class (default: MAV_20T)"
-                }
-            },
-            "required": ["origin_lat", "origin_lon", "dest_lat", "dest_lon"]
-        }
-    },
-    {
         "name": "gis_simulate_port_catchment",
         "description": "Simulates national port hinterland market share and captured population across all 12 Major Commercial Ports using the Huff/Reilly gravity model. Baseline capacities (MT): Paradip 145.38, Deendayal (Kandla) 132.5, JNPT 86, Visakhapatnam 81, Kolkata incl. Haldia 66, Mumbai 65, Chennai 54.5, Kamarajar (Ennore) 48, New Mangalore 46, V.O. Chidambaranar (Tuticorin) 41.5, Cochin 36.5, Mormugao 20.5.",
         "inputSchema": {
@@ -134,7 +115,7 @@ TOOLS_METADATA = [
 
 TOOLS_METADATA.append({
     "name": "gis_plan_highway_route",
-    "description": "Canonical strategic highway route with nested location references, quality and provenance; no route-matched tolls or navigation guarantee. Set geometry_detail to 'simplified' or 'full' for the route line (at most 1,000 points here).",
+    "description": "National Highway route between two places (each a coordinate, district or hub): distance, drive time, a toll estimate from the distance (one plaza per 65 km at a modelled vehicle rate, not a FASTag tariff), route quality and provenance. For the toll plazas actually along the route use gis_route_toll_plazas. Not navigation. Set geometry_detail to 'simplified' or 'full' for the route line (at most 1,000 points here).",
     "inputSchema": HighwayRoutePlanRequest.model_json_schema(),
 })
 
@@ -330,7 +311,6 @@ _LAZY_TOOL_ATTRS = frozenset({
     "tool_get_freight_statistics",
     "tool_get_subdistrict_census",
     "tool_get_subdistrict_profile",
-    "tool_highway_route_and_tolls",
     "tool_plan_highway_route",
     "tool_plot_villages_map",
     "tool_simulate_port_catchment",
@@ -440,13 +420,7 @@ def _validate_input(tool_name: str, schema: dict[str, Any], args: dict[str, Any]
             raise ValueError("metrics: unknown metric key; the registered keys are in the resource gis4l://metrics")
         return
     _validate_tool_arguments(schema, args)
-    if tool_name == "gis_highway_route_and_tolls":
-        RouteRequest.model_validate({
-            "origin": [args["origin_lat"], args["origin_lon"]],
-            "destination": [args["dest_lat"], args["dest_lon"]],
-            "vehicle_type": args.get("vehicle_type", "MAV_20T"),
-        }, strict=True)
-    elif tool_name == "gis_calculate_intermodal_freight_cost":
+    if tool_name == "gis_calculate_intermodal_freight_cost":
         overrides = {k: v for k, v in args.items() if k in CostParametersOverride.model_fields and v is not None}
         request = {k: v for k, v in args.items() if k in FreightCostSimulationRequest.model_fields}
         request["custom_parameters"] = CostParametersOverride.model_validate(overrides, strict=True) if overrides else None
@@ -561,12 +535,11 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                 "status": 422, "code": "invalid_request", "message": "Request input is invalid.",
             }, _input_hint(error))
 
-        from fastapi import HTTPException
         from gisindia4logistics.data_root import DataNotFoundError, data_not_found_contract, require_data_root
         from mcp_server import tools as _tools
         from server.dependencies import DataStore
-        from server.services.error_contract import domain_error_from_status, route_error_contract
-        from server.services.exceptions import AmbiguousLocationError, DataIntegrityError
+        from server.services.error_contract import route_error_contract
+        from server.services.exceptions import DataIntegrityError
 
         try:
             if isinstance(_tools.store, _tools._LazyDataStore) and DataStore._instance is None:
@@ -576,7 +549,6 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                 "gis_get_district_scorecard": "tool_get_district_scorecard",
                 "gis_calculate_intermodal_freight_cost": "tool_calculate_intermodal_freight_cost",
                 "gis_find_nearest_facilities": "tool_find_nearest_facilities",
-                "gis_highway_route_and_tolls": "tool_highway_route_and_tolls",
                 "gis_plan_highway_route": "tool_plan_highway_route",
                 "gis_simulate_port_catchment": "tool_simulate_port_catchment",
                 "gis_plot_villages_map": "tool_plot_villages_map",
@@ -618,12 +590,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                 return _tool_failure(req_id, {
                     "status": 422, "code": "invalid_request", "message": "Request input is invalid.",
                 }, _runtime_hint(e))
-            if isinstance(e, HTTPException):
-                bridged = domain_error_from_status(e.status_code)
-                if isinstance(bridged, AmbiguousLocationError) and isinstance(e.detail, dict):
-                    bridged.candidates = e.detail.get("candidates", [])
-                e = bridged
-            elif isinstance(e, ValidationError):
+            if isinstance(e, ValidationError):
                 e = DataIntegrityError("Calculated response is invalid.")
             return _tool_failure(req_id, route_error_contract(e), _runtime_hint(e))
 

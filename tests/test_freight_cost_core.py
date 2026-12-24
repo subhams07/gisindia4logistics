@@ -12,7 +12,7 @@ from scripts.analyze import freight_cost_core as core
 from scripts.analyze import intermodal_cost_engine as engine
 from scripts.clean.standardize import clean_state_name
 from server.models.schemas import FreightCostSimulationRequest
-from server.routers import simulation
+from server.services import freight
 
 
 DEFAULTS = {
@@ -45,7 +45,7 @@ def zero_parameters(**kwargs):
 
 def test_import_provenance_reexports_defaults_and_constructor_shape():
     root = Path(__file__).resolve().parents[1]
-    for module in (core, engine, simulation):
+    for module in (core, engine, freight):
         assert Path(module.__file__).resolve().is_relative_to(root)
     assert engine.FreightCostParameters is core.FreightCostParameters
     assert engine.ir_telescopic_freight_rate is core.ir_telescopic_freight_rate
@@ -96,8 +96,8 @@ def test_existing_live_synthetic_store_comparison(state, terminal, overrides, mo
         "freight_terminal_road_distance_km": terminal,
     }]))
     # Bypass rounding only; the actual pre-existing live calculation is intact.
-    monkeypatch.setattr(simulation, "round", lambda value, digits: value, raising=False)
-    live = simulation.simulate_freight_cost(FreightCostSimulationRequest(
+    monkeypatch.setattr(freight, "round", lambda value, digits: value, raising=False)
+    live = freight.simulate_freight_cost(FreightCostSimulationRequest(
         origin_district="Synthetic", payload_tons=37., custom_parameters=overrides), store)
     result = core.calculate_unit_costs(725.1234, 11.2345, terminal,
                                        core.normalize_freight_state(state), overrides)

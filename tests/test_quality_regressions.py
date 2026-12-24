@@ -6,15 +6,16 @@ from types import SimpleNamespace
 import geopandas as gpd
 import pandas as pd
 import pytest
-from fastapi import HTTPException
 from pydantic import ValidationError
 
 from mcp_server.server import handle_rpc_request
 from scripts.analyze.plot_villages import generate_leaflet_html
-from server.models.schemas import FreightCostSimulationRequest, RouteRequest
-from server.routers.admin import get_district_scorecard
-from server.routers.hubs import geodesic_distances_km, list_hubs
-from server.routers.simulation import simulate_freight_cost
+from server.models.schemas import FreightCostSimulationRequest
+from server.models.phase1 import HighwayRoutePlanRequest
+from server.services.districts import get_district_scorecard
+from server.services.exceptions import InvalidRequestError
+from server.services.facilities import geodesic_distances_km, list_hubs
+from server.services.freight import simulate_freight_cost
 
 
 def test_scorecard_exposes_ten_km_value_and_deprecated_five_km_alias():
@@ -45,7 +46,7 @@ def test_scorecard_exposes_ten_km_value_and_deprecated_five_km_alias():
 def test_unknown_hub_type_is_rejected():
     store = SimpleNamespace(hubs_dict={"ports": pd.DataFrame()})
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(InvalidRequestError) as exc:
         list_hubs(hub_type="unknown", state=None, limit=100, store=store)
 
     assert exc.value.status_code == 422
@@ -107,11 +108,11 @@ def test_island_freight_simulation_is_rejected():
     )
     request = FreightCostSimulationRequest(origin_district="Nicobars")
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(InvalidRequestError) as exc:
         simulate_freight_cost(request, store=store)
 
     assert exc.value.status_code == 422
-    assert "island" in exc.value.detail.lower()
+    assert "island" in str(exc.value).lower()
 
 
 def test_geodesic_distance_is_used_for_nearest_facilities():
@@ -127,14 +128,17 @@ def test_geodesic_distance_is_used_for_nearest_facilities():
 @pytest.mark.parametrize(
     "payload",
     [
-        {"origin": [95.0, 73.0], "destination": [19.0, 72.0]},
-        {"origin": [18.0, 181.0], "destination": [19.0, 72.0]},
-        {"origin": [18.0, 73.0], "destination": [19.0, 72.0], "vehicle_type": "SPACESHIP"},
+        {"latitude": 95.0},
+        {"longitude": 181.0},
+        {"vehicle_type": "SPACESHIP"},
     ],
 )
 def test_route_request_rejects_invalid_coordinates_and_vehicle_types(payload):
+    end = {"type": "coordinate", "latitude": 18.0, "longitude": 73.0}
+    origin = {**end, **{k: v for k, v in payload.items() if k in end}}
+    HighwayRoutePlanRequest(origin=end, destination=end)
     with pytest.raises(ValidationError):
-        RouteRequest(**payload)
+        HighwayRoutePlanRequest(origin=origin, destination=end, vehicle_type=payload.get("vehicle_type", "MAV_20T"))
 
 
 def test_freight_request_rejects_non_positive_payload():

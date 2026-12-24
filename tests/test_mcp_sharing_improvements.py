@@ -51,7 +51,7 @@ print(json.dumps({"init": init, "ping": ping, "count": len(listed["result"]["too
     payload = json.loads(proc.stdout)
     assert payload["init"]["result"]["protocolVersion"] == "2025-06-18"
     assert payload["ping"]["result"] == {}
-    assert payload["count"] == 23
+    assert payload["count"] == 22
     assert payload["heavy"] == []
 
 
@@ -78,7 +78,7 @@ def test_tools_carry_explicit_annotations():
 
     listed = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     tools = {t["name"]: t for t in listed["result"]["tools"]}
-    assert len(tools) == 23
+    assert len(tools) == 22
     for name, meta in tools.items():
         ann = meta["annotations"]
         assert ann["destructiveHint"] is False

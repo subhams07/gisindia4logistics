@@ -1,7 +1,7 @@
 """S2-final: the national code closure of the REAL staged-generation entry on the real working tree.
 
 No mocks, stubs, skips or synthetic entry. ``national_code_closure`` parses ``.py`` source text only: it never
-imports or executes ``server`` (or any dependency), reads no ``.env``/JSON/TOML file and loads no data. The expected
+imports or executes any dependency, reads no ``.env``/JSON/TOML file and loads no data. The expected
 facts below are derived from the actual code (AST/bytes), not from a guessed length or golden list. The synthetic
 package-tree tests of the closure helper live in ``tests/test_producer_manifest.py`` and are unchanged.
 """
@@ -30,9 +30,7 @@ REQUIRED = (
     "scripts/analyze/isochrone_coverage.py",
     "scripts/clean/standardize.py",
     "scripts/clean/graph_builder.py",
-    "server/__init__.py",
-    "server/services/__init__.py",
-    "server/services/exceptions.py",
+    "scripts/errors.py",
 )
 
 
@@ -62,12 +60,13 @@ def test_the_required_files_follow_from_actual_static_imports_not_from_a_guess()
     assert {"highway_pair_kernel", "nh_travel_matrix", "generate_isochrones", "intermodal_cost_engine", "port_hinterland_model"} <= {
         name for module, names in imports(ENTRY) if module == "scripts.analyze" for name in names}
     assert ("scripts.clean", ("graph_builder",)) in imports(ENTRY)
-    # The kernel's error path is why the server package is reachable from a pure analytical pipeline.
-    assert ("server.services.exceptions", ("DataIntegrityError",)) in imports("scripts/analyze/highway_pair_kernel.py")
-    # The package init imports nothing, so the FastAPI app and its routers stay out of the closure.
-    assert imports("server/__init__.py") == []
-    assert any(module == "server.services.exceptions" for module, _ in imports("server/services/__init__.py"))
+    assert ("scripts.errors", ("DataIntegrityError",)) in imports("scripts/analyze/highway_pair_kernel.py")
     assert "from scripts.clean.standardize import" in (ROOT / "scripts/analyze/intermodal_cost_engine.py").read_text(encoding="utf-8")
+
+
+def test_the_pipeline_does_not_depend_on_the_server_the_package_or_the_version(closure):
+    """A server, SDK or version edit must not make the committed Stage 4 outputs stale (3.0.0)."""
+    assert [logical for logical in closure if not logical.startswith("scripts/")] == []
 
 
 def test_every_returned_path_is_a_unique_sorted_logical_posix_regular_py_file_inside_the_root(closure):

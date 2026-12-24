@@ -23,7 +23,6 @@ TOOL_TITLES = {
     "gis_get_district_scorecard": "District logistics scorecard",
     "gis_calculate_intermodal_freight_cost": "Freight cost by mode (road, rail, DFC)",
     "gis_find_nearest_facilities": "Nearest facilities to a point",
-    "gis_highway_route_and_tolls": "Highway route with distance-based tolls",
     "gis_simulate_port_catchment": "Port hinterland simulation",
     "gis_plot_villages_map": "Village access map",
     "gis_plan_highway_route": "Plan a highway route",
