@@ -6,7 +6,7 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [3.0.0] - 2026-12-24
 
-Simplification release: the same data and models with one way to do each thing. `data/` shrinks from 1.1 GB to 480 MB, a shallow clone downloads about 190 MB instead of 330 MB, and there are about 12,000 fewer lines of code and tests. The major version is for the removed duplicates listed below.
+Simplification release: the same data and models with one way to do each thing. `data/` shrinks from 1.1 GB to 480 MB, a shallow clone downloads about 190 MB instead of 330 MB, and there are about 11,500 fewer lines of code and tests. The major version is for the removed duplicates listed below.
 
 Stage 4 run `linux-2026-12-24-run18`: all seven outputs are byte-identical to run17. Data version stays `2026.12`.
 
