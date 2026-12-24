@@ -34,6 +34,7 @@ Errors from the SDK and CLI now carry the service's own message (for example, wh
 - `stage4_publication.py` prints what a new run changes for users (districts slower, faster, new port or freight mode), audits the run and only then copies it to `data/analysis/`.
 - `docs/audit_report.md` is written without column padding (57 KB instead of 7.5 MB, most of it from the shorter list).
 - The server image is 495 MB compressed (577 MB in 2.6.1) and 1.71 GB on disk (1.96 GB).
+- The MCP tool-selection evaluation was rerun on the 22 tools: a mid-size and a small model both picked the right tool for 28 of 28 questions, and every call ran ([`docs/review/mcp_tool_eval_2026-12.md`](docs/review/mcp_tool_eval_2026-12.md)).
 
 ### Removed
 - Request and response models for a corridor planner and reports that were never built; `mapclassify` and `tabulate` from the requirements.

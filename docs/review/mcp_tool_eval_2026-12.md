@@ -74,11 +74,28 @@ Token figures are estimates at 3.3 bytes per token. The two changes behind the t
 
 Every widest call now stays under about 21,000 tokens.
 
-## Not changed
+## Re-run for 3.0.0 (2026-12-24, 22 tools)
+
+3.0.0 merged `gis_highway_route_and_tolls` into `gis_plan_highway_route`, which now returns the toll estimate too.
+Same 28 questions, a mid-size and a small model, each in a fresh context that was told to read only the question sheet:
+
+| Run | Right tool | Calls that ran |
+|---|---|---|
+| 3.0.0, mid-size model | **28/28** | **28/28** |
+| 3.0.0, small model | **28/28** | **28/28** |
+
+- The questions that used to fit the removed tool (rough distance and toll count, drive time between two cities) went to
+  `gis_plan_highway_route` in both runs. The scoring also accepts `gis_route_toll_plazas` for them, and
+  `gis_distance_matrix` for the drive time.
+- Answer sizes: every canonical call runs; the widest call is still the 50-district comparison (67 KB, about 20,900 tokens).
+- Only the tuning questions were used, not the held-out split. The tool descriptions were improved with these same
+  questions in 2.5.0, so a perfect score shows that the merge confused neither model, not how unseen questions would do.
+
+## Not changed in 2.5.0
 
 - **Tool count.** 23 tools did not cause selection errors. Merging overlapping tools (for example, the quick
   coordinate route into the route plan) would remove names that existing prompts use, for no measured
-  gain.
+  gain. (3.0.0 did merge that pair, to have one route operation in every interface.)
 - **Metric choice.** For "worst rail access", both models hesitated between the 10 km share, the 25 km share
   and the median distance, and both chose the 10 km share. Either answer is defensible, so the metric
   descriptions were left as they are.
