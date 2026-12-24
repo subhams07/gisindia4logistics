@@ -19,10 +19,8 @@
         "modal_shift_savings_pct",
         "break_even_distance_km"
       ],
-      "path": "district_freight_modal_split.csv",
       "rows": 780,
-      "sha256": "bc93a22a8aaf0625c89efd6c1cefd3b277f22a2fecf01ea779882ad66e16a4ab",
-      "type": "csv"
+      "sha256": "bc93a22a8aaf0625c89efd6c1cefd3b277f22a2fecf01ea779882ad66e16a4ab"
     },
     "district_port_hinterland_catchment.csv": {
       "bytes": 127483,
@@ -41,24 +39,18 @@
         "hinterland_category",
         "contestability_index"
       ],
-      "path": "district_port_hinterland_catchment.csv",
       "rows": 780,
-      "sha256": "9521d5150dbb2acf3d69256f896e62a5f87fc8eb992ce4e879f5f63e051dfae9",
-      "type": "csv"
+      "sha256": "9521d5150dbb2acf3d69256f896e62a5f87fc8eb992ce4e879f5f63e051dfae9"
     },
     "major_ports_isochrones.geojson": {
       "bytes": 105952,
       "features": 48,
-      "path": "major_ports_isochrones.geojson",
-      "sha256": "9e5d6249f4847bf2ab941945eaa995886bc45d4802538862e15cb53d97d534e8",
-      "type": "geojson"
+      "sha256": "9e5d6249f4847bf2ab941945eaa995886bc45d4802538862e15cb53d97d534e8"
     },
     "mmlp_isochrones.geojson": {
       "bytes": 133802,
       "features": 60,
-      "path": "mmlp_isochrones.geojson",
-      "sha256": "1094051ace1b50422e430dc7f3d64ac970e3a8243cbcdc20ff68865fca19c494",
-      "type": "geojson"
+      "sha256": "1094051ace1b50422e430dc7f3d64ac970e3a8243cbcdc20ff68865fca19c494"
     },
     "nh_district_port_matrix.csv": {
       "bytes": 138958,
@@ -91,10 +83,8 @@
         "drive_hours_to_kolkata_(syama_prasad_mookerjee)_incl._haldia_dock_complex",
         "road_km_to_kolkata_(syama_prasad_mookerjee)_incl._haldia_dock_complex"
       ],
-      "path": "nh_district_port_matrix.csv",
       "rows": 780,
-      "sha256": "07408eb50e65ed552d63e51371e976a990212791cabdbd8cb9d0bdef9178398a",
-      "type": "csv"
+      "sha256": "07408eb50e65ed552d63e51371e976a990212791cabdbd8cb9d0bdef9178398a"
     },
     "nh_district_travel_time_summary.csv": {
       "bytes": 343871,
@@ -152,10 +142,8 @@
         "expressway_drive_time_hours",
         "expressway_drive_time_min"
       ],
-      "path": "nh_district_travel_time_summary.csv",
       "rows": 780,
-      "sha256": "266f9a324e2e6eb450b07b7a00430561e9fdc077cc684e39664d13a8860875dc",
-      "type": "csv"
+      "sha256": "266f9a324e2e6eb450b07b7a00430561e9fdc077cc684e39664d13a8860875dc"
     },
     "nh_district_travel_time_summary.parquet": {
       "bytes": 214030,
@@ -213,43 +201,23 @@
         "expressway_drive_time_hours",
         "expressway_drive_time_min"
       ],
-      "path": "nh_district_travel_time_summary.parquet",
       "rows": 780,
-      "sha256": "3bb0154f516bd7bce713885bf107924b263998e3539cb09772a876eeb96695c8",
-      "type": "parquet"
+      "sha256": "3bb0154f516bd7bce713885bf107924b263998e3539cb09772a876eeb96695c8"
     }
   },
   "code_hashes": {
-    "gisindia4logistics/__init__.py": "c4fc18aa50bb5c87a7f24ab1b5a7e13606255e4200d9c68ade948bf9fdd9087a",
     "scripts/analyze/freight_cost_core.py": "402b4325e38c5cceb206e1f93bd7a48ad648a78c92f0647b686716dff230f8c6",
-    "scripts/analyze/generate_isochrones.py": "2e5d9f8f77eee86df11a5c5fe37617f830efede2b4fde332894f7947530808a5",
-    "scripts/analyze/highway_pair_kernel.py": "c55198289a564a3a6a5fe42337d2a03b00110f435b3580fad1521ebc4f259c79",
+    "scripts/analyze/generate_isochrones.py": "2247ebd24ccff4606db062298ee71f8ec4ae79700acad508dae0d769a43a2dd4",
+    "scripts/analyze/highway_pair_kernel.py": "634090ba88fb7a806581223057f5a283b78c5929f43576cfa4956a5ed0dab1e3",
     "scripts/analyze/intermodal_cost_engine.py": "0c5fe00c677f5ed8a8493c1236f528fa03db76fa93a3bbb74dd531b968e397a1",
-    "scripts/analyze/isochrone_coverage.py": "3885371d2388ebafe319a85698261ac66ebeb5f4c503768123dd0113c48207a4",
-    "scripts/analyze/nh_travel_matrix.py": "91abb33197d80eb099e8028906be700276bbaa836de0169b826ee05e7847f340",
+    "scripts/analyze/nh_travel_matrix.py": "517e8ddb4600a303379b731dade1357006bc61022fa27feb675469949226b79c",
     "scripts/analyze/port_hinterland_model.py": "ef64df773d7b3f67db046a6b997cbfa468bf0dc33fa4c1a4edb6fd22506b1fad",
     "scripts/analyze/producer_io.py": "2a1672cd77b8ec4cf6bac7b269cbd6c58be98cd796223c075ab532753ae0eeef",
-    "scripts/analyze/producer_limitations.py": "71313beac8489251064e9e68d1bc522e1e943b6036046719637596d0fa77a70c",
-    "scripts/analyze/producer_manifest.py": "f9a5af9c2df4ab740cc4847d24fae0e3f280ffd971ace6be4be3d67026daff6a",
-    "scripts/analyze/stage4_generate.py": "a62b41268d53c42f02f6e6868136687ab00d7893869ad5571888ea7aeab810de",
-    "scripts/audit/identity_contract.py": "a7427f430c8d4758359d29ec884e2dbc0f9d94e0f01b26078f8b514488614346",
+    "scripts/analyze/producer_manifest.py": "53cf6a3319bbec4aaca19b70ea860c73aa6c9aba04d1989258d5a53f36048eb0",
+    "scripts/analyze/stage4_generate.py": "d793f7eef1ce2f274059717f79bba00e123a6832ae17b5ef72f9e6dc9197ab4a",
     "scripts/clean/graph_builder.py": "c599cd347607c4d69ab50998832e3b70ba93e7935e86f4cfc808a0c377e81d44",
     "scripts/clean/standardize.py": "62bfd63d5b96a21a512b544a092614b09157365bb69c08125b16b20d6a065500",
-    "server/__init__.py": "ae56c8bf0ece6f23e24f7a19f105d641dd99c95aeb186c1d162a2c7b0a5a8713",
-    "server/config.py": "702ade0dd24f26ed664efe57adf0cec8147eef698a56480fcec44b9ac5afaad5",
-    "server/dependencies.py": "866c738049f26b875f85ece0f3c52eee49174af95853ca1bdeedaa35bfe3098c",
-    "server/models/__init__.py": "21aa90a7c527b5e1c9c819edc528a08370a72458faa06030a16e066d79780646",
-    "server/models/phase1.py": "544b81a58cb120fa42c6aedf84cb35eb4611e58fbc3c34a5d1d489cf5d682632",
-    "server/models/schemas.py": "aab5fd340497a958ee10e44ad71ffc6e68d157a938caeed3a92e06882b5d19d3",
-    "server/services/__init__.py": "98f669904aeefbb80e1b5c0903ed6d31394364de8a3ed61ce548a12fc637a99d",
-    "server/services/error_contract.py": "bdfa20bc633f1d78528d04a93c2f70eaf3bd76119aa7ddef949f273ae973fc9e",
-    "server/services/exceptions.py": "cb481fdcb78a538f78847ac56a19f99e8b48175165cd69e791be95337d088f3a",
-    "server/services/graph_snapshot.py": "4df091070be3cb9bf931f2e187e4d9057d7cd6e5d5a2902612840abff1aa45c3",
-    "server/services/location_resolver.py": "4609753311ada5ec7dd095e20423a42bfb3275f3e5f5ae698dc93d4a076c7d51",
-    "server/services/metadata_service.py": "446f3725fbcc958f8e525effaaffca13e613ffd8348bb68bb0b62f721bfd499c",
-    "server/services/routing_facade.py": "d71678fcc344447e0a79b4859d98d2d071c50ea0b9bee5089d51b102338a6c28",
-    "server/services/routing_service.py": "18ec6b1d4c0a2832d51e77ea8d433bc416bce1d8ab7441561082fb56f7b7190b",
-    "server/services/serialization.py": "914a1436c0085fe057cb2df9bb723d5cd749b5e0596ac2dd9bc6f1c7efce1c0e"
+    "scripts/errors.py": "61a3509a2e59065d9cdea08b2fd2936f1eb794398d2c10f8c1002ad3b1477e03"
   },
   "config": {
     "alpha": 0.85,
@@ -269,7 +237,6 @@
       "V.O. Chidambaranar Port (Tuticorin)": 41.5,
       "Visakhapatnam Port": 81.0
     },
-    "chunk_size": 32,
     "feeder_speed_kmh": 35.0,
     "freight_parameters": {
       "dfc_circuity_factor": 1.02,
@@ -290,12 +257,6 @@
       "toll_cost_per_plaza": 340.0,
       "toll_spacing_km": 65.0,
       "truck_payload_tons": 20.0
-    },
-    "lmv_factor": 1.0,
-    "objectives": {
-      "distance": "time_predecessor_path",
-      "hub_selection": "minimum_lmv_time",
-      "snap": "closest_compatible"
     },
     "simplify_m": 500.0,
     "snap_limit_km": 150.0,
@@ -319,13 +280,9 @@
         8.0,
         12.0
       ]
-    },
-    "units": {
-      "cost": "INR/tonne",
-      "distance": "km",
-      "time": "hours"
     }
   },
+  "elapsed_seconds": 1446.3,
   "graph": {
     "edge_count": 1588088,
     "fingerprint": {
@@ -340,57 +297,22 @@
       "speed_hash": "d09c2b377b7dcafcbc65eeb7a6735e1ae291c49e0a6977d9b698f2af2cd4a3e1"
     },
     "node_count": 561223,
-    "selected_source": "roads/india_nh_network.parquet",
-    "version": 7
+    "selected_source": "roads/india_nh_network.parquet"
   },
   "inputs": {
-    "administrative/india_districts_lgd.geojson": {
-      "bytes": 9362197,
-      "sha256": "ee8837235ccdebd70a32d9a4c18e34d1aa51166be7d1bbc58a6ce3bee244161a"
-    },
-    "demographic/district_population_estimates.csv": {
-      "bytes": 37282,
-      "sha256": "d4e0df35656982f888209cd40d547247f91f1275986ebf4adfc91d533daf6243"
-    },
-    "logistics_hubs/air_cargo.csv": {
-      "bytes": 5741,
-      "sha256": "38dc8356053884cac37def369f2f74032904f75ca0ed2dbd8c0af47f1eed1bdd"
-    },
-    "logistics_hubs/icds.csv": {
-      "bytes": 8871,
-      "sha256": "c67724365531182c0371cfab3f6c30eca8ba23568b0901f6188ae9928776f925"
-    },
-    "logistics_hubs/icps.csv": {
-      "bytes": 5399,
-      "sha256": "aa3c7818a366c8ffd05464e16f989fd9cf2ad7c6239069569d767135cfffa1f5"
-    },
-    "logistics_hubs/mmlps.csv": {
-      "bytes": 5595,
-      "sha256": "6fccff93413bef0c2a7b23c9a7c58c75b7361e8e6c1b513e0572118e8c0e849a"
-    },
-    "logistics_hubs/ports.csv": {
-      "bytes": 5115,
-      "sha256": "ad3b77c3c7f0825714d49bb7471629b95dad057857b9329dfe798b174588429f"
-    },
-    "rail/freight_terminals.csv": {
-      "bytes": 19034,
-      "sha256": "a070d8ffc6c517dd61351f8ee6f80e36f412cc6eb9251f9dbaa4442c980d3190"
-    },
-    "rail/railway_stations.csv": {
-      "bytes": 644860,
-      "sha256": "e48a990d0dbb5720c8d4993c96c92dbd398ec0ad1569c517ffe746bd81448287"
-    },
-    "roads/india_nh_network.parquet": {
-      "bytes": 17266364,
-      "sha256": "0c023ee87ba98336785bda0b8bc89c85e98dfcbc12ef9478382bc11f2823bcff"
-    },
-    "roads/toll_plazas.csv": {
-      "bytes": 246120,
-      "sha256": "40d2a495a221d86c562b6970b7c2d35c9e83c34d7a9e0b7dcb6e194b235bd3ac"
-    }
+    "administrative/india_districts_lgd.geojson": "ee8837235ccdebd70a32d9a4c18e34d1aa51166be7d1bbc58a6ce3bee244161a",
+    "demographic/district_population_estimates.csv": "d4e0df35656982f888209cd40d547247f91f1275986ebf4adfc91d533daf6243",
+    "logistics_hubs/air_cargo.csv": "38dc8356053884cac37def369f2f74032904f75ca0ed2dbd8c0af47f1eed1bdd",
+    "logistics_hubs/icds.csv": "c67724365531182c0371cfab3f6c30eca8ba23568b0901f6188ae9928776f925",
+    "logistics_hubs/icps.csv": "aa3c7818a366c8ffd05464e16f989fd9cf2ad7c6239069569d767135cfffa1f5",
+    "logistics_hubs/mmlps.csv": "6fccff93413bef0c2a7b23c9a7c58c75b7361e8e6c1b513e0572118e8c0e849a",
+    "logistics_hubs/ports.csv": "ad3b77c3c7f0825714d49bb7471629b95dad057857b9329dfe798b174588429f",
+    "rail/freight_terminals.csv": "a070d8ffc6c517dd61351f8ee6f80e36f412cc6eb9251f9dbaa4442c980d3190",
+    "rail/railway_stations.csv": "e48a990d0dbb5720c8d4993c96c92dbd398ec0ad1569c517ffe746bd81448287",
+    "roads/india_nh_network.parquet": "0c023ee87ba98336785bda0b8bc89c85e98dfcbc12ef9478382bc11f2823bcff",
+    "roads/toll_plazas.csv": "40d2a495a221d86c562b6970b7c2d35c9e83c34d7a9e0b7dcb6e194b235bd3ac"
   },
   "library_versions": {
-    "GEOS": "3.14.1",
     "geopandas": "1.2.1",
     "numpy": "2.5.5",
     "pandas": "3.1.2",
@@ -398,11 +320,14 @@
     "scipy": "1.18.1",
     "shapely": "2.2.0"
   },
-  "resources": {
-    "elapsed_seconds": 1445.6184988320001,
-    "peak_memory_bytes": 793731072
-  },
-  "run_id": "linux-2026-12-22-run17",
-  "schema_version": 1,
-  "vintage_statement": "Recomputation does not upgrade source vintage, copyright or licensing claims."
+  "limitations": [
+    "Strategic highway estimates, not navigation: no door-to-door routes, one-way rules or congestion.",
+    "Freight costs and tolls are modelled; they are not official tariffs, and no rail network is routed.",
+    "District populations are Census 2011 figures estimated for the current districts.",
+    "The gravity parameters alpha and beta are uncalibrated (the values used are under config).",
+    "Isochrones are approximate coverage: the convex hull of the highway nodes reached plus 8 km, on the piece of the network nearest the hub (within 150 km, at least 1000 nodes).",
+    "Recomputing the outputs does not make their sources newer or change their licences."
+  ],
+  "run_id": "linux-2026-12-24-run18",
+  "schema_version": 2
 }

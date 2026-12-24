@@ -22,7 +22,6 @@ from matplotlib.colors import LinearSegmentedColormap
 
 sys.path.insert(0, ".")
 from scripts.clean.standardize import DATA_DIR
-from scripts.analyze.village_access_io import read_village_access_csv
 
 # Koraput x Ganjam (South Odisha) accessibility palette
 KORAPUT_GANJAM_COLORS = [

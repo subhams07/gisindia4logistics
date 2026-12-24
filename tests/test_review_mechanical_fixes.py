@@ -142,14 +142,10 @@ def test_metric_lists_match_the_validator():
 # ---- audit script ----
 
 @pytest.fixture
-def audit_results():
+def audit_results(monkeypatch):
     from scripts.audit import audit_all as audit
-    results = []
-    token = audit._RESULT_SINK.set(results)
-    try:
-        yield audit, results
-    finally:
-        audit._RESULT_SINK.reset(token)
+    monkeypatch.setattr(audit, "RESULTS", [])
+    return audit, audit.RESULTS
 
 
 def _baseline_world(tmp_path, baseline):
@@ -166,15 +162,11 @@ def test_baseline_reports_a_series_that_disappeared(audit_results, tmp_path):
     assert "admin:states" not in results[-1]["detail"]  # deep-only keys are never collected
 
 
-def test_baseline_stable_and_separate_artifact_root(audit_results, tmp_path):
+def test_baseline_stable(audit_results, tmp_path):
     audit, results = audit_results
-    _baseline_world(tmp_path, {"rail:stations": 2, "admin:states": 36, "analysis:x_village_access": 9})
-    staged = tmp_path / "staged"
-    staged.mkdir()
-    audit.check_baseline(tmp_path, staged)  # a staged bundle need not carry the village tables
+    _baseline_world(tmp_path, {"rail:stations": 2, "admin:states": 36})
+    audit.check_baseline(tmp_path)
     assert results[-1]["status"] == "PASS"
-    audit.check_baseline(tmp_path)  # the data/analysis layout itself must still hold them
-    assert results[-1]["status"] == "FAIL" and "analysis:x_village_access" in results[-1]["detail"]
 
 
 def test_catalog_parse_error_is_a_failed_check(audit_results, tmp_path, monkeypatch):

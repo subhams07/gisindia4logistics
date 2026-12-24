@@ -170,7 +170,7 @@ def _version_text() -> str:
 
 
 def _limitations_text() -> str:
-    producer = _read_json(_data_dir() / "analysis" / "producer_limitations.json")
+    producer = _read_json(_data_dir() / "analysis" / "producer_manifest.json")
     extra = producer.get("limitations") or []
     if not extra:
         return LIMITATIONS_MD

@@ -25,13 +25,9 @@ def audit():
 
 
 def _results(audit, function, *args):
-    sink = []
-    token = audit._RESULT_SINK.set(sink)
-    try:
-        function(*args)
-    finally:
-        audit._RESULT_SINK.reset(token)
-    return sink
+    start = len(audit.RESULTS)
+    function(*args)
+    return audit.RESULTS[start:]
 
 
 # --- India's official political map -------------------------------------------------------

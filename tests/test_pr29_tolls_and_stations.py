@@ -143,13 +143,9 @@ def test_filter_unresolved_category_reviews_catches_regressed_fixes_and_keeps_co
 # --- audit_all hardening -----------------------------------------------------------------
 
 @pytest.fixture
-def audit_results():
-    results = []
-    token = audit._RESULT_SINK.set(results)
-    try:
-        yield results
-    finally:
-        audit._RESULT_SINK.reset(token)
+def audit_results(monkeypatch):
+    monkeypatch.setattr(audit, "RESULTS", [])
+    return audit.RESULTS
 
 
 def test_audit_rail_international_blank_state_handles_mixed_nan_and_empty(audit_results, tmp_path):

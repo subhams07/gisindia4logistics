@@ -30,6 +30,8 @@ from scripts.clean import graph_builder as builder
 from scripts.clean.standardize import DATA_DIR, REPO_ROOT
 
 PROJ = 7755
+BUFFER_M = 8000.0
+SIMPLIFY_M = 500.0
 COVERAGE_METHOD = "approximate_highway_catchment"
 COVERAGE_ASSUMPTIONS = (
     f"LMV factor 1.0; closest NH snap within 150 km on a supported component (>= {kernel.MIN_SUPPORTED_COMPONENT_NODES} nodes); source feeder at 35 km/h; "
@@ -121,8 +123,8 @@ def _hub_features(frame, thresholds, hub_type, graph, chunk_size):
                 feature["reachable_node_count"] = count
                 if count < 3:
                     continue
-                polygon = MultiPoint(graph.nh_node_xy[mask]).convex_hull.buffer(8000.0)
-                polygon = polygon.simplify(500.0, preserve_topology=True)
+                polygon = MultiPoint(graph.nh_node_xy[mask]).convex_hull.buffer(BUFFER_M)
+                polygon = polygon.simplify(SIMPLIFY_M, preserve_topology=True)
                 if polygon.is_empty or not polygon.is_valid or polygon.geom_type not in {"Polygon", "MultiPolygon"}:
                     raise ValueError("Invalid approximate highway catchment geometry")
                 feature.update(status="ok", geometry=polygon)
@@ -179,7 +181,7 @@ def build_isochrones(*, data_dir, cache_dir, thresholds_ports=(4, 8, 12, 24),
     mmlps_gdf = _hub_features(mmlps, thresholds_mmlps, "mmlp", graph, chunk_size)
     provenance = dict(coverage_method=COVERAGE_METHOD, max_snap_km=150.0, feeder_speed_kmh=35.0,
         min_supported_component_nodes=kernel.MIN_SUPPORTED_COMPONENT_NODES,
-        buffer_m=8000.0, simplify_m=500.0, projection="EPSG:7755", vehicle="LMV", vehicle_factor=1.0,
+        buffer_m=BUFFER_M, simplify_m=SIMPLIFY_M, projection="EPSG:7755", vehicle="LMV", vehicle_factor=1.0,
         component_policy="single_source_component", routing_objective="undirected_network_time",
         reachability_policy="network_plus_source_feeder_within_threshold; fewer_than_3_nodes_unsupported",
         navigation_claim=False, door_to_door_point_reachability=False,

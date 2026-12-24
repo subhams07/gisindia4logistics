@@ -104,13 +104,9 @@ def run_detour_audit(tmp_path, review_rows):
         (tmp_path / "docs" / "review").mkdir(parents=True)
         pd.DataFrame(review_rows, columns=["state", "district", "facility", "reason"]).to_csv(
             tmp_path / "docs" / "review" / "nh_long_detours.csv", index=False)
-    results = []
-    token = audit._RESULT_SINK.set(results)
-    try:
-        audit.audit_route_detours(artifacts, source)
-    finally:
-        audit._RESULT_SINK.reset(token)
-    return {r["check"].split(" (")[0]: r["status"] for r in results}
+    start = len(audit.RESULTS)
+    audit.audit_route_detours(source)
+    return {r["check"].split(" (")[0]: r["status"] for r in audit.RESULTS[start:]}
 
 
 def test_long_detours_follow_the_caveat_rule():

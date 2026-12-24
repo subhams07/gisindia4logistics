@@ -4,7 +4,7 @@ Pydantic data validation schemas for GIS4Logistics API.
 """
 
 import math
-from typing import List, Optional, Dict, Any, Union, Literal
+from typing import Any, Dict, Optional, Union
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
 

@@ -17,7 +17,7 @@ is outside the Stage 4 code closure.
   modelled tariffs) and a highway distance matrix.
 
 Distances are geodesic (pyproj.Geod). EPSG:7755 is used only to collect
-candidates, never to report a distance (AGENTS.md, Phase H).
+candidates, never to report a distance (AGENTS.md, "Geometry and distances").
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from server.services.exceptions import DataIntegrityError, InvalidLocationError,
 
 from server.models.insight_vocabulary import (  # noqa: F401  (re-exported for callers and tests)
     DEFAULT_COMPARISON_WEIGHTS, DETOUR_MIN_EXTRA_KM, DETOUR_RATIO, FACILITY_TYPES, ISOCHRONE_HOURS,
-    NOT_FOUND_NOTE, PLACE_TYPES, ToolInputError, metric_registry,
+    PLACE_TYPES, ToolInputError, metric_registry,
 )
 from server.models.insight_vocabulary import DRIVE_FACILITIES as _DRIVE_FACILITIES
 from server.models.insight_vocabulary import VILLAGE_FACILITIES as _VILLAGE_FACILITIES
@@ -1265,7 +1265,7 @@ def _polygons_cached(path_str: str, mtime_ns: int, columns: tuple):
 def _point_lookup(path: Path, columns: tuple, lon: float, lat: float, nearest_km: float):
     """(row, distance_km or 0.0) of the polygon containing the point, else the nearest within nearest_km."""
     import shapely
-    import shapely.ops
+    from shapely.ops import nearest_points
     gdf = _polygons_cached(str(path), _mtime(path), columns)
     point = shapely.points(lon, lat)
     hits = gdf.sindex.query(point, predicate="intersects")
@@ -1275,14 +1275,13 @@ def _point_lookup(path: Path, columns: tuple, lon: float, lat: float, nearest_km
     if not len(nearest):
         return None, None
     row = gdf.iloc[int(nearest[0])]
-    near_point = shapely.ops.nearest_points(row.geometry, point)[0]
+    near_point = nearest_points(row.geometry, point)[0]
     km = float(geodesic_km(lon, lat, near_point.x, near_point.y))
     return (row, km) if km <= nearest_km else (None, km)
 
 
 def locate_point(store, latitude: float, longitude: float) -> dict[str, Any]:
     """State, district (LGD), sub-district and nearest village point for a coordinate."""
-    import shapely.ops  # noqa: F401  (nearest_points)
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise ToolInputError("latitude/longitude out of range")
     data_dir = _data_dir(store)
