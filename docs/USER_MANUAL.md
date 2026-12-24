@@ -64,8 +64,7 @@ source venv/bin/activate
 # 3. Install the package with development extras
 pip install -e ".[dev]"
 
-# 4. Optional fast audit (subset only; writes docs/audit_report_fast.md)
-# Do not replace full-audit evidence with a fast report for release verification.
+# 4. Optional: the checks that take seconds (writes docs/audit_report_fast.md); without --fast, the full audit
 python scripts/audit/audit_all.py --fast
 
 # 5. Run Python SDK and server verification test suites with pytest
@@ -74,7 +73,7 @@ python -m pytest tests/test_package.py tests/test_server.py
 
 ### Data location
 
-**Data location.** The ~1 GB data directory ships with the Git repository, not with the Python package. If you install non-editably (a wheel, `pip install .`, or `pip install git+https://github.com/subhams07/gisindia4logistics`), also clone the repository and point the package at its data before starting Python, the CLI, the API server or the MCP server: `export GIS4LOGISTICS_DATA_PATH=/path/to/gisindia4logistics/data` (Windows: `set GIS4LOGISTICS_DATA_PATH=C:\path\to\gisindia4logistics\data`). The variable is read once, at import time. An editable install from the clone (`pip install -e .`) finds `data/` automatically. If the data cannot be found, the SDK raises `gisindia4logistics.sdk.DataNotFoundError` (a `DataIntegrityError`), the CLI prints `error: GISIndia4Logistics data not found at <path> ...` and exits 1, and MCP tools return `isError` with code `data_not_found`.
+**Data location.** The ~480 MB data directory ships with the Git repository, not with the Python package. If you install non-editably (a wheel, `pip install .`, or `pip install git+https://github.com/subhams07/gisindia4logistics`), also clone the repository and point the package at its data before starting Python, the CLI, the API server or the MCP server: `export GIS4LOGISTICS_DATA_PATH=/path/to/gisindia4logistics/data` (Windows: `set GIS4LOGISTICS_DATA_PATH=C:\path\to\gisindia4logistics\data`). The variable is read once, at import time. An editable install from the clone (`pip install -e .`) finds `data/` automatically. If the data cannot be found, the SDK raises `gisindia4logistics.sdk.DataNotFoundError` (a `DataIntegrityError`), the CLI prints `error: GISIndia4Logistics data not found at <path> ...` and exits 1, and MCP tools return `isError` with code `data_not_found`.
 
 The CLI `serve` command (also the Docker entrypoint) checks for the data and refuses to start without it, while running `uvicorn server.app:app` directly does not perform that check. The MCP server (`gisindia4logistics mcp`) starts without data, prints a warning on stderr, and answers `initialize` and `tools/list` normally; only tool calls fail.
 
@@ -138,7 +137,7 @@ print(res)
 
 The published outputs in `data/analysis/` are one manifest-validated set
 (`producer_manifest.json`); regenerate them together with
-`python -m scripts.analyze.stage4_generate`. Run on their own, the producer scripts
+`python -m scripts.analyze.stage4_generate` and publish them with `python -m scripts.analyze.stage4_publication`. Run on their own, the producer scripts
 below write to `$GIS4LOGISTICS_OUTPUT_PATH` (default `outputs/`) and refuse to write
 into a directory holding `producer_manifest.json` unless given `--allow-manifest-dir`.
 
@@ -289,9 +288,9 @@ Without cloning the repository, run a published release image (linux/amd64, abou
 ```bash
 docker run -p 8080:8080 --read-only --tmpfs /tmp \
   -e GIS4LOGISTICS_MCP_API_KEYS=me:<a-long-random-token> -e GIS4LOGISTICS_MCP_REQUIRE_AUTH=true \
-  ghcr.io/subhams07/gisindia4logistics:2.6.1      # or :2.6 / :latest
+  ghcr.io/subhams07/gisindia4logistics:latest      # or a release's version number
 ```
-The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (tags `2.6.1`, `2.6`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
+The workflow `.github/workflows/release-container.yml` builds the image for each `v*` tag, runs `scripts/audit/smoke_mcp_http.py` against it and pushes it to GHCR (the version, its `major.minor`, and `latest` for the newest release only). A tag made before the workflow existed is built by running the workflow by hand with the tag.
 
 `docker-compose.yml` applies Cloud Run-like limits: a read-only root filesystem, `/tmp` in memory, 2 GiB and 2 vCPUs. Behind a TLS-inspecting proxy, pass its CA bundle as a build secret: `docker build --secret id=extra_ca,src=/path/to/ca.pem .`
 

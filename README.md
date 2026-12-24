@@ -188,9 +188,9 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e .
 ```
 
-The data ships with the repository, so no downloads or API keys are needed; a full checkout is about 1.3 GB (use `git clone --depth 1` for a faster checkout, or browse lightweight tables like [`data/analysis/india_district_access_summary.csv`](data/analysis/india_district_access_summary.csv) and [`data/logistics_hubs/ports.csv`](data/logistics_hubs/ports.csv) directly on GitHub). The project is installed from source only (it is not published on PyPI) and supports Python 3.10+.
+The data ships with the repository, so no downloads or API keys are needed; `git clone --depth 1` downloads about 190 MB (the full history is about 560 MB). You can also browse lightweight tables like [`data/analysis/india_district_access_summary.csv`](data/analysis/india_district_access_summary.csv) and [`data/logistics_hubs/ports.csv`](data/logistics_hubs/ports.csv) directly on GitHub. The project is installed from source only (it is not published on PyPI) and supports Python 3.10+.
 
-**Data location.** The ~1 GB `data/` directory ships with the Git repository, not with the Python package. If you install non-editably (a wheel, `pip install .`, or `pip install git+https://github.com/subhams07/gisindia4logistics`), also clone the repository and set the variable below before starting Python, the CLI or a server; an editable install from the clone finds `data/` automatically. Without data the SDK raises `DataNotFoundError`, the CLI exits 1 with a clear message, and MCP tools return `data_not_found`.
+**Data location.** The ~480 MB `data/` directory ships with the Git repository, not with the Python package. If you install non-editably (a wheel, `pip install .`, or `pip install git+https://github.com/subhams07/gisindia4logistics`), also clone the repository and set the variable below before starting Python, the CLI or a server; an editable install from the clone finds `data/` automatically. Without data the SDK raises `DataNotFoundError`, the CLI exits 1 with a clear message, and MCP tools return `data_not_found`.
 
 ```bash
 export GIS4LOGISTICS_DATA_PATH=/path/to/gisindia4logistics/data
@@ -320,14 +320,13 @@ ports = pd.read_csv("data/logistics_hubs/ports.csv")                            
 
 ## Known Limitations
 
-These limitations are disclosed alongside the committed outputs; details are in the [CHANGELOG](CHANGELOG.md) and `data/analysis/producer_limitations.json`.
+These limitations are disclosed alongside the committed outputs; details are in the [CHANGELOG](CHANGELOG.md) and `data/analysis/producer_manifest.json` (`limitations`).
 
 - **Gravity model.** The parameters (α 0.85, β 1.65) are **uncalibrated**; a sensitivity table is in the [model assumptions](docs/model_assumptions.md).
 - **Routing scope.** Routing uses the OSM National Highway network plus selected links of other roads, at free-flow speeds; most state roads are not in it. 45 district–facility routes are more than 3× the straight line and over 100 km longer; each is listed with a reason in [`nh_long_detours.csv`](docs/review/nh_long_detours.csv).
 - **Island values.** Highway-access values for Lakshadweep and the Nicobars are over-sea distances.
 - **Isochrone snapping.** Hubs snap to the nearest highway component of at least 1,000 nodes within 150 km. This is a modelling policy.
 - **Tolls.** Toll figures are distance-based estimates, not FASTag/NHAI tariffs.
-- **API warnings.** API responses do not yet carry these routing limitations at the point of use; read `producer_limitations.json`.
 - **Reference vintages and coverage.** Rail stations are a 2016 base, and some hub coordinates are city-level approximations (flagged per row). The GCT list is the 2023 identified roster.
 
 ---
