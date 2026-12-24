@@ -1,7 +1,7 @@
 # ADR 004: Calibrated Spatial Toll Plaza Matching and Tariff Transparency
 
 ## Status
-Proposed — not implemented. Today tolls are still estimated as one plaza per 65 km of route (`server/services/routing_facade.py`).
+Implemented in a simpler form in 2.2.0 as the MCP tool `gis_route_toll_plazas`: OpenStreetMap plazas within 25-500 m (default 200 m) of the route, in route order, with a match confidence and modelled rates. The bonus and penalty scoring below was not built. The route operation itself still reports a distance-based estimate (one plaza per 65 km).
 
 ## Context
 Previous toll calculations relied on a synthetic heuristic (`distance / 65`), which estimated toll counts without identifying actual plazas or their locations. A naive spatial buffer query (e.g. 1–2 km) falsely captures toll plazas on intersecting bypasses, parallel expressways, or state highways. Furthermore, full official toll tariffs for all Indian plazas are not published in a single static open dataset.

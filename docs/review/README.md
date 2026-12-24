@@ -44,5 +44,3 @@ In total, **23 unique stations** in `data/rail/railway_stations.csv` received ve
 # December 2026 Reviews
 
 - [`tachyon_evaluation_2026-12.md`](tachyon_evaluation_2026-12.md) — Tachyon Rust geocoder comparison on India (`gis_search_places` quality, image size, cold-start latency) and Options A–F.
-- [`track_b_review_2026-12.md`](track_b_review_2026-12.md) — Implementation & verification review for Track B (Options A, B, C, and F; deferred Option D), pending Claude confirmation before `v2.6.0`.
-
