@@ -95,11 +95,7 @@ def read_village_access(path: Path) -> pd.DataFrame:
 
 def validate_village_map_paths(data_dir: Path, state: str) -> None:
     slug = state.lower().replace(" ", "_")
-    for folder, suffix in [
-        ("villages_parquet", "soi_villages.parquet"),
-        ("villages", "soi_villages.geojson"),
-    ]:
-        contained_data_path(data_dir, "administrative", folder, f"{slug}_{suffix}")
+    contained_data_path(data_dir, "administrative", "villages_parquet", f"{slug}_soi_villages.parquet")
     contained_data_path(data_dir, "analysis", f"{slug}_village_access.parquet")
     contained_data_path(data_dir, "analysis", f"{slug}_village_access.csv")
     contained_data_path(data_dir, "rail", "railway_stations.csv")

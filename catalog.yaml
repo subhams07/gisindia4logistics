@@ -143,7 +143,7 @@ datasets:
   vintage: current (published by SoI; page updated 2026)
   resolution: village
   access: committed (all 36 state files, 27 from the SoI portal and 9 via the National Water Data Portal)
-  path: data/administrative/villages/*_soi_villages.geojson
+  path: data/administrative/villages_parquet/*_soi_villages.parquet
   fetch_script: scripts/fetch/fetch_village_boundaries_soi.py
   quality_status: verified
   quality_notes: 27 states/UTs from the SoI village portal (586,151 villages) + the 9 border/NE states from SoI files on the
@@ -151,9 +151,9 @@ datasets:
     Sikkim, Pune, Telangana (33), UP (75); TN/Puducherry Subdist column alias fixed; MP Villl_name typo
     fixed; ~1,000 villages have blank names in SoI source (max Uttarakhand 577, Delhi 315) — flagged in
     audit; simplified ~50 m with grid-snap validity pipeline. One attribute schema across all 36 files
-    (scripts/clean/normalize_village_properties.py, audit-enforced) - state is the LGD spelling on every row,
+    (scripts/clean/village_files.py, audit-enforced) - state is the LGD spelling on every row,
     state_code/district_code/sub_district_code/village_code are text, text values have no line breaks or
-    repeated spaces, and "not available" markers (NA, Null, <Null>, Not available) are null; GeoParquet twins in data/administrative/villages_parquet/ carry the same columns. 15 states
+    repeated spaces, and "not available" markers (NA, Null, <Null>, Not available) are null. GeoParquet only since 3.0.0 (GeoJSON up to v2.6.1), source named in the file metadata. 15 states
     keep a Z = 0.0 coordinate from the source (harmless; geometry bytes are left untouched)
 - name: Taluka boundaries (OSM — redistributable)
   category: administrative
@@ -268,7 +268,7 @@ datasets:
   vintage: 2025 (NWDP); Census 2011 attributes
   resolution: village
   access: committed (raw zips downloaded by hand into data/raw/nwdp_villages/, gitignored)
-  path: data/administrative/villages/*_soi_villages.geojson
+  path: data/administrative/villages_parquet/*_soi_villages.parquet
   fetch_script: scripts/fetch/fetch_village_boundaries_nwdp.py
   quality_status: verified
   quality_notes: "72,097 villages (Arunachal 5,803; Assam 26,662; HP 20,773; J&K 6,593; Ladakh 250; Meghalaya 6,897; Manipur 2,674;

@@ -190,18 +190,18 @@ def map_data(tmp_path, monkeypatch):
     matplotlib.use("Agg")
     from scripts.analyze import plot_villages
     root = tmp_path / "data"
-    village_dir = root / "administrative" / "villages"
+    village_dir = root / "administrative" / "villages_parquet"
     village_dir.mkdir(parents=True)
     for state, district in [("odisha", "Cuttack"), ("delhi", "New Delhi"),
                             ("chhattisgarh", "Bilaspur"),
                             ("uttar_pradesh", "Hamirpur"), ("himachal_pradesh", "Hamirpur")]:
         gdf = gpd.GeoDataFrame({"district": [district], "village": ["Map fixture"],
                                "dist_rail_station_km": [3.0]}, geometry=[Point(77, 28)], crs="EPSG:4326")
-        gdf.to_file(village_dir / f"{state}_soi_villages.geojson", driver="GeoJSON")
+        gdf.to_parquet(village_dir / f"{state}_soi_villages.parquet")
     gpd.GeoDataFrame({"district": ["Bilaspur", "Hamirpur"], "village": ["Fixture A", "Fixture B"],
                       "dist_rail_station_km": [3.0, 4.0]},
-                     geometry=[Point(77, 28), Point(77.1, 28.1)], crs="EPSG:4326").to_file(
-                         village_dir / "himachal_pradesh_soi_villages.geojson", driver="GeoJSON")
+                     geometry=[Point(77, 28), Point(77.1, 28.1)], crs="EPSG:4326").to_parquet(
+                         village_dir / "himachal_pradesh_soi_villages.parquet")
     monkeypatch.setattr(plot_villages, "DATA_DIR", root)
     monkeypatch.setattr(tools.settings, "OUTPUT_PATH", tmp_path / "output")
     return tmp_path
@@ -238,27 +238,27 @@ def test_same_name_cross_state_map_outputs_never_overwrite(map_data, district, s
 
 @pytest.mark.parametrize("state", ["../secret", "Haryana/..", "imaginary"])
 def test_map_invalid_state_rejected_before_read(map_data, monkeypatch, state):
-    monkeypatch.setattr(gpd, "read_file", lambda *a, **k: pytest.fail("Must not read invalid state"))
+    monkeypatch.setattr(gpd, "read_parquet", lambda *a, **k: pytest.fail("Must not read invalid state"))
     with pytest.raises(HTTPException) as exc:
         tools.tool_plot_villages_map(state, "Bilaspur")
     assert exc.value.status_code == 422
 
 
 def test_map_metric_validation_before_read(map_data, monkeypatch):
-    monkeypatch.setattr(gpd, "read_file", lambda *a, **k: pytest.fail("Must not read invalid metric"))
+    monkeypatch.setattr(gpd, "read_parquet", lambda *a, **k: pytest.fail("Must not read invalid metric"))
     with pytest.raises(ValueError, match="Unsupported accessibility metric"):
         tools.tool_plot_villages_map("Orissa", "Cuttack", metric="../secret")
 
 
 def test_map_resolved_input_escape_rejected_before_read(map_data, monkeypatch):
-    target = map_data / "data/administrative/villages/odisha_soi_villages.geojson"
+    target = map_data / "data/administrative/villages_parquet/odisha_soi_villages.parquet"
     original = Path.resolve
 
     def escaped(path, *args, **kwargs):
-        return map_data / "private.geojson" if path == target else original(path, *args, **kwargs)
+        return map_data / "private.parquet" if path == target else original(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "resolve", escaped)
-    monkeypatch.setattr(gpd, "read_file", lambda *a, **k: pytest.fail("Must not read escaped path"))
+    monkeypatch.setattr(gpd, "read_parquet", lambda *a, **k: pytest.fail("Must not read escaped path"))
     with pytest.raises(HTTPException) as exc:
         tools.tool_plot_villages_map("Orissa", "Cuttack")
     assert exc.value.status_code == 422

@@ -126,31 +126,13 @@ def test_rail_zone_cleaning_handles_blank_and_placeholders():
     assert er._parse("no data here") is None
 
 
-def test_twin_parity_check_detects_row_and_column_drift(audit, tmp_path):
-    from shapely.geometry import Point
-    villages = tmp_path / "villages"
-    twins = tmp_path / "villages_parquet"
-    villages.mkdir()
-    twins.mkdir()
-    frame = gpd.GeoDataFrame({"village": ["a", "b"]}, geometry=[Point(77, 20), Point(78, 21)], crs=4326)
-    gj = villages / "x_soi_villages.geojson"
-    frame.to_file(gj, driver="GeoJSON")
-    frame.to_parquet(twins / "x_soi_villages.parquet", index=False)
-    read = gpd.read_file(gj)
-    assert [r["status"] for r in _results(audit, audit._twin_parity_check, "v", "x", read, gj)] == ["PASS"]
-    frame.iloc[:1].assign(extra=1).to_parquet(twins / "x_soi_villages.parquet", index=False)
-    assert [r["status"] for r in _results(audit, audit._twin_parity_check, "v", "x", read, gj)] == ["FAIL"]
-    (twins / "x_soi_villages.parquet").unlink()
-    assert [r["status"] for r in _results(audit, audit._twin_parity_check, "v", "x", read, gj)] == ["FAIL"]
-
-
 @needs_data
 def test_catalog_statuses_are_known_and_removed_files_are_not_listed():
     import yaml
     catalog = yaml.safe_load((ROOT / "catalog.yaml").read_text())["datasets"]
     assert {d["quality_status"] for d in catalog} <= {"verified", "community", "sample", "unverified"}
     deleted = {"data/administrative/india_subdistricts_lgd.geojson",
-               "data/administrative/villages/pune_soi_villages.geojson"}
+               "data/administrative/villages"}
     assert not deleted & {d.get("path") for d in catalog}
     assert not any((DATA.parent / path).exists() for path in deleted)
 

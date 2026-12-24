@@ -38,7 +38,7 @@ GISIndia4Logistics adheres strictly to national Indian spatial standards:
   * **Railways**: Indian Railways alpha codes (`station_code`).
 * **Hybrid Storage Architecture**:
   * Small layers stored in plain-text **GeoJSON & CSV** for human inspectability and web rendering.
-  * Heavy layers (142k highway segments, 658k villages, 6.6k subdistricts) stored in **OGC GeoParquet** (`.parquet`) with Snappy compression for $10\times$ faster read performance.
+  * Heavy layers (the highway network, 658k villages, 6.6k sub-districts) stored in **OGC GeoParquet** (`.parquet`), which reads about 10 times faster.
 
 ---
 
@@ -98,6 +98,9 @@ subdistricts_gdf = gpd.read_parquet("data/administrative/india_subdistricts_lgd.
 
 # Load Village Polygons for a State (e.g. Haryana)
 haryana_villages_gdf = gpd.read_parquet("data/administrative/villages_parquet/haryana_soi_villages.parquet")
+
+# A GeoJSON copy, for tools that do not read GeoParquet
+haryana_villages_gdf.to_file("haryana_villages.geojson")
 ```
 
 ### 3.2 Loading Highway Network & Toll Plazas
@@ -274,7 +277,7 @@ The Docker image runs `uvicorn server.app:app` on `$PORT` (default 8080; Cloud R
 * **ReDoc Documentation**: [`http://localhost:8000/redoc`](http://localhost:8000/redoc)
 
 ### 6.2 Docker (laptop and Google Cloud Run)
-One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in the data the server reads (about 300 MB: the GeoJSON twins of the village and NH layers are left out, and the village access tables are converted to Parquet at build time) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
+One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in the data the server reads (about 300 MB: the GeoJSON copy of the NH layer is left out, and the village access tables are converted to Parquet at build time) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
 ```bash
 cp .env.example .env            # put your own token(s) in .env; never commit it
 docker compose up --build       # http://localhost:8080 (REST) and http://localhost:8080/mcp

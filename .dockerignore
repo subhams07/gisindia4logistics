@@ -16,7 +16,6 @@ outputs
 examples
 tests
 data/raw
-data/administrative/villages/*.geojson
 data/roads/india_nh_network.geojson
 *.log
 .ipynb_checkpoints

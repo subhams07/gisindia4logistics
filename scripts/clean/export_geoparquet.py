@@ -124,7 +124,7 @@ def export_all_geoparquet():
         (
             DATA_DIR / "roads" / "toll_plazas.csv",
             DATA_DIR / "roads" / "toll_plazas.parquet",
-            "Toll Plazas (1,536 plazas)"
+            "Toll Plazas (1,585 plazas)"
         ),
         # 7. Railway Stations Table
         (
@@ -149,28 +149,6 @@ def export_all_geoparquet():
             print(f"  -> Original: {res['src_size_mb']} MB ({res['t_read_src_sec']}s) | Parquet: {res['pq_size_mb']} MB ({res['t_read_pq_sec']}s) | {res['speedup']}x faster ({res['compression_pct']}% smaller)")
         else:
             print(f"  [SKIP] Source not found: {src}")
-
-    # 10. Process Village Layers
-    v_dir = DATA_DIR / "administrative" / "villages"
-    pq_v_dir = DATA_DIR / "administrative" / "villages_parquet"
-    pq_v_dir.mkdir(parents=True, exist_ok=True)
-    
-    v_files = sorted(list(v_dir.glob("*.geojson")))
-    print(f"\nConverting {len(v_files)} State Village GeoJSONs to GeoParquet...")
-    
-    total_src_mb = 0.0
-    total_pq_mb = 0.0
-    v_count = 0
-
-    for vf in v_files:
-        dst_v = pq_v_dir / f"{vf.stem}.parquet"
-        res = benchmark_conversion(vf, dst_v, layer_name=vf.name)
-        total_src_mb += res["src_size_mb"]
-        total_pq_mb += res["pq_size_mb"]
-        v_count += res["rows"]
-
-    print(f"  -> Converted {len(v_files)} village datasets ({v_count:,} total features)")
-    print(f"  -> Total Village Size: {round(total_src_mb, 1)} MB GeoJSON -> {round(total_pq_mb, 1)} MB GeoParquet ({round((1.0 - total_pq_mb/total_src_mb)*100, 1)}% smaller)")
 
     print("\n" + "=" * 80)
     print("  GEOPARQUET EXPORT COMPLETED: ALL DATASETS ACCELERATED")

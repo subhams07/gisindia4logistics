@@ -6,8 +6,8 @@
 # .env.example): API keys, MCP-only mode, allowed origins, rate limit.
 #
 # Multi-stage build:
-#   - .dockerignore excludes the large GeoJSON twins (villages/*.geojson and
-#     india_nh_network.geojson); the server reads their Parquet copies.
+#   - .dockerignore excludes india_nh_network.geojson; the server reads the
+#     Parquet copy.
 #   - `prep` converts the 36 *_village_access.csv tables to Parquet and deletes
 #     the CSVs, and builds the highway graph cache.
 #   - `runtime` copies only the prepared `/src` tree and `/cache` so no CSV or

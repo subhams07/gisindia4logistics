@@ -197,7 +197,7 @@ def test_village_map_helpers_receive_canonical_state(api, monkeypatch, endpoint)
 
 
 @pytest.mark.parametrize("endpoint", ["villages/geojson", "villages/map.html"])
-@pytest.mark.parametrize("relative", ["analysis/haryana_village_access.csv", "administrative/villages/haryana_soi_villages.geojson", "rail/railway_stations.csv"])
+@pytest.mark.parametrize("relative", ["analysis/haryana_village_access.csv", "administrative/villages_parquet/haryana_soi_villages.parquet", "rail/railway_stations.csv"])
 def test_map_checks_actual_helper_root_before_loading(api, monkeypatch, endpoint, relative):
     from pathlib import Path
 

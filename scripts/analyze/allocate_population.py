@@ -32,7 +32,6 @@ Usage: python scripts/analyze/allocate_population.py
 from __future__ import annotations
 
 import argparse
-import glob
 import pathlib
 import re
 import sys
@@ -42,6 +41,7 @@ import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
 from standardize import DATA_DIR  # noqa: E402
+from village_files import village_files  # noqa: E402
 
 PROJ = "ESRI:102028"  # Asia South Albers equal-area: area shares need an equal-area CRS
 OFFICIAL_TOTAL = 1_210_854_977
@@ -111,9 +111,9 @@ def village_stats(current: gpd.GeoDataFrame) -> tuple[pd.Series, pd.Series]:
     """
     polys = current.to_crs(4326)[["dkey", "geometry"]]
     counts, pops = [], []
-    for f in glob.glob(str(DATA_DIR / "administrative" / "villages" / "*_soi_villages.geojson")):
-        cols = [c for c in ("population_2011",) if c in gpd.read_file(f, rows=1).columns]
-        v = gpd.read_file(f, columns=cols)
+    for f in village_files().values():
+        v = gpd.read_parquet(f)
+        cols = [c for c in ("population_2011",) if c in v]
         pts = gpd.GeoDataFrame(v[cols], geometry=v.representative_point(), crs=4326)
         hit = gpd.sjoin(pts, polys, predicate="within")
         hit = hit[~hit.index.duplicated(keep="first")]

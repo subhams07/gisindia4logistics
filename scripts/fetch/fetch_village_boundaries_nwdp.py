@@ -16,7 +16,6 @@ standardizes them. Treated as Government of India open data with attribution
 
 Output per state, same schema and geometry pipeline as
 fetch_village_boundaries_soi.py plus population_2011 and households_2011:
-    data/administrative/villages/<state>_soi_villages.geojson
     data/administrative/villages_parquet/<state>_soi_villages.parquet
 
 Usage:
@@ -26,7 +25,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import pathlib
 import sys
 import tempfile
@@ -37,8 +35,9 @@ import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from standardize import DATA_DIR, write_geojson  # noqa: E402
+from standardize import DATA_DIR  # noqa: E402
 from fetch_village_boundaries_soi import robust_prep  # noqa: E402
+from village_files import write_village_file  # noqa: E402
 
 RAW_DIR = DATA_DIR / "raw" / "nwdp_villages"
 NINE_STATES = {
@@ -109,18 +108,8 @@ def main() -> None:
         if empty.any():
             print(f"  {state}: dropping {int(empty.sum())} empty-geometry villages present in source")
             gdf = gdf[~empty]
-        slug = state.lower().replace(" ", "_")
-        path = DATA_DIR / "administrative" / "villages" / f"{slug}_soi_villages.geojson"
-        fc = json.loads(gdf.to_json())
-        fc["name"] = f"{slug}_soi_villages"
-        fc["attribution"] = ATTRIBUTION
-        write_geojson(path, fc)
-        # validate what was written (rounding can break geometries) and mirror it to Parquet
-        back = gpd.read_file(path)
-        if not back.geometry.is_valid.all():
-            raise SystemExit(f"{path.name}: invalid geometry after write")
-        pq = DATA_DIR / "administrative" / "villages_parquet" / f"{slug}_soi_villages.parquet"
-        back.to_parquet(pq, engine="pyarrow", compression="snappy", index=False)
+        path = write_village_file(gdf, state, ATTRIBUTION)
+        back = gpd.read_parquet(path)
         print(f"{state}: {len(back)} villages, {back.district.nunique()} districts, "
               f"{int(back.village_code.isna().sum())} without village code, "
               f"population {int(back.population_2011.sum()):,} -> {path.name} ({path.stat().st_size / 1e6:.1f} MB)")

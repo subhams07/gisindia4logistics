@@ -1,19 +1,15 @@
 """Village codes and text survive reading on pandas 2 and 3 (explicit dtypes, no default NA tokens)."""
-import importlib.util
 from pathlib import Path
 
+import geopandas as gpd
 import pandas as pd
+import pytest
+from shapely.geometry import Point
 
 from scripts.analyze.village_access_io import read_village_access_csv
+from scripts.clean import village_files
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def _normaliser():
-    spec = importlib.util.spec_from_file_location("normalise", ROOT / "scripts/clean/normalize_village_properties.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_codes_keep_leading_zeros_and_text_is_not_parsed_as_missing(tmp_path):
@@ -37,11 +33,27 @@ def test_committed_zero_padded_codes_survive_the_api_reader():
     assert frame.village_code.fillna("").tolist() == raw.village_code.tolist()
 
 
+def _frame(**columns):
+    return gpd.GeoDataFrame(columns, geometry=[Point(75, 31).buffer(0.01)] * len(next(iter(columns.values()))), crs=4326)
+
+
 def test_not_available_markers_become_null_but_similar_names_stay():
-    module = _normaliser()
-    props = {"state": "PUNJAB", "village": "NONE", "village_code": "Not available", "village_category": "NA",
-             "sub_district_code": "<Null>", "district": " Tarn  Taran\r\n", "district_code": 37}
-    out = module.normalise_properties(props, "Punjab")
-    assert out == {"state": "Punjab", "village": "NONE", "village_code": None, "village_category": None,
+    out = village_files.normalise(_frame(
+        state=["PUNJAB"], village=["NONE"], village_code=["Not available"], village_category=["NA"],
+        sub_district_code=["<Null>"], district=[" Tarn  Taran\r\n"], district_code=[37]), "Punjab")
+    row = out.drop(columns="geometry").astype(object).where(lambda f: f.notna(), None).iloc[0].to_dict()
+    assert row == {"state": "Punjab", "village": "NONE", "village_code": None, "village_category": None,
                    "sub_district_code": None, "district": "Tarn Taran", "district_code": "37"}
-    assert list(out) == list(props)
+
+
+def test_a_written_village_file_keeps_rows_codes_and_names_its_source(tmp_path):
+    frame = _frame(village=["A", "B"], village_code=["055", None])
+    path = village_files.write_village_file(frame, "Punjab", "Village boundaries: Survey of India", tmp_path)
+    assert path == village_files.village_file("punjab", tmp_path) and village_files.village_files(tmp_path) == {"punjab": path}
+    back = gpd.read_parquet(path)
+    assert back.columns.tolist() == ["state", "village", "village_code", "geometry"]
+    assert back.village.tolist() == ["A", "B"] and back.village_code.iloc[0] == "055" and pd.isna(back.village_code.iloc[1])
+    assert back.geometry.geom_equals(frame.geometry).all()
+    assert village_files.attribution(path) == "Village boundaries: Survey of India"
+    with pytest.raises(ValueError, match="valid"):
+        village_files.write_village_file(frame.to_crs(7755), "Punjab", "x", tmp_path)

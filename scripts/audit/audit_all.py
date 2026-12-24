@@ -31,6 +31,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
 if str(pathlib.Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from standardize import DATA_DIR, REPO_ROOT, clean_state_name  # noqa: E402
+from village_files import CODE_COLUMNS as VILLAGE_CODE_COLUMNS  # noqa: E402
+from village_files import MISSING_MARKERS as VILLAGE_MISSING_MARKERS  # noqa: E402
+from village_files import attribution as village_attribution, village_file, village_files  # noqa: E402
 
 # ---------------------------------------------------------------- reference
 # District counts per state/UT in the SoI ABDB layer (incl. 2024-25 formations:
@@ -208,15 +211,17 @@ def audit_boundaries(source_root=DATA_DIR):
           uncoded == ["MIRPUR", "MUZAFFARABAD", "NAZUL", "SHAHDARA"], str(uncoded))
 
 
+def _parquet_rows(path) -> int:
+    import pyarrow.parquet as pq
+    return pq.read_metadata(path).num_rows
+
+
 def audit_villages(source_root=DATA_DIR):
     print("\n== SoI village files ==")
-    files = sorted(glob.glob(str(source_root / "administrative" / "villages" / "*_soi_villages.geojson")))
-    slugs = {pathlib.Path(f).stem.replace("_soi_villages", "") for f in files}
-    # pune_* is a district extract, not a state file
-    state_slugs = {s for s in slugs if not s.startswith("pune")}
+    files = village_files(source_root)
     expected_slugs = {s.lower().replace(" ", "_") for s in SOI_PUBLISHED_STATES + NWDP_VILLAGE_STATES}
-    missing = expected_slugs - state_slugs
-    extra = state_slugs - expected_slugs
+    missing = expected_slugs - set(files)
+    extra = set(files) - expected_slugs
     check("villages", "village files for all 36 states/UTs", "FAIL",
           not missing and not extra, f"missing={sorted(missing)} extra={sorted(extra)}")
     # NWDP files carry village-level Census 2011 population: state sums must
@@ -225,9 +230,9 @@ def audit_villages(source_root=DATA_DIR):
     census_tot = census.groupby(census.state.str.lower()).Population.sum()
     pops = {}
     for st in NWDP_VILLAGE_STATES:
-        f = source_root / "administrative" / "villages" / f"{st.lower().replace(' ', '_')}_soi_villages.geojson"
+        f = village_file(st, source_root)
         if f.exists():
-            pops[st] = gpd.read_file(f, columns=["population_2011"], ignore_geometry=True).population_2011.sum()
+            pops[st] = pd.read_parquet(f, columns=["population_2011"]).population_2011.sum()
     pops["Jammu and Kashmir"] = pops.get("Jammu and Kashmir", 0) + pops.pop("Ladakh", 0)
     off = {st: (int(v), int(census_tot.get(st.lower(), 0))) for st, v in pops.items()
            if abs(v - census_tot.get(st.lower(), 0)) > 0.0005 * census_tot.get(st.lower(), 1)}
@@ -237,12 +242,9 @@ def audit_villages(source_root=DATA_DIR):
     dist = gpd.read_file(source_root / "administrative" / "india_districts_lgd.geojson")
     dist_counts = dist.groupby("state")["district"].count()
 
-    for f in files:
-        g = gpd.read_file(f)
-        slug = pathlib.Path(f).stem.replace("_soi_villages", "")
+    for slug, f in files.items():
+        g = gpd.read_parquet(f)
         state = clean_state_name(slug.replace("_", " "))
-        if slug.startswith("pune"):
-            continue
         has = {"village", "village_code", "district", "district_code",
                "sub_district", "sub_district_code"} <= set(g.columns)
         check("villages", f"{slug}: full schema", "FAIL", has,
@@ -252,8 +254,9 @@ def audit_villages(source_root=DATA_DIR):
               f"{int(g['village'].isna().sum())} blank in SoI source" if "village" in g else "no col")
         check("villages", f"{slug}: geometries valid+non-empty", "FAIL",
               bool(g.geometry.is_valid.all()) and not g.geometry.is_empty.any())
-        _twin_parity_check("villages", slug, g, pathlib.Path(f))
-        _village_schema_check(slug, state, g, pathlib.Path(f))
+        check("villages", f"{slug}: file names its source", "FAIL",
+              "Survey of India" in village_attribution(f), village_attribution(f))
+        _village_schema_check(slug, state, g, f)
         ref = CENSUS_VILLAGES_2011.get(state)
         if ref:
             ratio = len(g) / ref
@@ -272,29 +275,20 @@ def audit_villages(source_root=DATA_DIR):
                   nd >= exp - 1, f"{nd}/{exp}")
 
 
-
-VILLAGE_CODE_COLUMNS = ("state_code", "district_code", "sub_district_code", "village_code")
-VILLAGE_MISSING_MARKERS = frozenset({"na", "null", "<null>", "not available"})
-
-
-def _village_schema_check(slug, state, frame, geojson_path):
-    """One attribute schema for all 36 village files (normalize_village_properties.py):
-    `state` is the file's LGD state spelling on every row, codes are text in the
-    GeoJSON and in the Parquet twin, and no text value has line breaks or
-    repeated spaces."""
+def _village_schema_check(slug, state, frame, path):
+    """One attribute schema for all 36 village files (scripts/clean/village_files.py):
+    `state` is the file's LGD state spelling on every row, codes are text, and no
+    text value has line breaks or repeated spaces."""
     import pyarrow as pa
     import pyarrow.parquet as pq
     values = set(frame["state"].dropna()) if "state" in frame else set()
     ok = "state" in frame and frame["state"].notna().all() and values == {state}
     check("villages", f"{slug}: state column == '{state}' on every row", "FAIL", bool(ok),
           "no state column" if "state" not in frame else f"values {sorted(map(repr, values))[:4]}")
-    twin = _parquet_twin(geojson_path)
-    schema = pq.read_schema(twin) if twin.exists() else None
-    not_text = [c for c in VILLAGE_CODE_COLUMNS if c in frame and (
-        frame[c].dropna().map(lambda v: not isinstance(v, str)).any()
-        or (schema is not None and c in schema.names
-            and not pa.types.is_string(schema.field(c).type) and not pa.types.is_large_string(schema.field(c).type)))]
-    check("villages", f"{slug}: code columns are text (GeoJSON and parquet)", "FAIL", not not_text,
+    schema = pq.read_schema(path)
+    not_text = [c for c in VILLAGE_CODE_COLUMNS if c in schema.names
+                and not (pa.types.is_string(schema.field(c).type) or pa.types.is_large_string(schema.field(c).type))]
+    check("villages", f"{slug}: code columns are text", "FAIL", not not_text,
           ", ".join(not_text))
     text = [c for c in frame.columns if c != "geometry"
             and (frame[c].dtype == object or pd.api.types.is_string_dtype(frame[c]))]
@@ -334,29 +328,9 @@ def _node_district_mismatches(table, source_root, districts=None):
     return bad
 
 
-def _parquet_twin(geojson_path: pathlib.Path) -> pathlib.Path:
-    return geojson_path.parent.parent / "villages_parquet" / f"{geojson_path.stem}.parquet"
-
-
-def _twin_parity_check(dataset, slug, frame, geojson_path):
-    """The GeoParquet twin must hold the same rows and columns as the GeoJSON."""
-    import pyarrow.parquet as pq
-    twin = _parquet_twin(geojson_path)
-    if not twin.exists():
-        check(dataset, f"{slug}: parquet twin exists", "FAIL", False, str(twin.name))
-        return
-    meta = pq.read_metadata(twin)
-    columns = set(meta.schema.names) - {"__index_level_0__"}
-    same = meta.num_rows == len(frame) and columns == set(frame.columns)
-    check(dataset, f"{slug}: parquet twin rows and columns match", "FAIL", same,
-          f"{meta.num_rows} vs {len(frame)} rows; column diff {sorted(columns ^ set(frame.columns))}")
-
-
 def audit_analysis(source_root=DATA_DIR, artifact_root=None):
     artifact_root = source_root / "analysis" if artifact_root is None else artifact_root
     print("\n== analysis outputs ==")
-    village_files = [f for f in glob.glob(str(source_root / "administrative" / "villages" / "*_soi_villages.geojson"))
-                     if "pune" not in f]
     summaries = [f for f in glob.glob(str(artifact_root / "*_district_access_summary.csv"))
                  if "india_district" not in f]
     check("analysis", "36 state summaries", "FAIL", len(summaries) == 36, f"{len(summaries)}")
@@ -367,13 +341,12 @@ def audit_analysis(source_root=DATA_DIR, artifact_root=None):
           f"{roll.state.nunique()} states, {(roll.district=='__STATE__').sum()} state rows")
 
     # per-state: village_access row count == source village file count
-    for vf in village_files:
-        slug = pathlib.Path(vf).stem.replace("_soi_villages", "")
+    for slug, vf in village_files(source_root).items():
         av = artifact_root / f"{slug}_village_access.csv"
         if not av.exists():
             check("analysis", f"{slug}: village access table exists", "FAIL", False)
             continue
-        n_src = len(gpd.read_file(vf))
+        n_src = _parquet_rows(vf)
         n_out = len(pd.read_csv(av))
         check("analysis", f"{slug}: row count matches source", "FAIL",
               n_src == n_out, f"{n_out} vs {n_src}")
@@ -388,7 +361,7 @@ def audit_analysis(source_root=DATA_DIR, artifact_root=None):
                "port": pd.read_csv(source_root / "logistics_hubs" / "ports.csv")}
     for slug in ("haryana", "kerala", "andaman_and_nicobar_islands", "sikkim"):
         av = pd.read_csv(artifact_root / f"{slug}_village_access.csv", low_memory=False)
-        vill = gpd.read_file(source_root / "administrative" / "villages" / f"{slug}_soi_villages.geojson", columns=[])
+        vill = gpd.read_parquet(village_file(slug, source_root), columns=["geometry"])
         sample = vill.geometry.representative_point().sample(40, random_state=42)
         for kind, fac in targets.items():
             fac = fac.dropna(subset=["latitude", "longitude"])
@@ -426,21 +399,19 @@ def audit_access_districts(source_root, artifact_root, roll):
     lgd = {(s, None if pd.isna(c) else int(c), d)
            for s, d, c in zip(districts.state, districts.district, districts.district_code)}
     states = sorted(districts.state.unique())
-    village_dir = source_root / "administrative" / "villages"
     bad_states, n_rows, n_near, broken_text = [], 0, 0, []
     for st in states:
         slug = st.lower().replace(" ", "_")
-        src = village_dir / f"{slug}_soi_villages.geojson"
-        src = src if src.exists() else None
+        src = village_file(slug, source_root)
         av_path = artifact_root / f"{slug}_village_access.csv"
-        if src is None or not av_path.exists():
+        if not src.exists() or not av_path.exists():
             continue
         av = pd.read_csv(av_path, usecols=["village", "village_code", "district", "district_code", "district_assignment"],
                          dtype={"village": str, "village_code": str})
         multiline = av[["village", "village_code"]].apply(lambda col: col.str.contains(r"[\r\n]|\s{2}", regex=True, na=False)).any(axis=1)
         if multiline.any():
             broken_text.append(f"{slug}: {int(multiline.sum())}")
-        vill = gpd.read_file(src, columns=[])
+        vill = gpd.read_parquet(src, columns=["geometry"])
         if len(av) != len(vill):
             bad_states.append(f"{slug}: row count")
             continue
@@ -2065,11 +2036,8 @@ def main() -> None:
         deep_counts["admin:districts"] = len(dist)
         sub = gpd.read_file(source_root / "administrative" / "india_subdistricts_lgd.gpkg")
         deep_counts["admin:subdistricts"] = len(sub)
-        import glob as g
-        for f in g.glob(str(source_root / "administrative" / "villages" / "*_soi_villages.geojson")):
-            # row count from the GeoParquet twin's metadata (the audit checks parity)
-            import pyarrow.parquet as pq
-            deep_counts[f"villages:{pathlib.Path(f).stem}"] = pq.read_metadata(_parquet_twin(pathlib.Path(f))).num_rows
+        for slug, f in village_files(source_root).items():
+            deep_counts[f"villages:{slug}_soi_villages"] = _parquet_rows(f)
         deep_counts.update(collect_counts(source_root, artifact_root))
         baseline_path = source_root / "audit_baseline.json"
         baseline_path.write_text(json.dumps(deep_counts, indent=1, sort_keys=True))
