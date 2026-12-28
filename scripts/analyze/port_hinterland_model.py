@@ -40,6 +40,27 @@ PORT_MATRIX_DATA = {
     "drive_hours_to_mormugao": ("Mormugao Port", 20.50),
 }
 
+# Non-major commercial ports included in nh_district_port_matrix.csv (routing, freight cost,
+# port options, catchments); gravity baseline remains the 12 IPA major ports unless a caller
+# supplies explicit custom capacities.
+NON_MAJOR_PORT_COLUMNS = {
+    "drive_hours_to_mundra": "Mundra Port",
+    "drive_hours_to_pipavav": "Pipavav Port",
+    "drive_hours_to_hazira": "Hazira Port",
+    "drive_hours_to_dahej": "Dahej Port",
+    "drive_hours_to_dhamra": "Dhamra Port",
+    "drive_hours_to_gangavaram": "Gangavaram Port",
+    "drive_hours_to_krishnapatnam": "Krishnapatnam Port",
+    "drive_hours_to_karaikal": "Karaikal Port",
+    "drive_hours_to_vizhinjam_international_seaport": "Vizhinjam International Seaport",
+    "drive_hours_to_kattupalli": "Kattupalli Port",
+}
+
+ALL_COMMERCIAL_PORT_COLUMNS = {
+    **{col: name for col, (name, _) in PORT_MATRIX_DATA.items()},
+    **NON_MAJOR_PORT_COLUMNS,
+}
+
 
 def canonical_port_capacities(capacities: dict) -> dict:
     """Capacity overrides keyed by canonical port label (aliases such as the earlier

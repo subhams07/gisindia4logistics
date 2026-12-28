@@ -210,6 +210,8 @@ def _facility_frame(store) -> pd.DataFrame:
         ] if detail_cols else [{} for _ in range(len(df))]
         if "unlocode" in cols:
             frame["alt_code"] = df["unlocode"].astype("string")
+        elif "former_station_code" in cols:  # AWB still finds Chhatrapati Sambhajinagar (CPSN)
+            frame["alt_code"] = df["former_station_code"].astype("string")
         else:
             frame["alt_code"] = pd.Series(pd.NA, index=df.index, dtype="string")
         parts.append(frame)
@@ -241,7 +243,7 @@ def _facility_record(row: pd.Series) -> dict[str, Any]:
         "source_url": _clean(row["source_url"]),
     }
     if _clean(row.get("alt_code")):
-        record["unlocode"] = _clean(row["alt_code"])
+        record["former_code" if row["type"] == "rail_station" else "unlocode"] = _clean(row["alt_code"])
     return {k: v for k, v in record.items() if v not in (None, {}, "")}
 
 
@@ -302,8 +304,9 @@ def _facility_notes(facility_type: str) -> list[str]:
         notes.append("Toll plazas are clustered OpenStreetMap toll booths (ODbL); names may be synthesised "
                      "from the district; no tariffs.")
     if facility_type == "rail_station":
-        notes.append("Station base table: DataMeet 2016 (licence not declared); NSG categories from a "
-                     "community source.")
+        notes.append("Station register: OpenStreetMap 2026 (ODbL), with stations OpenStreetMap lacks kept from the "
+                     "2016 DataMeet table (match_method baseline); states from Survey of India polygons; "
+                     "NSG categories from a community roster.")
     return notes
 
 
@@ -335,11 +338,12 @@ def district_table(store) -> pd.DataFrame:
     base = store.districts_df
     if base is None or base.empty:
         raise DataIntegrityError("District table is unavailable")
-    keep = [c for c in ("state", "district", "district_code", "pop_2011", "villages", "area_sqkm",
-                        "subdistrict_count", "method") if c in base.columns]
+    keep = [c for c in ("state", "district", "district_code", "pop_2011", "pop_2026_projected",
+                        "villages", "area_sqkm", "subdistrict_count", "method") if c in base.columns]
     table = _with_key(base[keep].rename(columns={"pop_2011": "population", "method": "population_method"}))
     area = pd.to_numeric(table.get("area_sqkm"), errors="coerce")
-    table["population_density_per_sqkm"] = (pd.to_numeric(table["population"], errors="coerce") / area).where(area > 0)
+    pop = pd.to_numeric(table.get("population"), errors="coerce") if "population" in table.columns else pd.Series(np.nan, index=table.index)
+    table["population_density_per_sqkm"] = (pop / area).where(area > 0)
 
     joins = []
     access = getattr(store, "district_access_df", None)
@@ -467,10 +471,14 @@ def _district_name_targets(store, name: str) -> list[tuple[str, str]]:
     path = _data_dir(store) / "aliases" / "district_aliases.csv"
     if path.is_file():
         targets += _district_aliases_cached(str(path), _mtime(path)).get(q, [])
-    table = district_table(store)
-    names = {key: (state, district) for key, state, district in zip(table["_key"], table["state"], table["district"])}
-    targets += [names[key] for key, former in _former_district_names(store).items()
-                if _norm(former) == q and key in names]
+    base = getattr(store, "districts_df", None)
+    if base is not None and not base.empty and {"state", "district", "district_code"}.issubset(base.columns):
+        names = {
+            _district_key(state, code, district): (str(state), str(district))
+            for state, code, district in zip(base["state"], base["district_code"], base["district"])
+        }
+        targets += [names[key] for key, former in _former_district_names(store).items()
+                    if _norm(former) == q and key in names]
     return list(dict.fromkeys(targets))
 
 
@@ -482,13 +490,13 @@ def canonical_district(store, district: Any, state: Optional[str] = None) -> tup
     """
     if not isinstance(district, str) or not district.strip() or district.strip().isdigit():
         return district, state
-    if getattr(store, "districts_df", None) is None or not hasattr(store, "data_dir"):
+    base = getattr(store, "districts_df", None)
+    if base is None or base.empty or not hasattr(store, "data_dir") or not {"state", "district"}.issubset(base.columns):
         return district, state  # a partial store (tests, a store still loading): names go through as given
     canon = canonical_state(state)
     q = _norm(district)
-    table = district_table(store)
-    same_state = table["state"] == canon if canon else pd.Series(True, index=table.index)
-    if (table.loc[same_state, "district"].map(_norm) == q).any():
+    same_state = (base["state"].map(clean_state_name) == canon) if canon else pd.Series(True, index=base.index)
+    if (base.loc[same_state, "district"].fillna("").map(_norm) == q).any():
         return district, state
     targets = [t for t in _district_name_targets(store, district) if canon is None or t[0] == canon]
     if len(targets) != 1:
@@ -656,19 +664,23 @@ def _describe(metric: dict[str, Any]) -> str:
 # --------------------------------------------------------------------------- #
 
 def _major_ports() -> dict[str, str]:
-    """Matrix column slug -> canonical port name, for the 12 major ports."""
+    """Matrix column slug -> canonical port name, for the 12 IPA major ports."""
     from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA
     return {column[len("drive_hours_to_"):]: name for column, (name, _) in PORT_MATRIX_DATA.items()}
 
 
-def resolve_major_port(store, port: str) -> tuple[str, str]:
-    """(slug, canonical name) of a major port from a name, alias, UN/LOCODE or hub code."""
-    majors = _major_ports()
-    by_name = {_norm(name): slug for slug, name in majors.items()}
+def _commercial_ports() -> dict[str, str]:
+    """Matrix column slug -> canonical port name, for all 22 commercial ports."""
+    from scripts.analyze.port_hinterland_model import ALL_COMMERCIAL_PORT_COLUMNS
+    return {column[len("drive_hours_to_"):]: name for column, name in ALL_COMMERCIAL_PORT_COLUMNS.items()}
+
+
+def _resolve_port_in(store, port: str, catalog: dict[str, str], label_desc: str) -> tuple[str, str]:
+    by_name = {_norm(name): slug for slug, name in catalog.items()}
     label = canonical_port_label(port)
     if _norm(label) in by_name:
         slug = by_name[_norm(label)]
-        return slug, majors[slug]
+        return slug, catalog[slug]
     frame = _facility_frame(store)
     ports = frame[frame["type"] == "port"]
     q = _norm(port)
@@ -678,22 +690,33 @@ def resolve_major_port(store, port: str) -> tuple[str, str]:
     for _, row in hit.iterrows():
         if _norm(row["name"]) in by_name:
             slug = by_name[_norm(row["name"])]
-            return slug, majors[slug]
+            return slug, catalog[slug]
     raise PlaceNotFoundError(
-        f"Not one of the 12 major ports in the drive-time matrix: {', '.join(majors.values())}.")
+        f"Not one of the {label_desc} in the drive-time matrix: {', '.join(catalog.values())}.")
+
+
+def resolve_major_port(store, port: str) -> tuple[str, str]:
+    """(slug, canonical name) of a major port from a name, alias, UN/LOCODE or hub code."""
+    return _resolve_port_in(store, port, _major_ports(), "12 major ports")
+
+
+def resolve_commercial_port(store, port: str) -> tuple[str, str]:
+    """(slug, canonical name) of any of the 22 commercial ports from name, alias, UN/LOCODE or hub code."""
+    return _resolve_port_in(store, port, _commercial_ports(), "22 commercial ports")
 
 
 def port_options(store, district: str, state: Optional[str] = None) -> dict[str, Any]:
-    """All 12 major ports by drive time from a district, plus its hinterland and modal split."""
+    """All 12 major ports and 22 commercial ports by drive time from a district, plus hinterland and modal split."""
     row = resolve_district(store, district, state)
     majors = _major_ports()
+    all_ports = _commercial_ports()
     frame = _facility_frame(store)
     port_rows = frame[frame["type"] == "port"]
     port_points = {_norm(r["name"]): (r["longitude"], r["latitude"]) for _, r in port_rows.iterrows()}
     points = _district_points(store)
     origin = points[points["_key"] == row["_key"]]
-    ports = []
-    for slug, name in majors.items():
+
+    def _port_entry(slug: str, name: str) -> dict[str, Any]:
         hours = _round(row.get(f"drive_hours_to_{slug}"), 2)
         km = _round(row.get(f"road_km_to_{slug}"), 1)
         option = {"port": name, "drive_time_hours": hours, "road_distance_km": km}
@@ -703,8 +726,15 @@ def port_options(store, district: str, state: Optional[str] = None) -> dict[str,
             option["straight_line_km"] = round(straight, 1)
             if detour_caveat(km, straight):
                 option["caveat"] = detour_caveat(km, straight)
-        ports.append(option)
+        return option
+
+    ports = [_port_entry(slug, name) for slug, name in majors.items()]
     ports.sort(key=lambda p: (p["drive_time_hours"] is None, p["drive_time_hours"] or 0))
+    commercial = [
+        _port_entry(slug, name) for slug, name in all_ports.items()
+        if f"drive_hours_to_{slug}" in row.index
+    ]
+    commercial.sort(key=lambda p: (p["drive_time_hours"] is None, p["drive_time_hours"] or 0))
     island = bool(_clean(row.get("is_island")))
     nearest_any = {
         "port": _clean(row.get("nearest_port_name")),
@@ -719,6 +749,7 @@ def port_options(store, district: str, state: Optional[str] = None) -> dict[str,
         "population": _code(row.get("population")),
         "is_island": island,
         "major_ports_by_drive_time": ports,
+        "all_commercial_ports_by_drive_time": commercial,
         "nearest_port_any": nearest_any,
         "hinterland": {
             "primary_port": _clean(row.get("primary_port")),
@@ -752,7 +783,9 @@ def port_options(store, district: str, state: Optional[str] = None) -> dict[str,
 def _district_points_cached(path_str: str, mtime_ns: int):
     import geopandas as gpd
     gdf = gpd.read_parquet(path_str, columns=["state", "district", "district_code", "geometry"])
-    points = gdf.geometry.representative_point()
+    # Compute representative points in EPSG:7755 and transform back to WGS84 so
+    # district coordinates match LocationResolver and Stage 4 identically.
+    points = gdf.to_crs(7755).geometry.representative_point().to_crs(4326)
     return pd.DataFrame({
         "_key": [_district_key(s, c, d) for s, c, d in zip(gdf["state"], gdf["district_code"], gdf["district"])],
         "longitude": points.x.to_numpy(), "latitude": points.y.to_numpy(),
@@ -766,15 +799,18 @@ def _district_points(store) -> pd.DataFrame:
 
 def facility_catchment(store, facility: str, max_hours: float, facility_type: str = "port",
                        limit: int = 50) -> dict[str, Any]:
-    """Districts within a drive time of a major port (matrix) or an MMLP (precomputed isochrones)."""
+    """Districts within a drive time of a commercial port (matrix) or an MMLP (precomputed isochrones)."""
     if facility_type not in ("port", "mmlp"):
         raise ToolInputError("facility_type must be 'port' or 'mmlp'")
     if not (0 < max_hours <= 48):
         raise ToolInputError("max_hours must be greater than 0 and at most 48")
     table = district_table(store)
     if facility_type == "port":
-        slug, name = resolve_major_port(store, facility)
-        hours = pd.to_numeric(table.get(f"drive_hours_to_{slug}"), errors="coerce")
+        slug, name = resolve_commercial_port(store, facility)
+        col = f"drive_hours_to_{slug}"
+        if col not in table.columns:
+            raise PlaceNotFoundError(f"Port '{name}' is not present in the loaded drive-time matrix.")
+        hours = pd.to_numeric(table.get(col), errors="coerce")
         inside = table[hours <= max_hours].assign(_hours=hours[hours <= max_hours]).sort_values("_hours")
         method = "Modelled National Highway drive time from each district's representative point (port matrix)."
     else:
@@ -788,21 +824,27 @@ def facility_catchment(store, facility: str, max_hours: float, facility_type: st
         keys = set(points.loc[within, "_key"])
         inside = table[table["_key"].isin(keys)].assign(_hours=np.nan).sort_values(["state", "district"])
         method = ("District representative point inside the precomputed approximate highway catchment "
-                  "(convex hull + 8 km buffer); an approximation, not door-to-door reachability.")
+                  "(land-clipped concave hull + 8 km buffer); an approximation, not door-to-door reachability.")
     population = pd.to_numeric(inside["population"], errors="coerce")
+    pop_2026 = (pd.to_numeric(inside["pop_2026_projected"], errors="coerce")
+                if "pop_2026_projected" in inside.columns else pd.Series(np.nan, index=inside.index))
     by_state = (inside.assign(population=population).groupby("state")
                 .agg(districts=("district", "count"), population=("population", "sum"))
                 .sort_values("population", ascending=False).reset_index())
     districts = [{**_district_identity(r), "drive_time_hours": _round(r["_hours"]),
                   "population": _code(r.get("population"))} for _, r in inside.head(limit).iterrows()]
-    return {
+    out = {
         "facility": name, "facility_type": facility_type, "max_hours": max_hours, "method": method,
         "district_count": len(inside), "population_total": int(population.sum()) if len(inside) else 0,
         "by_state": [{"state": r["state"], "districts": int(r["districts"]), "population": int(r["population"])}
                      for _, r in by_state.iterrows()],
         "districts": districts, "truncated": len(inside) > len(districts),
-        "notes": ["Population is the Census 2011 basis allocated to current districts."],
+        "notes": ["population_total is Census 2011 allocated to current districts; population_2026_projected_total "
+                  "is from the MoHFW Technical Group on Population Projections (2011-2036, Table 21)."],
     }
+    if pop_2026.notna().any():
+        out["population_2026_projected_total"] = int(pop_2026.sum())
+    return out
 
 
 @functools.lru_cache(maxsize=2)
@@ -875,7 +917,7 @@ def state_profile(store, state: str) -> dict[str, Any]:
         return [{"district": r["district"], "value": r["value"]}
                 for r in rank_districts(store, metric, canon, order, 3)["districts"]]
 
-    return {
+    out_profile = {
         "state": canon,
         "districts": len(rows),
         "population": int(pd.to_numeric(rows["population"], errors="coerce").sum()),
@@ -897,6 +939,9 @@ def state_profile(store, state: str) -> dict[str, Any]:
             "not complete national inventories.",
         ],
     }
+    if "pop_2026_projected" in rows.columns and rows["pop_2026_projected"].notna().any():
+        out_profile["population_2026_projected"] = int(pd.to_numeric(rows["pop_2026_projected"], errors="coerce").sum())
+    return out_profile
 
 
 # --------------------------------------------------------------------------- #
@@ -1063,9 +1108,17 @@ def _subdistrict_points(store) -> pd.DataFrame:
     return _subdistrict_points_cached(str(path), _mtime(path))
 
 
+# search_places scores from here up are the asked name, alias, former name or code itself; lower ones are partial or
+# similar names (prefix 90, word 80, part 70, spelling at most 60; each type subtracts up to 5).
+EXACT_SCORE = 95
+
+
 def search_places(store, query: Optional[str], place_type: str = "any", state: Optional[str] = None,
-                  limit: int = 10) -> dict[str, Any]:
-    """Find states, districts, sub-districts, villages (with a state), facilities, stations and toll plazas."""
+                  limit: int = 10, *, with_match: bool = False) -> dict[str, Any]:
+    """Find states, districts, sub-districts, villages (with a state), facilities, stations and toll plazas.
+
+    ``with_match`` adds ``exact`` to each result: the query is the place's name, alias, former name or code.
+    """
     if place_type not in PLACE_TYPES:
         raise ToolInputError(f"place_type must be one of: {', '.join(PLACE_TYPES)}")
     canon = canonical_state(state)
@@ -1215,6 +1268,7 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
                                    "score": int(score[i]) - 5})
 
     facility_types = {"facility": [t for t in FACILITY_TYPES if t not in ("rail_station", "toll_plaza")],
+                      "industrial_estate": ["industrial_estate"],
                       "rail_station": ["rail_station"], "toll_plaza": ["toll_plaza"],
                       "any": list(FACILITY_TYPES)}.get(place_type, [])
     if facility_types:
@@ -1226,6 +1280,13 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
         for ftype, name_norm in _alias_targets(store, query):
             code_hit |= (rows["type"] == ftype) & (rows["name_norm"] == name_norm)
         score = _match_score(q, rows["name_norm"]).where(~code_hit, 100)
+        # Multi-token AND match (e.g. "Chakan MIDC" matches "MIDC Chakan Industrial Area")
+        tokens = [t for t in q.split() if len(t) >= 2]
+        if len(tokens) >= 2:
+            all_tok = pd.Series(True, index=rows.index)
+            for tok in tokens:
+                all_tok &= rows["name_norm"].str.contains(r"\b" + re.escape(tok) + r"\b", regex=True)
+            score = score.where(~(all_tok & (score < 85)), 85)
         if not (score > 0).any():
             score = _fuzzy(q, rows["name_norm"])
         for i in score[score > 0].index:
@@ -1234,10 +1295,34 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
             record.pop("source_url", None)
             candidates.append({**record, "type": record["type"], "score": int(score[i]) - 1})
 
+    # If still no results and query contains generic estate/hub qualifiers, retry stripped base term
+    if not candidates and place_type in ("any", "facility", "industrial_estate", "district", "sub_district"):
+        stripped = re.sub(
+            r"\b(midc|gidc|sipcot|riico|kiadb|hsiidc|hsidc|industrial\s+area|industrial\s+estate|"
+            r"industrial\s+park|logistics\s+park|sez|port|icd|cfs|mmlp)\b",
+            " ",
+            q,
+        )
+        stripped = " ".join(stripped.split())
+        if stripped and stripped != q and len(stripped) >= 3:
+            fallback = search_places(store, query=stripped, place_type=place_type, state=state, limit=limit,
+                                     with_match=with_match)
+            if fallback.get("results"):
+                if with_match:  # part of the query was ignored
+                    for item in fallback["results"]:
+                        item["exact"] = False
+                fallback["query"] = query
+                fallback["notes"] = list(fallback.get("notes", [])) + [
+                    f"Matched after relaxing qualifier words to '{stripped}'."
+                ]
+                return fallback
+
     candidates.sort(key=lambda c: (-c["score"], -(c.get("population") or 0), str(c.get("name"))))
     results = candidates[:limit]
     for item in results:
-        item.pop("score", None)
+        score = item.pop("score", None)
+        if with_match:
+            item["exact"] = score >= EXACT_SCORE
     if not results:
         notes.append("No match. Check the spelling, try a shorter query, or give a state.")
     return {"query": query, "place_type": place_type, "state": canon, "results": results,

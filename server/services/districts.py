@@ -147,12 +147,26 @@ def get_district_scorecard(code_or_name: str, store, state: str | None = None) -
     # Scorecards need rows, not routing centroids: the routing resolver requires
     # boundary data and still selects first rows for some duplicates.
     df = store.districts_df
+    lookup_name = code_or_name
+    lookup_state = state
     if code_or_name.isdigit():  # explicit codes never fall back to names when missing
         named = pd.to_numeric(df.district_code, errors="coerce") == _district_code(code_or_name)
     else:
-        named = _same(df.district, code_or_name)
+        named = _same(df.district, lookup_name)
+        if not named.fillna(False).any():
+            from server.services.logistics_insights import canonical_district
+            canon_name, canon_state = canonical_district(store, lookup_name, lookup_state)
+            if str(canon_name).lower() != lookup_name.lower():
+                lookup_name = str(canon_name)
+                if lookup_state is None and canon_state is not None:
+                    lookup_state = canonical_state(canon_state)
+                named = _same(df.district, lookup_name)
+            elif lookup_state is not None:
+                any_name, _ = canonical_district(store, lookup_name, None)
+                if str(any_name).lower() != lookup_name.lower():
+                    named = _same(df.district, str(any_name))
     named = named.fillna(False).astype(bool)
-    wanted = named if state is None else named & (df.state.map(clean_state_name) == state)
+    wanted = named if lookup_state is None else named & (df.state.map(clean_state_name) == lookup_state)
     match = _unique_district_row(df[wanted])
     if match is None:
         if named.any():
@@ -164,7 +178,9 @@ def get_district_scorecard(code_or_name: str, store, state: str | None = None) -
     code = match.get("district_code")
     scorecard = {
         "state": st_name, "district": d_name, "district_code": code,
-        "pop_2011": match.get("pop_2011"), "is_island": st_name in ISLAND_STATES,
+        "pop_2011": match.get("pop_2011"),
+        "pop_2026_projected": match.get("pop_2026_projected"),
+        "is_island": st_name in ISLAND_STATES,
     }
     travel = _enrichment_row(store.travel_time_df, st_name, d_name, code, df)
     if travel is not None:
@@ -231,7 +247,17 @@ def validate_village_map_paths(data_dir: Path, state: str) -> None:
     contained_data_path(data_dir, "rail", "railway_stations.csv")
 
 
-def district_villages(state: str, district: str, metric: str | None = None):
+def _village_map_data_dir(plot_villages, store) -> Path:
+    """Honor store.data_dir, while also respecting an explicit plot_villages.DATA_DIR override in tests."""
+    from scripts.clean import standardize
+    if plot_villages.DATA_DIR != standardize.DATA_DIR:
+        return Path(plot_villages.DATA_DIR)
+    if store is not None and hasattr(store, "data_dir"):
+        return Path(store.data_dir)
+    return Path(plot_villages.DATA_DIR)
+
+
+def district_villages(state: str, district: str, metric: str | None = None, *, store=None):
     """(LGD state name, village polygons of a district with their accessibility columns)."""
     from scripts.analyze import plot_villages
     state = canonical_state(state)
@@ -242,18 +268,23 @@ def district_villages(state: str, district: str, metric: str | None = None):
             plot_villages.validate_metric(metric)
         except ValueError:
             raise InvalidRequestError("Unsupported accessibility metric") from None
-    # The map code's own data root, not store.data_dir, which it does not use.
-    validate_village_map_paths(plot_villages.DATA_DIR, state)
+    data_dir = _village_map_data_dir(plot_villages, store)
+    if store is not None and getattr(store, "districts_df", None) is not None:
+        from server.services.logistics_insights import canonical_district
+        district, _ = canonical_district(store, district, state)
+    validate_village_map_paths(data_dir, state)
     try:
-        return state, plot_villages.load_district_villages_gdf(state=state, district=district)
+        return state, plot_villages.load_district_villages_gdf(state=state, district=district, data_dir=data_dir)
     except (FileNotFoundError, ValueError):
         raise NotFoundError("Village geometry or district not found") from None
 
 
-def village_map_html(state: str, district: str, metric: str) -> str:
+def village_map_html(state: str, district: str, metric: str, *, store=None) -> str:
     from scripts.analyze import plot_villages
-    state, villages = district_villages(state, district, metric)
+    state, villages = district_villages(state, district, metric, store=store)
+    data_dir = _village_map_data_dir(plot_villages, store)
     try:
-        return plot_villages.generate_leaflet_html(gdf=villages, state=state, district=district, metric=metric)
+        return plot_villages.generate_leaflet_html(
+            gdf=villages, state=state, district=district, metric=metric, data_dir=data_dir)
     except ValueError:
         raise NotFoundError("Village geometry or district not found") from None

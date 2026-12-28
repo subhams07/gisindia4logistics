@@ -52,9 +52,12 @@ def test_district_drive_times(mainland, label, column):
 
 
 def test_major_port_drive_time(mainland):
+    from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA
+
     ports = pd.read_csv(ANALYSIS / "nh_district_port_matrix.csv")
-    hours = [c for c in ports if c.startswith("drive_hours_to_")]
+    hours = list(PORT_MATRIX_DATA)
     assert len(hours) == 12
+    assert set(hours) <= set(ports.columns)
     joined = mainland[["state", "district"]].merge(ports, on=["state", "district"], validate="1:1")
     assert len(joined) == len(mainland) == 776
     assert glance("Median district drive time to the nearest major port") == [

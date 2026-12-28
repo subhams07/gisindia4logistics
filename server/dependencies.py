@@ -70,7 +70,21 @@ def with_station_categories(stations: pd.DataFrame, data_dir) -> pd.DataFrame:
     categories = roster.assign(code=roster.station_code.str.upper()).drop_duplicates("code").set_index("code").category
     out = stations.copy()
     out["category"] = out.station_code.astype("string").str.upper().map(categories)
+    if "former_station_code" in out.columns:  # the roster still lists some stations under their old code
+        out["category"] = out.category.fillna(out.former_station_code.astype("string").str.upper().map(categories))
     return out
+
+
+def _read_table_prefer_parquet(data_dir, rel_csv: str) -> pd.DataFrame | None:
+    """Read the Parquet twin when present and at least as new as the CSV, else CSV."""
+    p_csv = data_dir / rel_csv
+    p_pq = p_csv.with_suffix(".parquet")
+    if p_pq.is_file() and (not p_csv.is_file() or p_pq.stat().st_mtime_ns >= p_csv.stat().st_mtime_ns):
+        return pd.read_parquet(p_pq)
+    if p_csv.is_file():
+        return pd.read_csv(p_csv)
+    return None
+
 
 class DataStore:
     _instance = None
@@ -183,20 +197,19 @@ class DataStore:
             if p_dist.exists():
                 self.districts_df = gpd.read_file(p_dist)[["state", "district", "district_code", "state_code"]]
 
-        # 2. Load Accessibility and Travel Time Rollups
-        p_access = self.data_dir / "analysis" / "india_district_access_summary.csv"
-        if p_access.exists():
-            self.district_access_df = pd.read_csv(p_access)
-
-        p_travel = self.data_dir / "analysis" / "nh_district_travel_time_summary.csv"
-        if p_travel.exists():
-            self.travel_time_df = pd.read_csv(p_travel)
+        # 2. Load Accessibility and Travel Time Rollups (Parquet-first when fresh)
+        self.district_access_df = _read_table_prefer_parquet(
+            self.data_dir, "analysis/india_district_access_summary.csv"
+        )
+        self.travel_time_df = _read_table_prefer_parquet(
+            self.data_dir, "analysis/nh_district_travel_time_summary.csv"
+        )
 
         p_matrix = self.data_dir / "analysis" / "nh_district_port_matrix.csv"
         if p_matrix.exists():
             self.port_matrix_df = pd.read_csv(p_matrix)
 
-        # 3. Load Hubs
+        # 3. Load Hubs (Parquet-first when a Parquet twin exists)
         hub_files = {
             "ports": "ports.csv",
             "icds": "icds.csv",
@@ -206,19 +219,20 @@ class DataStore:
             "iw_terminals": "inland_waterway_terminals.csv",
             "fci_depots": "fci_depots.csv",
             "industrial_nodes": "industrial_nodes.csv",
+            "industrial_estates": "industrial_estates.csv",
             "pm_mitra_parks": "pm_mitra_parks.csv",
             "cold_chain": "cold_chain_storages.csv",
-            "enam_mandis": "enam_mandis.csv"
+            "enam_mandis": "enam_mandis.csv",
         }
         for k, fname in hub_files.items():
-            p = self.data_dir / "logistics_hubs" / fname
-            if p.exists():
-                self.hubs_dict[k] = pd.read_csv(p)
+            df_hub = _read_table_prefer_parquet(self.data_dir, f"logistics_hubs/{fname}")
+            if df_hub is not None:
+                self.hubs_dict[k] = df_hub
 
-        # 4. Load Rail & Tolls
-        p_rail = self.data_dir / "rail" / "railway_stations.csv"
-        if p_rail.exists():
-            self.rail_stations_df = with_station_categories(pd.read_csv(p_rail), self.data_dir)
+        # 4. Load Rail & Tolls (Parquet-first when fresh)
+        rail_df = _read_table_prefer_parquet(self.data_dir, "rail/railway_stations.csv")
+        if rail_df is not None:
+            self.rail_stations_df = with_station_categories(rail_df, self.data_dir)
 
         p_dfc = self.data_dir / "rail" / "dfc_stations.csv"
         if p_dfc.exists():
@@ -228,15 +242,15 @@ class DataStore:
         if p_gct.exists():
             self.freight_terminals_df = pd.read_csv(p_gct)
 
-        p_tolls = self.data_dir / "roads" / "toll_plazas.csv"
-        if p_tolls.exists():
-            self.toll_plazas_df = pd.read_csv(p_tolls)
+        self.toll_plazas_df = _read_table_prefer_parquet(self.data_dir, "roads/toll_plazas.csv")
 
         # 5. Build States Aggregate Summary
         if self.districts_df is not None:
             agg_dict = {"district_count": ("district", "count")}
             if "pop_2011" in self.districts_df.columns:
                 agg_dict["pop_2011_total"] = ("pop_2011", "sum")
+            if "pop_2026_projected" in self.districts_df.columns:
+                agg_dict["pop_2026_projected_total"] = ("pop_2026_projected", "sum")
             states_grp = self.districts_df.groupby("state").agg(**agg_dict).reset_index()
             from scripts.clean.standardize import LGD_STATE_CODES, clean_state_name
             states_grp["state_code"] = [LGD_STATE_CODES.get(str(clean_state_name(s) or "").lower())

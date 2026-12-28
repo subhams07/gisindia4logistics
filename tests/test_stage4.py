@@ -6,6 +6,7 @@ import shutil
 import geopandas as gpd
 import pandas as pd
 import pytest
+from shapely import get_coordinates
 from shapely.affinity import scale, translate
 
 from scripts.analyze import producer_manifest as pm
@@ -50,6 +51,26 @@ def test_a_run_writes_the_seven_outputs_and_a_manifest_that_matches_them(world):
     assert manifest["graph"]["selected_source"] == "roads/india_nh_network.parquet" and manifest["graph"]["node_count"] > 0
     assert set(manifest["inputs"]) == {*pm.FIXED_INPUTS, "roads/india_nh_network.parquet"}
     assert str(root) not in json.dumps(manifest)  # Logical paths only: the manifest is published.
+
+
+def test_stage4_csv_bytes_survive_git_checkout(world):
+    for path in (world[0] / "stage/analysis").glob("*.csv"):
+        assert b"\r\n" not in path.read_bytes(), path.name
+
+
+def test_written_isochrones_are_valid_on_the_publication_grid(world):
+    for path in (world[0] / "stage/analysis").glob("*_isochrones.geojson"):
+        geometries = gpd.read_file(path).geometry.dropna()
+        assert len(geometries) and geometries.is_valid.all()
+        coords = get_coordinates(geometries.array)
+        assert abs(coords - coords.round(5)).max() < 1e-10, path.name
+
+
+def test_manifest_tracks_the_district_layer_used_by_dfc(staged):
+    source, analysis = staged
+    name = "administrative/india_districts_lgd.parquet"
+    gpd.read_file(source / "administrative/india_districts_lgd.geojson").to_parquet(source / name)
+    assert issues(source, analysis) == [f"input changed: {name}"]
 
 
 def test_odd_source_rows_stay_in_the_outputs_as_missing_values(world):

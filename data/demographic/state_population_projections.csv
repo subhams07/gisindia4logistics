@@ -1,0 +1,37 @@
+state,pop_2011_census_k,pop_2016_projected_k,pop_2021_projected_k,pop_2026_projected_k,pop_2031_projected_k,pop_2036_projected_k,growth_2011_2026_pct,source_url
+Andaman and Nicobar Islands,381,392,400,406,411,414,6.56,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Andhra Pradesh,49577,51371,52787,53709,54175,54252,8.33,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Arunachal Pradesh,1384,1459,1533,1604,1668,1719,15.9,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Assam,31206,33168,35043,36717,38196,39399,17.66,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Bihar,104099,114176,123083,132265,141041,148576,27.06,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Chandigarh,1056,1136,1208,1267,1318,1360,19.98,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Chhattisgarh,25545,27571,29493,31211,32719,34081,22.18,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Dadra and Nagar Haveli and Daman and Diu,587,781,1078,1541,2315,3670,162.52,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Delhi,16788,18677,20571,22540,24552,26591,34.26,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Goa,1458,1512,1559,1598,1634,1663,9.6,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Gujarat,60440,65158,69788,74086,77931,81316,22.58,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Haryana,25351,27455,29483,31299,32946,34469,23.46,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Himachal Pradesh,6865,7158,7394,7579,7712,7785,10.4,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Jammu and Kashmir,12267,12897,13408,13896,14361,14747,13.28,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Jharkhand,32988,35800,38471,40958,43209,45155,24.16,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Karnataka,61095,64229,66845,68962,70652,71948,12.88,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Kerala,33406,34578,35489,36207,36695,36949,8.38,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Ladakh,274,287,297,305,312,316,11.31,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Lakshadweep,64,66,68,70,70,72,9.38,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Madhya Pradesh,72627,78806,84516,89673,94057,97804,23.47,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Maharashtra,112374,118727,124437,129308,133451,136764,15.07,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Manipur,2856,3012,3165,3311,3444,3549,15.93,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Meghalaya,2967,3129,3288,3440,3578,3687,15.94,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Mizoram,1097,1157,1216,1272,1323,1363,15.95,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Nagaland,1979,2086,2192,2294,2385,2458,15.92,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Odisha,41974,43128,44033,44677,45008,45025,6.44,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Puducherry,1248,1402,1572,1757,1961,2184,40.79,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Punjab,27743,29140,30339,31318,32087,32658,12.89,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Rajasthan,68548,74240,79281,83642,87198,90563,22.02,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Sikkim,611,644,677,708,736,758,15.88,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Tamil Nadu,72147,74635,76402,77546,78082,78067,7.48,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Telangana,35004,36462,37725,38636,39207,39467,10.38,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Tripura,3674,3874,4071,4260,4430,4565,15.95,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Uttar Pradesh,199812,216087,230907,242859,251963,258990,21.54,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+Uttarakhand,10086,10755,11399,11993,12524,12974,18.91,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+West Bengal,91276,95079,98125,100522,102167,102931,10.13,https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf

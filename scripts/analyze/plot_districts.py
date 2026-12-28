@@ -53,10 +53,9 @@ def class_breaks(values: np.ndarray, classes: int = 5) -> np.ndarray:
 def render_district_map(store, metric: str, state: str | None = None, *, output_dir: Path,
                         output_path: Path | None = None) -> dict:
     """Write a PNG choropleth of `metric` for a state (or India); returns a summary with the file path."""
-    import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
 
-    from scripts.analyze.plot_villages import RENDER_LOCK, safe_filename_component
+    from scripts.analyze.plot_villages import RENDER_LOCK, map_figure, safe_filename_component
     from server.services import logistics_insights as li
 
     definition = li.metric_registry().get(metric)
@@ -101,7 +100,7 @@ def render_district_map(store, metric: str, state: str | None = None, *, output_
     output_path = Path(output_path) if output_path else (
         output_dir / f"{safe_filename_component(scope_name)}_districts_{metric}.png")
     with RENDER_LOCK:
-        fig, ax = plt.subplots(figsize=(8, 9), dpi=150)
+        fig, ax = map_figure(figsize=(8, 9), dpi=150)
         fig.patch.set_facecolor(SURFACE)
         width = 0.25 if canon is None else 0.5
         has_data = np.isfinite(vals)
@@ -120,7 +119,7 @@ def render_district_map(store, metric: str, state: str | None = None, *, output_
         for i, line in enumerate(FOOTER_LINES):
             fig.text(0.01, 0.012 + 0.016 * (len(FOOTER_LINES) - 1 - i), line, fontsize=6, color=MUTED)
         fig.savefig(output_path, bbox_inches="tight", facecolor=SURFACE)
-        plt.close(fig)
+        fig.clear()
     return {
         "status": "success", "metric": metric, "metric_label": definition["label"], "unit": definition["unit"],
         "direction": definition["direction"], "scope": scope_name,

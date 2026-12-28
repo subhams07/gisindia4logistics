@@ -310,8 +310,9 @@ def test_both_adapters_delegate_core_spies_and_scale_quantity(batch, monkeypatch
 
 def test_custom_root_no_repo_fallback_positional_signature_reexports(tmp_path):
     signature = inspect.signature(engine.compute_modal_costs)
-    assert list(signature.parameters) == ["params", "output_csv", "data_dir"]
+    assert list(signature.parameters) == ["params", "output_csv", "data_dir", "travel_csv"]
     assert signature.parameters["data_dir"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert signature.parameters["travel_csv"].kind is inspect.Parameter.KEYWORD_ONLY
     assert signature.parameters["params"].default is None and signature.parameters["output_csv"].default is None
     assert engine.FreightCostParameters is core.FreightCostParameters
     assert engine.ir_telescopic_freight_rate is core.ir_telescopic_freight_rate

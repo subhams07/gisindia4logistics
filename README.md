@@ -9,7 +9,7 @@
 [![Data Licensing](https://img.shields.io/badge/Data%20Licensing-Mixed%20%2F%20Review%20Required-yellow.svg)](DATA_LICENSE.md)
 
 > **India's open geospatial, multimodal routing, and freight analytics platform.**
-> 780 LGD-coded districts, 658,248 Survey of India village polygons across all 36 States/UTs, 141,382 National Highway segments, 8,697 rail stations, and ~300 ports and logistics hubs — paired with geodesic routing, intermodal freight-cost, port-catchment, and isochrone models via **Python, CLI, REST API, or MCP for AI agents**.
+> 780 LGD-coded districts, 658,248 Survey of India village polygons across all 36 States/UTs, 141,382 National Highway segments, 9,924 railway stations, 318 industrial estates, and ~300 ports and logistics hubs — paired with geodesic routing, intermodal freight-cost, port-catchment, and land-clipped isochrone models via **Python, CLI, REST API, or MCP for AI agents**.
 
 > [!NOTE]
 > **This is a personal hobby project**, built and maintained in spare time and shared as-is. There is no support commitment, and pull requests and outside contributions are not being accepted. You're welcome to use and fork it under the licences below.
@@ -27,7 +27,7 @@ Logistics analysis in India usually starts with weeks of data plumbing: fragment
 - **One join key for everything.** States, districts, sub-districts and villages carry [Local Government Directory (LGD)](https://lgdirectory.gov.in) codes, so every layer joins cleanly. Coordinates are in EPSG:4326; distances and lengths are geodesic on the WGS84 ellipsoid (EPSG:7755 is used only for indexing and snapping).
 - **National coverage.** 780 current districts and 658,248 Survey of India village polygons in all 36 States/UTs, each with a precomputed accessibility profile. The 9 border/NE States/UTs that SoI's village portal does not publish come from SoI's own files on the National Water Data Portal.
 - **Models, not just maps.** Highway routing and drive times, road vs rail vs DFC freight cost, port hinterland gravity, and drive-time isochrones.
-- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 652-check data audit with 0 failures.
+- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 675-check data audit with 0 failures.
 - **Honest about its limits.** Known limitations and licensing conditions are published, not buried; see [Known Limitations](#known-limitations).
 
 ---
@@ -39,11 +39,11 @@ Headline figures computed from the committed national outputs:
 | Indicator | Value |
 |---|---|
 | Median distance from a village to the nearest National Highway | **6.5 km** (66.7% within 10 km) |
-| Median distance from a village to the nearest railway station | **13.4 km** (39.5% within 10 km) |
+| Median distance from a village to the nearest railway station | **11.8 km** (43.8% within 10 km) |
 | Median district drive time to the nearest Gati Shakti cargo terminal | **2.4 h** |
-| Median district drive time to the nearest ICD / CFS | **2.9 h** |
-| Median district drive time to the nearest major port | **10.5 h** |
-| Districts captive to a single major port (gravity model) | **20 of 780** (691 are contested between ports) |
+| Median district drive time to the nearest ICD / CFS | **2.8 h** |
+| Median district drive time to the nearest major port | **10.4 h** |
+| Districts captive to a single major port (gravity model) | **22 of 780** (688 are contested between ports) |
 
 Village figures are geodesic straight-line distances over all 658,248 villages. Drive times run over the National Highway network for the 776 mainland districts, with geodesic edge lengths. The gravity model uses uncalibrated parameters (α = 0.85, β = 1.65).
 
@@ -54,9 +54,9 @@ Village figures are geodesic straight-line distances over all 658,248 villages. 
 | Domain | Example question | Capability |
 |---|---|---|
 | 🛣️ **Highway transit** | *"What is the highway distance and free-flow drive time from Pune to JNPT for a 20-tonne truck?"* | **Strategic highway router.** Speed-weighted, component-aware shortest paths on 141,382 NH segments plus routing links, with route-quality warnings. Tolls are modelled estimates, not FASTag/NHAI tariffs. |
-| 🚂 **Modal choice** | *"For 24 tonnes from Ludhiana, is rail or DFC cheaper than road, and by how much?"* | **Intermodal cost engine.** Linehaul, first/last-mile, terminal handling and inventory cost for road, conventional rail and (for origins near the corridors) DFC, with your own rate overrides. |
+| 🚂 **Modal choice** | *"For 24 tonnes from Ludhiana, is rail or DFC cheaper than road, and by how much?"* | **Intermodal cost engine.** Linehaul, first/last-mile, terminal handling and inventory cost for road, conventional rail and (from districts near a corridor station to ports in Gujarat and Maharashtra) DFC, with your own rate overrides. |
 | 🚢 **Port hinterlands** | *"Which districts are captive to Paradip, and which are contested between ports?"* | **Huff gravity model.** Market-share probabilities and contestability for the 776 mainland districts (4 island districts flagged) across the 12 major ports, with α/β you can tune. |
-| 🏭 **Site screening** | *"How far does an 8-hour drive reach from JNPT or the Nagpur MMLP?"* | **Isochrones.** Drive-time catchments at 4, 8, 12 and 24 h around 12 major ports and at 4, 8 and 12 h around 20 MMLPs. |
+| 🏭 **Site screening** | *"How far does an 8-hour drive reach from JNPT or the Nagpur MMLP?"* | **Isochrones.** Land-clipped concave-hull catchments at 4, 8, 12 and 24 h around all 22 commercial ports and at 4, 8 and 12 h around 20 MMLPs. |
 | 🌾 **Rural reach** | *"What share of villages in a district are within 10 km of a railway station?"* | **Village access engine.** Nearest NH, expressway, station, terminal, port, ICD, ICP, air cargo, MMLP, waterway terminal, FCI depot and toll plaza for every settlement. |
 | 📋 **District scorecards** | *"How does Pune compare on highway, rail and port access?"* | **District profiles.** Access, drive times, nearest hubs and population for all 780 LGD districts. |
 
@@ -84,7 +84,7 @@ flowchart LR
     C --> E["CLI"]
     C --> F["REST API"]
     C --> G["MCP tools for AI agents"]
-    H["Data audit<br/>652 checks"] -.verifies.-> A
+    H["Data audit<br/>675 checks"] -.verifies.-> A
     H -.verifies.-> C
 ```
 
@@ -104,18 +104,18 @@ The licence column is an inventory, not a grant. [DATA_LICENSE.md](DATA_LICENSE.
 | 🏡 **Villages** | LGD-coded village polygons | **658,248** in all 36 States/UTs (72,097 of them in the 9 border/NE States/UTs, via the National Water Data Portal) | Survey of India | Survey of India public data (attributed; indicative; NWDP files: government open data) |
 | 🛣️ **National Highways** | NH and National Expressway network from the 2026-12 OSM extract, real junctions kept, plus `gap_fill` routing rows (links and corridor shortcuts on real roads) | **141,382 segments** + 62,579 routing rows | OpenStreetMap | ODbL |
 | 🏷️ **Toll plazas** | Clustered OSM toll points (`toll_id`, `osm_node_id`, per-row OSM URL); not an NHAI register | **1,585** | OpenStreetMap | ODbL |
-| 🚂 **Railway stations** | 2016 base with zone/division enrichment & OSM coordinate cleanup (8,695 in India + 2 international) | **8,697** (5,938 category records) | DataMeet + community classification | Unclear; redistribution unresolved |
+| 🚂 **Railway stations** | Station register rebuilt from the 2026-12 OpenStreetMap extract; stations it lacks are kept from the 2016 DataMeet table (`match_method`), and old codes stay in `former_station_code` (9,922 in India + 2 international Maitree stations) | **9,924** (5,938 category records; 98.6% join) | OpenStreetMap + DataMeet + community classification | ODbL; the 693 DataMeet rows have no declared licence |
 | ⚡ **Dedicated Freight Corridors** | Surveyed OSM alignments for WDFC, EDFC and the Dadri–Khurja link (GeoJSON + GeoParquet) | **3 corridors, 54 stations** | OpenStreetMap / DFCCIL | ODbL / GODL-India |
 | 🏗️ **Gati Shakti cargo terminals** | 2023 identified GCT roster, not all commissioned (all 84 geocoded, 0 pending) | **84** | Ministry of Railways / PIB | GODL-India |
-| 🚢 **Ports** | Major and non-major cargo ports (22/22 UN/LOCODEs, official URLs, 17/22 `site`) | **22** | IPA / port authorities & operators | Mixed; per-row terms |
-| 📦 **ICDs / CFSs** | Dry ports and freight stations | **44** | CBIC / CONCOR / public sources | Mixed; per-row terms |
+| 🚢 **Ports** | Major and non-major commercial cargo ports (22/22 UN/LOCODEs, 22/22 `site`, official URLs; all 22 in drive-time matrix & isochrones) | **22** | IPA / port authorities & operators | Mixed; per-row terms |
+| 📦 **ICDs / CFSs** | Dry ports and freight stations (38 of 44 cite a document that names them; [check](docs/review/hub_source_check.csv)) | **44** | CBIC / CONCOR / public sources | Mixed; per-row terms |
 | 🏬 **MMLPs** | Awarded and planned multimodal logistics parks | **20** | NHLML / PIB | Mixed; per-row terms |
 | ✈️ **Air cargo** | Cargo-handling airports (25/25 `site`, official URLs) | **25** | AAI / airport operators | Mixed; per-row terms |
-| 🛂 **Land border ICPs** | Integrated check posts | **19** | LPAI | Mixed; per-row terms |
-| ⛴️ **Inland waterway terminals** | NW-1/2/3/4/5/16 terminals | **40** | IWAI | Mixed; per-row terms |
+| 🛂 **Land border ICPs** | Integrated check posts (17 with an official page, 2 from Wikipedia) | **19** | LPAI | Mixed; per-row terms |
+| ⛴️ **Inland waterway terminals** | NW-1/2/3/4/5/16 terminals (per-row sources) | **40** | IWAI | Mixed; per-row terms |
 | 🌾 **Agri and storage** | FCI depots, e-NAM mandis, cold-chain hubs | **77 + 16 + 15** | FCI / e-NAM / NCCD | Mixed; per-row terms |
-| 🏭 **Industrial clusters** | NICDC nodes and PM MITRA parks | **20 + 7** | DPIIT / Ministry of Textiles | GODL-India |
-| 👥 **Population** | Census 2011, allocated to 780 current districts | **1.21 billion conserved** | ORGI | GODL-India |
+| 🏭 **Industrial clusters & estates** | NICDC nodes, PM MITRA parks, and OSM areas named as an estate, park or SEZ (single plants and defence sites left out) | **20 + 7 + 318** | DPIIT / Ministry of Textiles / OpenStreetMap | GODL-India / ODbL |
+| 👥 **Population** | Census 2011 allocated to 780 districts + official MoHFW 2011–2036 projections (2026: 1.423 B) | **1.21 B (2011) / 1.42 B (2026)** | ORGI / MoHFW | GODL-India |
 | 📈 **Freight series** | Reconciled rail freight (FY20–FY25), major port throughput (FY20–FY24), road network | **142 annual records** | Economic Survey / MoPSW / MoRTH | GODL-India |
 
 **Analysis outputs** (in `data/analysis/`):
@@ -159,13 +159,13 @@ With the API running, maps are also available at `http://localhost:8000/api/v1/a
 
 ## 🛡️ Quality You Can Check
 
-**Current verification.** The audit (`python scripts/audit/audit_all.py`, about 2 minutes) runs **652 checks**: **0 FAIL** and **12 WARN**. The test suite has **more than 2,300 tests**, all passing. Latest report: [`docs/audit_report.md`](docs/audit_report.md).
+**Current verification.** The audit (`python scripts/audit/audit_all.py`, 3 to 8 minutes) runs **675 checks**: **0 FAIL** and **13 WARN**. The test suite has **more than 2,300 tests**, all passing. Latest report: [`docs/audit_report.md`](docs/audit_report.md).
 
 **What the audit checks:**
 - ✅ **Boundaries.** 36 states and 780 districts, official political-map reference points, valid geometries on re-read, all 36 village files, and LGD joins across layers.
 - ✅ **Population.** 1,210,854,974 people across the 780 current districts: the Census 2011 total to rounding.
 - ✅ **Provenance.** The seven core analysis outputs match the hashes of the inputs and code recorded in `producer_manifest.json`.
-- ✅ **Recomputation.** Freight costs and port shares are recomputed for every district; routes for 24 districts and all 32 port and MMLP catchments are recomputed on the highway graph.
+- ✅ **Recomputation.** Freight costs and port shares are recomputed for every district; routes for 24 districts and all 42 commercial port and MMLP catchments are recomputed on the highway graph.
 
 **The 12 warnings** are known source issues: blank village names in 10 Survey of India files, and village counts for Delhi and Chandigarh that differ from the Census because the two count differently.
 
@@ -212,7 +212,7 @@ route = gis.plan_highway_route(
 print(route["distance_km"], route["drive_time_formatted"], route["toll_estimate"]["cost_inr"])
 print(route["route_quality"]["warnings"])
 
-# Road vs rail vs DFC (DFC applies to origins near the corridors, e.g. Ludhiana)
+# Road vs rail vs DFC (DFC needs a corridor station within 150 km and a port on the Western DFC side)
 freight = gis.calculate_freight_cost(origin_district="Ludhiana", payload_tons=24.0, road_linehaul_rate=3.80)
 print(freight["optimal_mode"], f"{freight['modal_shift_savings_pct']:.1f}% saving")
 
@@ -288,7 +288,7 @@ Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes 
 | `gis_get_subdistrict_profile` | Sub-district access metrics + LGD directory linkage (6,636 ABDB sub-districts) |
 | `gis_get_subdistrict_census` | Census 2011 sub-district PCA & Table A-01 demographic/area indicators (5,988 rows) |
 | **Ports, freight and villages** | |
-| `gis_get_port_options` | The 12 major ports by drive time from a district, its hinterland and freight mode |
+| `gis_get_port_options` | All 22 commercial ports by drive time from a district, its hinterland and freight mode |
 | `gis_get_facility_catchment` | Districts and population within a drive time of a major port or an MMLP |
 | `gis_simulate_port_catchment` | Gravity-based port contestability |
 | `gis_calculate_intermodal_freight_cost` | Road vs rail vs DFC comparison |
@@ -321,11 +321,11 @@ ports = pd.read_csv("data/logistics_hubs/ports.csv")                            
 These limitations are disclosed alongside the committed outputs; details are in the [CHANGELOG](CHANGELOG.md) and `data/analysis/producer_manifest.json` (`limitations`).
 
 - **Gravity model.** The parameters (α 0.85, β 1.65) are **uncalibrated**; a sensitivity table is in the [model assumptions](docs/model_assumptions.md).
-- **Routing scope.** Routing uses the OSM National Highway network plus selected links of other roads, at free-flow speeds; most state roads are not in it. 45 district–facility routes are more than 3× the straight line and over 100 km longer; each is listed with a reason in [`nh_long_detours.csv`](docs/review/nh_long_detours.csv).
+- **Routing scope.** Routing uses the OSM National Highway network plus selected links of other roads, at free-flow speeds; most state roads are not in it. 29 district–facility routes are more than 3× the straight line and over 100 km longer; each is listed with a reason in [`nh_long_detours.csv`](docs/review/nh_long_detours.csv).
 - **Island values.** Highway-access values for Lakshadweep and the Nicobars are over-sea distances.
 - **Isochrone snapping.** Hubs snap to the nearest highway component of at least 1,000 nodes within 150 km. This is a modelling policy.
 - **Tolls.** Toll figures are distance-based estimates, not FASTag/NHAI tariffs.
-- **Reference vintages and coverage.** Rail stations are a 2016 base, and some hub coordinates are city-level approximations (flagged per row). The GCT list is the 2023 identified roster.
+- **Reference vintages and coverage.** Some hub coordinates (ICDs, ICPs, FCI depots) remain city-level approximations (flagged per row in `coord_precision`). The GCT list is the 2023 identified roster.
 
 ---
 

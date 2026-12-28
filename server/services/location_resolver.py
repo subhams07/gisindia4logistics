@@ -12,13 +12,17 @@ from scripts.clean.standardize import clean_state_name
 from server.config import settings
 from server.dependencies import DataStore
 from server.models.phase1 import (
-    LocationReference, CoordinateLocation, DistrictLocation, HubLocation, ResolvedLocation,
+    LocationReference, CoordinateLocation, DistrictLocation, HubLocation, PlaceLocation, ResolvedLocation,
 )
 from server.services.exceptions import (
     LocationNotFoundError, AmbiguousLocationError, InvalidLocationError, DataIntegrityError,
 )
 
 LOGGER = logging.getLogger(__name__)
+ESTATE_WORDS = re.compile(r"\b(?:midc|gidc|sipcot|riico|kiadb|hs?iidc|industrial (?:area|estate|park|complex))\b")
+STATION_WORDS = re.compile(r"\brailway station$")
+TOWN_WORDS = re.compile(r"\b(?:m cl|m corp|np|nagar panchayat|ct|m)$")  # Census town classes: "Chakan (M Cl)"
+SAME_PLACE_KM = 25.0  # places of one name closer than this are the same town (its station, port or estate)
 
 
 def _text(value):
@@ -78,11 +82,20 @@ class LocationResolver:
     def _ensure_centroids_initialized(self):
         if self._centroids_initialized:
             return
-        path = self.data_dir / "administrative/india_districts_lgd.geojson"
-        if path.exists():
+        pq_path = self.data_dir / "administrative/india_districts_lgd.parquet"
+        geo_path = self.data_dir / "administrative/india_districts_lgd.geojson"
+        # Prefer Parquet when present and at least as new as GeoJSON (~10x faster cold start).
+        use_pq = pq_path.is_file() and (
+            not geo_path.is_file() or pq_path.stat().st_mtime_ns >= geo_path.stat().st_mtime_ns
+        )
+        path = pq_path if use_pq else (geo_path if geo_path.is_file() else None)
+        if path is not None:
             try:
                 import geopandas as gpd
-                frame = gpd.read_file(path)
+                if use_pq:
+                    frame = gpd.read_parquet(path, columns=["state", "district", "district_code", "geometry"])
+                else:
+                    frame = gpd.read_file(path)
                 points = frame.to_crs(7755).geometry.representative_point().to_crs(4326)
                 names, codes = {}, {}
                 # Positional iteration also handles non-contiguous frame indices.
@@ -97,6 +110,7 @@ class LocationResolver:
                         codes.setdefault((int(row["district_code"]), state), []).append(coords)
                 self._district_centroids = {key: values[0] for key, values in names.items() if len(values) == 1}
                 self._code_state_centroids = {key: values[0] for key, values in codes.items() if len(values) == 1}
+                self._district_source = path.name
             except Exception as exc:
                 LOGGER.warning("Could not pre-calculate projected district centroids: %s", exc)
         self._centroids_initialized = True
@@ -114,6 +128,8 @@ class LocationResolver:
             return self._resolve_district(loc, store)
         if isinstance(loc, HubLocation):
             return self._resolve_hub(loc, store)
+        if isinstance(loc, PlaceLocation):
+            return self._resolve_place(loc, store)
         raise InvalidLocationError(f"Unsupported location reference type: {type(loc)}")
 
     def _resolve_coordinate(self, loc, store):
@@ -131,20 +147,38 @@ class LocationResolver:
                 or not {"district_code", "district", "state"}.issubset(df.columns)):
             raise DataIntegrityError("District identity source is unavailable or invalid")
         name = _text(loc.district)
+        target_state = loc.state
+        method = "exact_code"
         if loc.district_code is not None:
             matches = df[pd.to_numeric(df.district_code, errors="coerce") == loc.district_code]
             method = "exact_code"
         elif name:
             if self._district_name_matches(df, name).empty:
-                raise LocationNotFoundError("District not found in official LGD register", location_query=loc.model_dump())
+                # Resolve common aliases and Census 2011 former names (e.g. Gurgaon -> GURUGRAM, Kutch -> KACHCHH)
+                # at the service boundary so SDK, CLI, REST and MCP behave identically.
+                from server.services.logistics_insights import canonical_district
+                canon_name, canon_state = canonical_district(store, loc.district, loc.state)
+                if _text(canon_name) != name:
+                    name = _text(canon_name)
+                    if target_state is None and canon_state:
+                        target_state = canon_state
+                    method = "alias_lookup"
+                else:
+                    # Also check if the alias exists in another state (conflicting state constraint).
+                    if loc.state:
+                        any_name, _ = canonical_district(store, loc.district, None)
+                        if _text(any_name) != name and not self._district_name_matches(df, _text(any_name)).empty:
+                            raise InvalidLocationError("Supplied district code, name and state constraints conflict")
+                    raise LocationNotFoundError("District not found in official LGD register", location_query=loc.model_dump())
+            else:
+                method = "exact_name"
             matches = df
-            method = "exact_name"
         else:
             raise InvalidLocationError("District name or district_code must be provided")
         if matches.empty:
             raise LocationNotFoundError("District not found in official LGD register", location_query=loc.model_dump())
-        if loc.state:
-            matches = matches[matches.state.map(_state) == _state(loc.state)]
+        if target_state:
+            matches = matches[matches.state.map(_state) == _state(target_state)]
         if name:
             matches = self._district_name_matches(matches, name)
         if matches.empty:
@@ -182,12 +216,12 @@ class LocationResolver:
             type="district", canonical_name=canonical, district=canonical,
             state=clean_state_name(state) or (state.title() if state.isupper() else state),
             district_code=code, latitude=lat, longitude=lon,
-            source_dataset="india_districts_lgd.geojson", match_method=match_method,
+            source_dataset=self._district_source, match_method=match_method,
         )
 
     def _hub_frame(self, hub_type, store):
         if hub_type == "rail_station":
-            return getattr(store, "rail_stations_df", None), "station_name", ["station_code"], "railway_stations.csv"
+            return getattr(store, "rail_stations_df", None), "station_name", ["station_code", "former_station_code"], "railway_stations.csv"
         if hub_type == "freight_terminal":
             df = getattr(store, "freight_terminals_df", None)
             name = "terminal_name" if isinstance(df, pd.DataFrame) and "terminal_name" in df else "name"
@@ -297,6 +331,66 @@ class LocationResolver:
             latitude=lat, longitude=lon, source_dataset=source,
             match_method="exact_code" if code else "alias_lookup" if alias else "exact_name",
         )
+
+    def _resolve_place(self, loc: PlaceLocation, store: DataStore) -> ResolvedLocation:
+        """A place whose name, alias, former name or code is the query. Never a similar name: a route from the wrong
+        town looks as good as a right one, so anything less certain is an error that lists the options."""
+        from server.services import logistics_insights as insights
+
+        try:
+            found = insights.search_places(store, query=loc.query, place_type="any", state=loc.state, limit=50, with_match=True)
+        except insights.PlaceNotFoundError as exc:
+            raise LocationNotFoundError(str(exc), location_query=loc.model_dump()) from None
+        except insights.ToolInputError as exc:
+            raise InvalidLocationError(str(exc)) from None
+        located = [r for r in found["results"] if r.get("latitude") is not None and r.get("longitude") is not None]
+        exact = [r for r in located if r["exact"] or self._same_name(loc.query, r)]
+        if (any(r["type"] == "state" and r["exact"] for r in found["results"])
+                and not any(r["type"] == "district" for r in exact)):
+            raise InvalidLocationError("The query is a state; name a district, town or facility in it")
+        if not exact:
+            if not located:
+                raise LocationNotFoundError(f"Place '{loc.query}' could not be resolved to coordinates",
+                                            location_query=loc.model_dump())
+            raise AmbiguousLocationError("No place has exactly this name; choose one of the similar names",
+                                         candidates=self._place_options(located))
+        # "Nagpur" means the district, whatever smaller places share its name; among equals, all must be one place.
+        rank = {"district": 0, "sub_district": 1, "village": 3}
+        best = min(rank.get(r["type"], 2) for r in exact)
+        same = [r for r in exact if rank.get(r["type"], 2) == best]
+        top = same[0]
+        apart = insights.geodesic_km(top["longitude"], top["latitude"], [r["longitude"] for r in same], [r["latitude"] for r in same])
+        if float(max(apart)) > SAME_PLACE_KM:
+            raise AmbiguousLocationError("Several places have this name; choose one, or give its state",
+                                         candidates=self._place_options(same))
+        return ResolvedLocation(
+            type="place",
+            canonical_name=str(top.get("name") or loc.query),
+            state=str(top["state"]) if top.get("state") else None,
+            district=str(top["district"]) if top.get("district") else (str(top["name"]) if top.get("type") == "district" else None),
+            district_code=int(top["district_code"]) if top.get("district_code") is not None else None,
+            latitude=float(top["latitude"]),
+            longitude=float(top["longitude"]),
+            source_dataset=f"place_search:{top.get('type', 'place')}",
+            match_method="place_search",
+        )
+
+
+    @staticmethod
+    def _same_name(query, place) -> bool:
+        """The names differ only in words for the kind of place: "Chakan" and "Chakan Industrial Area"."""
+        kind = {"industrial_estate": ESTATE_WORDS, "rail_station": STATION_WORDS, "village": TOWN_WORDS}.get(place["type"])
+        if kind is None:
+            return False
+        asked, name = (" ".join(re.sub(r"[^\w\s]", " ", _text(v)).split()) for v in (query, place["name"]))
+        if place["type"] == "industrial_estate":
+            asked = kind.sub(" ", asked)
+        return " ".join(asked.split()) == " ".join(kind.sub(" ", name).split()) != ""
+
+    @staticmethod
+    def _place_options(places) -> list[dict]:
+        return [{"name": p["name"], "type": p["type"], "district": p.get("district") or (p["name"] if p["type"] == "district" else None),
+                 "state": p.get("state"), "district_code": p.get("district_code"), "code": p.get("code")} for p in places[:10]]
 
 
 def get_location_resolver() -> LocationResolver:

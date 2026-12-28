@@ -262,13 +262,13 @@ def test_reload_during_request_keeps_one_generation(monkeypatch):
     old = publish(store, raw)
     replacement = graph([raw.nh_node_xy[0], raw.nh_node_xy[0] + (500, 1000),
                          raw.nh_node_xy[1]], [(0, 1), (1, 2)])
-    original = service._radius_candidates
+    original = service._snap_candidates
 
     def reload(point, snapshot):
         publish(store, replacement)
         return original(point, snapshot)
 
-    monkeypatch.setattr(service, '_radius_candidates', reload)
+    monkeypatch.setattr(service, '_snap_candidates', reload)
     result, path = service.calculate_highway_route_with_path(origin, destination, store=store)
     assert result.network_distance_km == EDGE_KM
     assert path.node_ids == (0, 1)

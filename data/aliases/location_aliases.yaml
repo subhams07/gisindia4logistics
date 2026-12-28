@@ -221,25 +221,40 @@ MIHAN:
 # --- Major Railway Terminals ---
 CSMT:
   type: rail_station
-  canonical_name: "MUMBAI CST"
-  code: "CSTM"
+  canonical_name: "Mumbai CSMT"
+  code: "CSMT"
 
 CSTM:
   type: rail_station
-  canonical_name: "MUMBAI CST"
-  code: "CSTM"
+  canonical_name: "Mumbai CSMT"
+  code: "CSMT"
+
+MUMBAI CST:
+  type: rail_station
+  canonical_name: "Mumbai CSMT"
+  code: "CSMT"
 
 NDLS:
   type: rail_station
-  canonical_name: "NEW DELHI"
+  canonical_name: "New Delhi"
   code: "NDLS"
 
 PUNE:
   type: rail_station
-  canonical_name: "PUNE JN"
+  canonical_name: "Pune Junction"
+  code: "PUNE"
+
+PUNE JN:
+  type: rail_station
+  canonical_name: "Pune Junction"
   code: "PUNE"
 
 HWH:
   type: rail_station
-  canonical_name: "HOWRAH JN"
+  canonical_name: "Howrah Junction"
+  code: "HWH"
+
+HOWRAH JN:
+  type: rail_station
+  canonical_name: "Howrah Junction"
   code: "HWH"

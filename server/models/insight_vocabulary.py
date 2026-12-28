@@ -31,6 +31,7 @@ FACILITY_TYPES: dict[str, dict[str, Any]] = {
     "iw_terminal": {"source": ("hub", "iw_terminals"), "label": "Inland waterway terminal"},
     "fci_depot": {"source": ("hub", "fci_depots"), "label": "FCI food storage depot"},
     "industrial_node": {"source": ("hub", "industrial_nodes"), "label": "Industrial corridor node"},
+    "industrial_estate": {"source": ("hub", "industrial_estates"), "label": "Industrial estate / park (OpenStreetMap)"},
     "pm_mitra_park": {"source": ("hub", "pm_mitra_parks"), "label": "PM MITRA textile park"},
     "cold_chain": {"source": ("hub", "cold_chain"), "label": "Cold storage"},
     "enam_mandi": {"source": ("hub", "enam_mandis"), "label": "e-NAM agricultural market"},
@@ -41,10 +42,11 @@ FACILITY_TYPES: dict[str, dict[str, Any]] = {
 
 # Result groups of gis_find_nearest_facilities (hub file keys plus toll plazas).
 NEAREST_FACILITY_GROUPS = ("ports", "icds", "mmlps", "air_cargo", "icps", "iw_terminals", "fci_depots",
-                           "industrial_nodes", "pm_mitra_parks", "cold_chain", "enam_mandis", "toll_plazas",
-                           "rail_stations", "freight_terminals")
+                           "industrial_nodes", "industrial_estates", "pm_mitra_parks", "cold_chain",
+                           "enam_mandis", "toll_plazas", "rail_stations", "freight_terminals")
 
-PLACE_TYPES = ("any", "state", "district", "sub_district", "village", "facility", "rail_station", "toll_plaza")
+PLACE_TYPES = ("any", "state", "district", "sub_district", "village", "facility",
+               "industrial_estate", "rail_station", "toll_plaza")
 
 # Hours with a precomputed MMLP isochrone polygon (data/analysis/mmlp_isochrones.geojson).
 ISOCHRONE_HOURS = (4.0, 8.0, 12.0, 24.0)

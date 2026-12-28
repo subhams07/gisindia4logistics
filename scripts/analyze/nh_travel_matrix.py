@@ -67,6 +67,38 @@ def _point_candidates(point, graph):
     return {int(c): (float(d), int(n)) for c, d, n in zip(labels[first], distances[first], ids[first])}
 
 
+def _point_multi_candidates(point, graph):
+    """Up to kernel.CANDIDATE_K spatially separated nodes per component within 150 km."""
+    return kernel.candidates_for_point(
+        point, graph,
+        k=kernel.CANDIDATE_K,
+        min_sep_m=kernel.CANDIDATE_MIN_SEP_M,
+        window_extra_m=kernel.CANDIDATE_WINDOW_EXTRA_M,
+        max_distance_m=kernel.MAX_FEEDER_DISTANCE_M,
+    )
+
+
+def _hub_multi_components(candidates):
+    """Sparse component index grouped by candidate rank so hub IDs are unique per rank slot."""
+    by_comp_rank: dict[int, dict[int, list[tuple[int, float, int]]]] = {}
+    for hub, components in enumerate(candidates):
+        for comp, entries in components.items():
+            slots = by_comp_rank.setdefault(comp, {})
+            for rank, (distance, node) in enumerate(entries):
+                slots.setdefault(rank, []).append((hub, distance, node))
+    return {
+        comp: [
+            (
+                np.array([r[0] for r in entries], dtype=int),
+                np.array([r[1] for r in entries], dtype=float),
+                np.array([r[2] for r in entries], dtype=int),
+            )
+            for _, entries in sorted(ranks.items())
+        ]
+        for comp, ranks in by_comp_rank.items()
+    }
+
+
 def _hub_components(candidates):
     """Sparse inverted component index; never allocate by maximum label."""
     rows = {}
@@ -143,10 +175,10 @@ def _load_hubs(root, nh, sources):
             slot = len(hubs)
             hubs.append({"kind": kind, "name": row[name_col], "source_order": int(source_order),
                          "point": np.asarray(point), "valid": usable})
-            # Invalid major ports still have authoritative output columns.
-            if kind == "port" and row.hub_type == "major_port":
+            # All commercial ports (12 IPA major + 10 non-major private/state ports) have matrix columns.
+            if kind == "port" and row.hub_type in {"major_port", "minor_port"}:
                 if not isinstance(row[name_col], str):
-                    raise ValueError("Invalid major port identity")
+                    raise ValueError("Invalid commercial port identity")
                 major_ports.append((slot, _port_key(row[name_col])))
     invalid["expressway"] = 0
     if "highway" in nh:
@@ -211,9 +243,9 @@ def build_travel_outputs(*, data_dir, cache_dir, chunk_size=32):
     validate_graph_metadata(*fields)
     graph = SimpleNamespace(**dict(zip(("nh_graph", "nh_distance_graph", "nh_node_xy",
                                        "nh_comp_labels", "nh_tree", "nh_bridge_mask"), fields)))
-    origin_candidates = [_point_candidates(p, graph) for p in points]
-    hub_candidates = [_point_candidates(h["point"], graph) for h in hubs]
-    components = _hub_components(hub_candidates)
+    origin_candidates = [_point_multi_candidates(p, graph) for p in points]
+    hub_candidates = [_point_multi_candidates(h["point"], graph) for h in hubs]
+    components = _hub_multi_components(hub_candidates)
     hub_points = np.asarray([h["point"] for h in hubs], dtype=float).reshape(-1, 2)
     kind_slots = {kind: np.array([i for i, h in enumerate(hubs) if h["kind"] == kind], dtype=int)
                   for kind in KINDS}
@@ -234,32 +266,79 @@ def build_travel_outputs(*, data_dir, cache_dir, chunk_size=32):
         matrix_row.update(identity)
         matrix_rows.append(matrix_row)
     diagnostics = []
+    n_hubs = len(hubs)
     for start in range(0, len(rows), chunk_size):
         stop = min(start + chunk_size, len(rows))
-        selected, network, grouped = {}, {}, {}
+        best_u = {pos: np.full(n_hubs, -1, dtype=int) for pos in range(start, stop)}
+        best_v = {pos: np.full(n_hubs, -1, dtype=int) for pos in range(start, stop)}
+        best_od = {pos: np.full(n_hubs, np.inf) for pos in range(start, stop)}
+        best_hd = {pos: np.full(n_hubs, np.inf) for pos in range(start, stop)}
+        best_comp = {pos: np.full(n_hubs, -1, dtype=np.int64) for pos in range(start, stop)}
+        best_net = {pos: np.full(n_hubs, np.inf) for pos in range(start, stop)}
+        best_tot = {pos: np.full(n_hubs, np.inf) for pos in range(start, stop)}
+        grouped: dict[int, list[tuple[int, int, float]]] = {}
         for pos in range(start, stop):
-            selection = _compatible_hubs(origin_candidates[pos], components, len(hubs))
-            selected[pos] = selection
-            network[pos] = np.full(len(hubs), np.inf)
-            u, v = selection[:2]
-            for source in np.unique(u[u >= 0]):
-                slots = np.flatnonzero(u == source)
-                grouped.setdefault(int(source), []).append((pos, slots, v[slots]))
+            for comp, entries in origin_candidates[pos].items():
+                if comp not in components:
+                    continue
+                for o_dist, o_node in entries:
+                    grouped.setdefault(int(o_node), []).append((pos, comp, float(o_dist)))
         source_nodes = list(grouped)
         for offset in range(0, len(source_nodes), chunk_size):
             batch = source_nodes[offset:offset + chunk_size]
             hours = dijkstra(graph.nh_graph, directed=False, indices=batch)
             for j, source in enumerate(batch):
-                for pos, slots, targets in grouped[source]:
-                    network[pos][slots] = hours[j, targets]
+                row_hours = hours[j]
+                for pos, comp, o_dist in grouped[source]:
+                    u_arr = best_u[pos]
+                    v_arr = best_v[pos]
+                    od_arr = best_od[pos]
+                    hd_arr = best_hd[pos]
+                    c_arr = best_comp[pos]
+                    net_arr = best_net[pos]
+                    tot_arr = best_tot[pos]
+                    o_hrs = o_dist / 1000.0 / ACCESS_SPEED
+                    for hub_slots, h_dists, v_nodes in components[comp]:
+                        net = row_hours[v_nodes]
+                        if not np.isfinite(net).all():
+                            raise kernel.DataIntegrityError(
+                                "Same-component destination is unreachable on the highway graph"
+                            )
+                        tot = net + o_hrs + h_dists / 1000.0 / ACCESS_SPEED
+                        cur_tot = tot_arr[hub_slots]
+                        fsum = o_dist + h_dists
+                        cur_fsum = od_arr[hub_slots] + hd_arr[hub_slots]
+                        better = (tot < cur_tot) | (
+                            (tot == cur_tot) & (
+                                (fsum < cur_fsum) | (
+                                    (fsum == cur_fsum) & (
+                                        (source < u_arr[hub_slots]) | (
+                                            (source == u_arr[hub_slots]) & (
+                                                (v_nodes < v_arr[hub_slots]) | (
+                                                    (v_nodes == v_arr[hub_slots]) & (comp < c_arr[hub_slots])
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                        if not better.any():
+                            continue
+                        slots = hub_slots[better]
+                        u_arr[slots] = source
+                        v_arr[slots] = v_nodes[better]
+                        od_arr[slots] = o_dist
+                        hd_arr[slots] = h_dists[better]
+                        c_arr[slots] = comp
+                        net_arr[slots] = net[better]
+                        tot_arr[slots] = tot[better]
             del hours
         requests, locations = [], []
         for pos in range(start, stop):
-            u, v, od, hd, _ = selected[pos]
+            u, v, od, hd = best_u[pos], best_v[pos], best_od[pos], best_hd[pos]
             compatible = u >= 0
-            if not np.isfinite(network[pos][compatible]).all():
-                raise kernel.DataIntegrityError("Same-component destination is unreachable on the highway graph")
-            totals = network[pos] + od / 1000.0 / ACCESS_SPEED + hd / 1000.0 / ACCESS_SPEED
+            totals = best_tot[pos].copy()
             same_point = np.all(hub_points == points[pos], axis=1)
             totals[same_point & compatible] = 0.0
             winners = []
@@ -276,9 +355,9 @@ def build_travel_outputs(*, data_dir, cache_dir, chunk_size=32):
         for (pos, slot, kind, key, total, zero), metric in zip(locations, metrics):
             if metric is None:
                 raise kernel.DataIntegrityError("Selected compatible pair has no network metrics")
-            if metric.network_time_hours != network[pos][slot]:
+            if metric.network_time_hours != best_net[pos][slot]:
                 raise kernel.DataIntegrityError("Pass 1/2 highway network time mismatch")
-            od, hd = selected[pos][2:4]
+            od, hd = best_od[pos], best_hd[pos]
             distance = 0.0 if zero else metric.network_distance_km + od[slot] / 1000.0 + hd[slot] / 1000.0
             if kind is not None:
                 row = rows[pos]
@@ -295,6 +374,9 @@ def build_travel_outputs(*, data_dir, cache_dir, chunk_size=32):
                                 "synthetic_bridge_count": metric.synthetic_bridge_count,
                                 "synthetic_bridge_distance_km": metric.synthetic_bridge_distance_km,
                                 "maximum_synthetic_bridge_m": metric.maximum_synthetic_bridge_m})
+        if len(rows) >= 100:
+            print(f"[nh_travel_matrix] {stop}/{len(rows)} districts ({time.perf_counter() - started:.0f}s)",
+                  file=sys.stderr, flush=True)
     summary = pd.DataFrame(rows, columns=SUMMARY_COLUMNS)
     port_matrix = pd.DataFrame(matrix_rows, columns=matrix_columns)
     # CSV/parquet identity and missingness must survive uncoded primary rows.
@@ -306,9 +388,15 @@ def build_travel_outputs(*, data_dir, cache_dir, chunk_size=32):
     provenance = {
         "data_dir": str(root.resolve()), "cache_dir": str(Path(cache_dir).resolve()),
         "sources_sha256": sources, "graph_fingerprint": compute_graph_fingerprint(nh),
-        "objective": "closest-compatible (feeder_sum_m, origin_node, hub_node, component); then minimum LMV total hours per category, source row order ties",
+        "objective": (
+            f"multi-candidate (k={kernel.CANDIDATE_K}, min_sep={kernel.CANDIDATE_MIN_SEP_M:.0f}m, "
+            f"window=+{kernel.CANDIDATE_WINDOW_EXTRA_M:.0f}m) minimum LMV feeder+network hours "
+            "(total_hrs, feeder_sum_m, origin_node, hub_node, component); source row order ties"
+        ),
         "path_metric": "distance and bridge diagnostics on fastest-time predecessor path",
         "lmv_factor": 1.0, "feeder_speed_kmh": ACCESS_SPEED, "candidate_radius_m": 150000.0,
+        "candidate_k": kernel.CANDIDATE_K, "candidate_min_sep_m": kernel.CANDIDATE_MIN_SEP_M,
+        "candidate_window_extra_m": kernel.CANDIDATE_WINDOW_EXTRA_M,
         "units": {"distance": "km", "time": "hours", "minutes": "minutes"},
         "null_policy": "no compatible candidate or invalid geometry/coordinates => null; corrupt graph => error",
         "island_policy": "geographic state identity; no distance-based suppression",

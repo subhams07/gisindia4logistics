@@ -242,11 +242,11 @@ def test_root_source_unchanged_exact_capture_and_external_cache(sources, monkeyp
         assert cache_dir == cache and not cache.is_relative_to(root)
         real_cached(frame, cache_dir=cache_dir)
         return values
-    def features(frame, thresholds, kind, graph, chunk):
+    def features(frame, thresholds, kind, graph, chunk, **kwargs):
         names = ("nh_graph", "nh_distance_graph", "nh_node_xy", "nh_comp_labels", "nh_tree", "nh_bridge_mask")
         assert set(vars(graph)) == set(names)
         assert all(getattr(graph, name) is value for name, value in zip(names, values))
-        return real_features(frame, thresholds, kind, graph, chunk)
+        return real_features(frame, thresholds, kind, graph, chunk, **kwargs)
     monkeypatch.setattr(builder, "load_or_build_cached_graph", cached)
     monkeypatch.setattr(iso, "_hub_features", features)
     from pathlib import Path

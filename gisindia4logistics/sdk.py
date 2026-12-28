@@ -61,29 +61,39 @@ def _location(value: Any) -> Any:
     return value
 
 
+_UNSET: Any = object()
+
+
 def plan_highway_route(
     origin: Tuple[float, float] | dict[str, Any] | LocationReference,
     destination: Tuple[float, float] | dict[str, Any] | LocationReference,
     vehicle_type: str = "MAV_20T",
     *,
-    include_route_geometry: bool = True,
-    geometry_detail: str = "none",
+    include_route_geometry: Any = _UNSET,
+    geometry_detail: Any = _UNSET,
 ) -> Dict[str, Any]:
     """
     Strategic National Highway route: distance, drive time, toll estimate and quality.
 
     Each end is a (latitude, longitude) pair or a reference to a coordinate, district or
     hub. ``toll_estimate`` is modelled from the distance, not official FASTag tariffs.
-    ``geometry_detail`` "simplified" or "full" adds the route line.
+    ``geometry_detail`` "simplified" or "full" adds the route line; passing
+    ``include_route_geometry=True`` without ``geometry_detail`` also enables "simplified".
 
     Example:
         >>> route = gis.plan_highway_route((18.5204, 73.8567), {"type": "hub", "hub_type": "port", "name": "JNPT"})
         >>> print(route["distance_km"], route["drive_time_formatted"], route["toll_estimate"]["cost_inr"])
     """
-    request = HighwayRoutePlanRequest(
-        origin=_location(origin), destination=_location(destination), vehicle_type=vehicle_type,
-        include_route_geometry=include_route_geometry, geometry_detail=geometry_detail,
-    )
+    payload: Dict[str, Any] = {
+        "origin": _location(origin),
+        "destination": _location(destination),
+        "vehicle_type": vehicle_type,
+    }
+    if include_route_geometry is not _UNSET:
+        payload["include_route_geometry"] = include_route_geometry
+    if geometry_detail is not _UNSET:
+        payload["geometry_detail"] = geometry_detail
+    request = HighwayRoutePlanRequest.model_validate(payload)
     _ensure_data()
     return serialize_result(routing_facade.plan_highway_route(request))
 
@@ -234,7 +244,199 @@ def plot_villages(
     _village_maps.village_map_paths(state, district, metric, output_format, settings.OUTPUT_PATH / "maps", output_path)
     _village_maps.validate_metric(metric)
     _ensure_data()
+    store = get_data_store()
     state = canonical_state(state)
-    validate_village_map_paths(_village_maps.DATA_DIR, state)
+    from scripts.clean.standardize import DATA_DIR as DEFAULT_PLOT_DATA_DIR
+    if Path(_village_maps.DATA_DIR) != Path(DEFAULT_PLOT_DATA_DIR):
+        data_dir = Path(_village_maps.DATA_DIR)
+    else:
+        data_dir = Path(store.data_dir)
+    validate_village_map_paths(data_dir, state)
+    from server.services.logistics_insights import canonical_district
+    district, _ = canonical_district(store, district, state)
     return _village_maps.render_village_map(state, district, metric, output_format,
-                                            output_dir=settings.OUTPUT_PATH / "maps", output_path=output_path)
+                                            output_dir=settings.OUTPUT_PATH / "maps", output_path=output_path,
+                                            data_dir=data_dir)
+
+
+# --- Logistics Insights & Spatial Analytics (parity with MCP / REST) ---------
+
+def search_places(
+    query: Optional[str] = None,
+    *,
+    place_type: str = "any",
+    state: Optional[str] = None,
+    limit: int = 10,
+) -> Dict[str, Any]:
+    """Search Indian states, districts, sub-districts, villages, industrial estates, hubs, stations and toll plazas."""
+    from server.services import logistics_insights as insights
+    return insights.search_places(get_data_store(), query=query, place_type=place_type, state=state, limit=limit)
+
+
+def locate_point(latitude: float, longitude: float) -> Dict[str, Any]:
+    """Reverse-geocode a WGS84 coordinate to state, LGD district, sub-district and nearest village."""
+    from server.services import logistics_insights as insights
+    return insights.locate_point(get_data_store(), latitude=latitude, longitude=longitude)
+
+
+def list_facilities(
+    facility_type: str,
+    *,
+    state: Optional[str] = None,
+    query: Optional[str] = None,
+    category: Optional[str] = None,
+    limit: int = 25,
+    offset: int = 0,
+) -> Dict[str, Any]:
+    """List facilities of one type filtered by state, text, or category/NH number."""
+    from server.services import logistics_insights as insights
+    return insights.list_facilities(
+        get_data_store(), facility_type=facility_type, state=state, query=query,
+        category=category, limit=limit, offset=offset,
+    )
+
+
+def get_state_profile(state: str) -> Dict[str, Any]:
+    """State/UT summary: population, districts, facilities, village access and best/worst districts."""
+    from server.services import logistics_insights as insights
+    return insights.state_profile(get_data_store(), state=state)
+
+
+def rank_districts(
+    metric: str,
+    *,
+    state: Optional[str] = None,
+    order: str = "best",
+    limit: int = 10,
+) -> Dict[str, Any]:
+    """Rank districts nationally or within a state by a registered metric."""
+    from server.services import logistics_insights as insights
+    return insights.rank_districts(get_data_store(), metric=metric, state=state, order=order, limit=limit)
+
+
+def compare_districts(
+    districts: List[Dict[str, Any]],
+    *,
+    metrics: Optional[List[str]] = None,
+    weights: Optional[Dict[str, float]] = None,
+    missing_value_policy: str = "exclude_and_renormalize",
+) -> Dict[str, Any]:
+    """Score and rank 2-50 candidate districts across registered metrics with optional weights."""
+    from server.services import logistics_insights as insights
+    payload: Dict[str, Any] = {"districts": districts, "missing_value_policy": missing_value_policy}
+    if metrics is not None:
+        payload["metrics"] = metrics
+    if weights is not None:
+        payload["weights"] = weights
+    return insights.compare_districts(get_data_store(), payload)
+
+
+def get_port_options(district: str, *, state: Optional[str] = None) -> Dict[str, Any]:
+    """Port drive times, hinterland contestability and freight modal split for a district."""
+    from server.services import logistics_insights as insights
+    return insights.port_options(get_data_store(), district=district, state=state)
+
+
+def get_facility_catchment(
+    facility: str,
+    max_hours: float,
+    *,
+    facility_type: str = "port",
+    limit: int = 50,
+) -> Dict[str, Any]:
+    """Districts and population within a drive time of a port or MMLP."""
+    from server.services import logistics_insights as insights
+    return insights.facility_catchment(
+        get_data_store(), facility=facility, max_hours=max_hours, facility_type=facility_type, limit=limit
+    )
+
+
+def find_underserved_villages(
+    state: str,
+    district: str,
+    *,
+    facility: str = "rail_station",
+    min_distance_km: float = 25.0,
+    limit: int = 20,
+) -> Dict[str, Any]:
+    """Find villages in a district farthest from a facility type (geodesic straight-line)."""
+    from server.services import logistics_insights as insights
+    return insights.underserved_villages(
+        get_data_store(), state=state, district=district, facility=facility,
+        min_distance_km=min_distance_km, limit=limit,
+    )
+
+
+def route_toll_plazas(
+    origin: Tuple[float, float] | dict[str, Any] | LocationReference,
+    destination: Tuple[float, float] | dict[str, Any] | LocationReference,
+    vehicle_type: str = "MAV_20T",
+    *,
+    buffer_m: float = 200.0,
+) -> Dict[str, Any]:
+    """Highway route plus OpenStreetMap toll plazas within buffer_m along the route."""
+    from server.services import logistics_insights as insights
+    return insights.route_toll_plazas(
+        get_data_store(), origin=_location(origin), destination=_location(destination),
+        vehicle_type=vehicle_type, buffer_m=buffer_m,
+    )
+
+
+def distance_matrix(
+    origins: List[Tuple[float, float] | dict[str, Any] | LocationReference],
+    destinations: List[Tuple[float, float] | dict[str, Any] | LocationReference],
+    vehicle_type: str = "MAV_20T",
+) -> Dict[str, Any]:
+    """Origin-destination highway drive time and distance matrix (up to 10x10, max 50 pairs)."""
+    from server.services import logistics_insights as insights
+    return insights.distance_matrix(
+        get_data_store(),
+        origins=[_location(o) for o in origins],
+        destinations=[_location(d) for d in destinations],
+        vehicle_type=vehicle_type,
+    )
+
+
+def plot_district_map(
+    metric: str,
+    *,
+    state: Optional[str] = None,
+    output_path: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Render a PNG choropleth map of a district metric for a state or all India."""
+    from scripts.analyze.plot_districts import render_district_map
+    return render_district_map(
+        get_data_store(), metric=metric, state=state,
+        output_dir=settings.OUTPUT_PATH / "maps",
+        output_path=Path(output_path) if output_path is not None else None,
+    )
+
+
+def get_dataset_info(
+    query: Optional[str] = None,
+    *,
+    category: Optional[str] = None,
+    limit: int = 20,
+) -> Dict[str, Any]:
+    """Query catalog.yaml entries (source, licence, vintage, quality status)."""
+    from server.services import logistics_insights as insights
+    return insights.dataset_info(get_data_store(), query=query, category=category, limit=limit)
+
+
+def calculate_od_freight_cost(
+    origin: Tuple[float, float] | dict[str, Any] | LocationReference,
+    destination: Tuple[float, float] | dict[str, Any] | LocationReference,
+    *,
+    payload_tons: float = 20.0,
+    custom_parameters: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Compare Road vs Conventional Rail vs DFC freight cost between any two routable Indian locations."""
+    from server.services.freight import simulate_od_freight_cost
+    params = CostParametersOverride(**custom_parameters).model_dump(mode="python") if custom_parameters else None
+    return simulate_od_freight_cost(
+        origin=_location(origin),
+        destination=_location(destination),
+        payload_tons=payload_tons,
+        custom_parameters=params,
+        store=get_data_store(),
+    )

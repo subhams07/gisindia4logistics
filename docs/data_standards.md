@@ -81,7 +81,8 @@ Station categories per Indian Railways: NSG1–NSG6 and suburban NSG1P–NSG5P
 ## Hub types
 
 `hub_type` ∈ {major_port, minor_port, icd, cfs, icp, air_cargo, mmlp,
-iw_terminal, foodgodown}. Seven hub files share the columns `name, hub_type,
+iw_terminal, foodgodown}. The port isochrones carry the same `hub_type` as
+`ports.csv` (`major_port` or `minor_port`). Seven hub files share the columns `name, hub_type,
 state, city, latitude, longitude, operator, capacity_notes, source_url`; the
 cold-chain, e-NAM, industrial-node and PM MITRA files have their own columns.
 
@@ -105,7 +106,19 @@ The point files come in two families:
     `docs/review/hub_site_check.csv`), `station`, `village` or `town` (the
     OSM node the row was re-located to), `city` (approximate: a city centre,
     or another facility's point), `unverified`, or `pending` (no
-    coordinates). Set by `scripts/clean/add_hub_codes_precision.py`.
+    coordinates). Set by `scripts/clean/add_hub_codes_precision.py`. A row
+    without evidence is `unverified`, never `site` by default.
+  - `source_url` must be a document that names the facility.
+    `docs/review/hub_source_check.csv` records, for the 43 ICD, ICP, MMLP and
+    waterway rows whose source was replaced or questioned, what the document
+    says and when it was read; the audit compares it with the hub files.
+- **Industrial estates** (`industrial_estates.csv` and `.parquet`): OSM areas
+  of at least 0.05 km² whose name says they are an estate, park, zone or
+  industrial township, or that carry a state agency's name (MIDC, GIDC, ...).
+  Single plants, names that do not say which estate it is, and defence, space
+  and nuclear sites are left out (`scripts/fetch/build_industrial_estates.py`;
+  the audit applies the same rules). `hub_code` is `EST-NNNN`. It is what OSM
+  maps, not a register of all estates.
 - **Economic and agri nodes** (industrial_nodes, pm_mitra_parks,
   cold_chain_storages, enam_mandis): `name, state, district, city, latitude,
   longitude, ..., source_url`, with type-specific columns in between

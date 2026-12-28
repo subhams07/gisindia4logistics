@@ -130,13 +130,19 @@ def export_all_geoparquet():
         (
             DATA_DIR / "rail" / "railway_stations.csv",
             DATA_DIR / "rail" / "railway_stations.parquet",
-            "Railway Stations (8,697 stations)"
+            "Railway Stations (OSM 2026)"
+        ),
+        # 8. Industrial Estates Table
+        (
+            DATA_DIR / "logistics_hubs" / "industrial_estates.csv",
+            DATA_DIR / "logistics_hubs" / "industrial_estates.parquet",
+            "Industrial Estates (OSM 2026)"
         ),
         # 9. National District Access Summary
         (
             DATA_DIR / "analysis" / "india_district_access_summary.csv",
             DATA_DIR / "analysis" / "india_district_access_summary.parquet",
-            "District Access Summary (817 rows)"
+            "District Access Summary (816 rows)"
         )
     ]
 

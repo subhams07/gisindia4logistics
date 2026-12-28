@@ -31,7 +31,8 @@ GISIndia4Logistics adheres strictly to national Indian spatial standards:
 
 * **Coordinate Reference Systems (CRS)**:
   * **Canonical Storage**: `EPSG:4326` (WGS 84, Longitude/Latitude degrees).
-  * **Projected Metric Analysis**: `EPSG:7755` (India National System Framework LCC) for accurate distance and area calculations.
+  * **Distances and Areas**: Geodesic on the WGS 84 ellipsoid (`pyproj.Geod` / `graph_builder.geodesic_m`) for distances and lengths; Asia South Albers equal-area (`ESRI:102028`) for areas.
+  * **Spatial Indexing & Display**: `EPSG:7755` (India National System Framework LCC) is used only for spatial indexing, snapping, and display geometry — never to report km or km².
 * **Join Keys & Standardization**:
   * **Administrative Layers**: Standardized to **Local Government Directory (LGD)** state, district, sub-district, and village codes.
   * **Demographics**: Census 2011 indicators joined via LGD crosswalks and spatial allocation across 780 current districts; the recorded national population delta is below 0.001%, not exact conservation.
@@ -175,6 +176,11 @@ if result.get("dfc_rail") is not None:
 print(f"Savings vs Road: {result['modal_shift_savings_pct']:.1f}%")
 ```
 
+- Omit `target_port` to use the fastest of the 22 commercial ports by modelled road time.
+- The DFC is priced only if a corridor station lies within 150 km of the origin and the port is JNPT, Mumbai, Kandla, Mundra, Pipavav, Hazira or Dahej. The model estimates the truck leg to the station at 1.4 times the straight-line distance. The Eastern DFC does not reach Kolkata, so no DFC cost is given there.
+- `break_even_distance_km` is the first distance where rail costs no more than road. A value of `0` means rail already meets this condition at the origin. A value of `null` means rail never does.
+- Between two inland places (`POST /simulate/freight-cost/od`), rail and DFC also pay the truck leg at the destination; `truck_legs_km` lists them.
+
 ---
 
 ### 4.2 Highway Routes and Toll Estimate
@@ -198,7 +204,7 @@ There is one route operation in each interface, and all of them call the same se
 - **Ends**: a district (`{"type": "district", "district_code": 490}`, which resolves to a representative point, not necessarily the city centre), a hub, or a coordinate (`{"type": "coordinate", "latitude": ..., "longitude": ...}`). The SDK also takes `(latitude, longitude)` pairs and the CLI `lat,lon`.
 - **Tolls**: `toll_estimate` is one plaza per 65 km (none under 40 km) at a modelled rate for the vehicle class. It is not the plazas on the route (use the MCP tool `gis_route_toll_plazas` for those) and not a FASTag tariff.
 - **Route line**: `geometry_detail` is `none` by default; `simplified` or `full` adds GeoJSON with `[longitude, latitude]` coordinates.
-- **Limits**: read `route_quality` and `metadata["limitations"]`; synthetic junction links, nearest-node snapping and ignored one-way rules mean this is not navigation.
+- **Limits**: read `route_quality` and `metadata["limitations"]`; synthetic junction links, straight feeder legs to the network and ignored one-way rules mean this is not navigation.
 
 ---
 
@@ -227,10 +233,10 @@ python scripts/analyze/nearest_facility.py --all
 ---
 
 ### 4.5 Drive-Time Isochrone Generation
-Generates drive-time vector catchment polygons at 4, 8, 12 and 24 hours around the 12 major ports and at 4, 8 and 12 hours around the 20 MMLPs.
+Generates drive-time vector catchment polygons, clipped to land, at 4, 8, 12 and 24 hours around the 22 commercial ports and at 4, 8 and 12 hours around the 20 MMLPs.
 
 ```bash
-# Generate isochrones for 12 Major Ports and 20 MMLPs
+# Generate isochrones for 22 ports and 20 MMLPs
 python scripts/analyze/generate_isochrones.py
 ```
 Outputs are saved to `outputs/major_ports_isochrones.geojson` and `outputs/mmlp_isochrones.geojson` (or `--output-dir`); the published isochrones in `data/analysis/` come from the full Stage 4 run.
@@ -277,7 +283,7 @@ The Docker image runs `uvicorn server.app:app` on `$PORT` (default 8080; Cloud R
 * **ReDoc Documentation**: [`http://localhost:8000/redoc`](http://localhost:8000/redoc)
 
 ### 6.2 Docker (laptop and Google Cloud Run)
-One image serves the REST API and MCP over HTTP, on a laptop and on Cloud Run. It bakes in the data the server reads (about 300 MB: the GeoJSON copy of the NH layer is left out, and the village access tables are converted to Parquet at build time) and builds the highway graph cache at build time, so an instance is ready within seconds; at runtime it writes only to `/tmp`.
+One image serves the REST API and MCP over HTTP on a laptop or on Cloud Run. The image includes the highway, state, district and subdistrict layers as Parquet and omits their larger duplicate files. The build converts village access tables to Parquet and prepares the highway graph cache. At runtime the server writes only to `/tmp`.
 ```bash
 cp .env.example .env            # put your own token(s) in .env; never commit it
 docker compose up --build       # http://localhost:8080 (REST) and http://localhost:8080/mcp
@@ -324,7 +330,7 @@ GIS4LOGISTICS_MCP_TOKEN=<token> python scripts/audit/smoke_mcp_http.py http://lo
 | `/api/v1/admin/villages/geojson` | `GET` | `state`, `district` | Vector GeoJSON of district villages |
 | `/api/v1/hubs` | `GET` | `hub_type`, `state` | Query multi-modal hubs |
 | `/api/v1/hubs/nearest` | `GET` | `latitude`, `longitude`, `top_k` | Closest infrastructure across all categories |
-| `/api/v1/hubs/rail/stations` | `GET` | `search`, `zone`, `category` | Query 8,697 railway stations |
+| `/api/v1/hubs/rail/stations` | `GET` | `search`, `zone`, `category` | Query 9,924 railway stations |
 | `/api/v1/hubs/rail/dfc` | `GET` | — | 3 DFC corridors & 54 junction yards |
 | `/api/v1/hubs/roads/toll-plazas` | `GET` | `state`, `nh_number` | Query 1,585 toll plazas |
 | `/api/v1/route/highway` | `POST` | `origin`, `destination` (location references), `vehicle_type`, `geometry_detail` | Highway route, toll estimate, quality and provenance |
@@ -370,7 +376,7 @@ Over HTTP, `gis_plot_district_map` also returns only an inline PNG.
 
 Inline maps are reduced to at most 1,600 px and 256 colours, on both transports, to stay under Claude Desktop's reported limit of about 1 MB per answer. For a full-size map, run the server locally: the PNG file it saves keeps its full resolution.
 
-### The 23 agent tools
+### The 22 agent tools
 Every tool has a display title and annotations (all read-only except the two map tools, which write a file over stdio).
 
 **Find places**
@@ -389,8 +395,8 @@ Every tool has a display title and annotations (all read-only except the two map
 11. `gis_get_subdistrict_census`: Census 2011 sub-district PCA and Table A-01 indicators.
 
 **Ports, freight and villages**
-12. `gis_get_port_options`: the 12 major ports by drive time and road distance from a district (with straight-line distance), its gravity-model hinterland and the modelled road/rail/DFC cost to its target port.
-13. `gis_get_facility_catchment`: districts and population within a drive time of a major port (Stage 4 matrix) or an MMLP (4, 8, 12 or 24 h isochrone).
+12. `gis_get_port_options`: the 22 commercial ports by drive time and road distance from a district (with straight-line distance), its gravity-model hinterland and the modelled road/rail/DFC cost to its target port.
+13. `gis_get_facility_catchment`: districts and population within a drive time of a commercial port (Stage 4 matrix) or an MMLP (4, 8, 12 or 24 h isochrone).
 14. `gis_simulate_port_catchment`: port market contestability under the Huff gravity model.
 15. `gis_calculate_intermodal_freight_cost`: Road vs Rail vs DFC freight rates and modal shift savings.
 16. `gis_find_underserved_villages`: a district's villages farthest from a facility type, with the count and share beyond a distance.
@@ -405,7 +411,9 @@ Every tool has a display title and annotations (all read-only except the two map
 **Sources**
 22. `gis_get_dataset_info`: catalogue entries (source, licence, vintage, resolution, quality status).
 
-Locations in route tools are objects: `{"type": "district", "district": "Pune", "state": "Maharashtra"}` (or `"district_code": 490`), `{"type": "hub", "hub_type": "port", "name": "JNPT"}` (or `"code": "INNSA"`), or `{"type": "coordinate", "latitude": 18.52, "longitude": 73.86}`.
+Locations in route tools are objects: `{"type": "district", "district": "Pune", "state": "Maharashtra"}` (or `"district_code": 490`), `{"type": "hub", "hub_type": "port", "name": "JNPT"}` (or `"code": "INNSA"`), `{"type": "coordinate", "latitude": 18.52, "longitude": 73.86}`, or `{"type": "place", "query": "Chakan MIDC"}`.
+
+A `place` must be the exact name, alias, former name or code of a district, sub-district, hub, estate or station. If the name is shared (Aurangabad is in Bihar and was in Maharashtra) or only resembles something, the call fails with `ambiguous_location` and lists the candidates; add `state` or pick one. It never routes from the closest match.
 
 **Caveats in results.** A modelled road distance more than 3x the straight line and over 100 km longer carries a `caveat` (`long_detour: ...`), in rankings, comparisons, port options and the distance matrix. It marks hills, water, the Siliguri corridor, or a limit of the strategic graph (Kottayam to Cochin needs state roads); treat the figure as indicative. Every such route in the published tables is listed with a reason in `docs/review/nh_long_detours.csv`; 2.3.0 closed most of the graph's gaps (North Goa to Mormugao went from 546 km modelled to 51 km).
 
@@ -443,7 +451,7 @@ Locations in route tools are objects: `{"type": "district", "district": "Pune", 
 The **Department of Science and Technology (DST) Guidelines for Acquiring and Producing Geospatial Data and Geospatial Data Services including Maps (15 February 2021)** are a policy reference, not a certification of compliance or redistribution permission:
 * **Intended Scope**: Civilian strategic logistics analytics under development; assess the specific dataset and intended use independently.
 * **Source Terms**: MIT applies to code only. OSM-derived roads and toll booths are ODbL; other sources retain their own terms. Public access or simplified precision is not permission. See [DATA_LICENSE.md](../DATA_LICENSE.md) and [sources](sources.md).
-* **Unresolved Rights**: Survey of India redistribution and DataMeet railway station licensing remain unresolved. Station locations have a 2016 DataMeet base with later classification enrichment, not a verified 2024–25 refresh. No written permission is asserted.
+* **Survey of India Posture & Unresolved Rights**: Survey of India administrative and village boundary products are treated as public government data available for redistribution under attribution, DST 2021 Geospatial Guidelines compliance, indicative-boundary disclaimers, and remove-on-request ([DATA_LICENSE.md](../DATA_LICENSE.md)). DataMeet railway station licensing remains flagged separately until replaced by an openly licensed station layer. No written permission is asserted.
 * **Boundary Disclaimer**: Administrative boundaries are indicative analytical derivatives (DataMeet / Survey of India ABDB lineage) published for logistics and economic modeling, not official Survey of India boundary certifications.
 
 ### Required Citations

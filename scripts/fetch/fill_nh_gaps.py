@@ -388,11 +388,15 @@ def corridor_shortcuts(nh_gdf, osm_sc: OsmRoads, points_xy, labels, round_no: in
     _SC["osm"] = osm_sc
     found = []
     work = [(i, (int(o_node[i]), targets)) for i, targets in sorted(tasks.items())]
-    with ProcessPoolExecutor(WORKERS, mp_context=multiprocessing.get_context("fork")) as pool:
-        for i, (src, out) in zip([w[0] for w in work], pool.map(_shortcut_worker, [w[1] for w in work], chunksize=4)):
-            for j, o_total, path in out:
-                found.append({"i": i, "j": j, "path": path, "o_km": o_total, "g_km": g[(i, j)],
-                              "straight_km": float(gb.geodesic_m(points_xy[i], points_xy[j]) / 1000)})
+    if "fork" in multiprocessing.get_all_start_methods() and len(work) > 1:
+        with ProcessPoolExecutor(WORKERS, mp_context=multiprocessing.get_context("fork")) as pool:
+            results = list(pool.map(_shortcut_worker, [w[1] for w in work], chunksize=4))
+    else:
+        results = [_shortcut_worker(w[1]) for w in work]
+    for i, (src, out) in zip([w[0] for w in work], results):
+        for j, o_total, path in out:
+            found.append({"i": i, "j": j, "path": path, "o_km": o_total, "g_km": g[(i, j)],
+                          "straight_km": float(gb.geodesic_m(points_xy[i], points_xy[j]) / 1000)})
     print(f"round {round_no}: {len(found)} pairs where the graph is over {SHORTCUT['ratio']}x the road network")
     return found
 

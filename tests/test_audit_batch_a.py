@@ -141,6 +141,6 @@ def test_gct_matcher_requires_the_rows_own_state():
     states = gct.load_states()
     wadi = gct.match_station("wadi", "Karnataka", stations, states)
     assert wadi is not None and wadi.latitude > 16.5  # Wadi junction (Kalaburagi), not a Wadi in Chitradurga
-    assert gct.match_station("kamalajari", "Assam", stations, states) is None  # the only candidate is in Odisha
+    assert gct.match_station("wadi", "Assam", stations, states) is None  # Wadi exists in Karnataka, not Assam
     for row in pd.read_csv(DATA / "rail" / "freight_terminals.csv").dropna(subset=["latitude"]).itertuples():
         assert gct.in_state(row.latitude, row.longitude, row.state, states), row.name

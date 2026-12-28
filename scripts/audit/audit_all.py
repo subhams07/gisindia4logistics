@@ -32,6 +32,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
 if str(pathlib.Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from standardize import DATA_DIR, REPO_ROOT, clean_state_name  # noqa: E402
+from scripts.analyze.village_access_io import read_village_access  # noqa: E402
+from scripts.fetch.build_industrial_estates import DEFENCE_PATTERN, estate_name_problem  # noqa: E402
 from village_files import CODE_COLUMNS as VILLAGE_CODE_COLUMNS  # noqa: E402
 from village_files import MISSING_MARKERS as VILLAGE_MISSING_MARKERS  # noqa: E402
 from village_files import attribution as village_attribution, village_file, village_files  # noqa: E402
@@ -263,7 +265,7 @@ def audit_villages(source_root=DATA_DIR):
         # table's spatial assignment); source district names predate new districts
         access = source_root / "analysis" / f"{slug}_village_access.csv"
         if access.exists():
-            nd = pd.read_csv(access, usecols=["district"]).district.nunique()
+            nd = read_village_access(access, usecols=["district"]).district.nunique()
         else:
             nd = g.district.nunique() if "district" in g else 0
         exp = dist_counts.get(state)
@@ -344,7 +346,7 @@ def audit_analysis(source_root=DATA_DIR):
             check("analysis", f"{slug}: village access table exists", "FAIL", False)
             continue
         n_src = _parquet_rows(vf)
-        n_out = len(pd.read_csv(av))
+        n_out = len(read_village_access(av, usecols=["unit"]))
         check("analysis", f"{slug}: row count matches source", "FAIL",
               n_src == n_out, f"{n_out} vs {n_src}")
 
@@ -357,7 +359,8 @@ def audit_analysis(source_root=DATA_DIR):
     targets = {"rail_station": pd.read_csv(source_root / "rail" / "railway_stations.csv"),
                "port": pd.read_csv(source_root / "logistics_hubs" / "ports.csv")}
     for slug in ("haryana", "kerala", "andaman_and_nicobar_islands", "sikkim"):
-        av = pd.read_csv(artifact_root / f"{slug}_village_access.csv", low_memory=False)
+        av = read_village_access(artifact_root / f"{slug}_village_access.csv",
+                                 usecols=["dist_rail_station_km", "dist_port_km"])
         vill = gpd.read_parquet(village_file(slug, source_root), columns=["geometry"])
         sample = vill.geometry.representative_point().sample(40, random_state=42)
         for kind, fac in targets.items():
@@ -399,8 +402,8 @@ def audit_access_districts(source_root, artifact_root, roll):
         av_path = artifact_root / f"{slug}_village_access.csv"
         if not src.exists() or not av_path.exists():
             continue
-        av = pd.read_csv(av_path, usecols=["village", "village_code", "district", "district_code", "district_assignment"],
-                         dtype={"village": str, "village_code": str})
+        av = read_village_access(av_path,
+                                 usecols=["village", "village_code", "district", "district_code", "district_assignment"])
         multiline = av[["village", "village_code"]].apply(lambda col: col.str.contains(r"[\r\n]|\s{2}", regex=True, na=False)).any(axis=1)
         if multiline.any():
             broken_text.append(f"{slug}: {int(multiline.sum())}")
@@ -499,8 +502,15 @@ def audit_rail(source_root=DATA_DIR):
     cat = pd.read_csv(source_root / "rail" / "station_categories.csv")
     nsg1 = (cat.category == "NSG1").sum()
     check("station_categories", "NSG1 count sane (15-30)", "WARN", 15 <= nsg1 <= 30, f"{nsg1}")
-    join = cat.station_code.isin(st.station_code).mean()
-    check("station_categories", ">=90% codes join to stations", "FAIL", join >= 0.9, f"{join:.1%}")
+    codes = set(st.station_code)
+    if "former_station_code" in st:
+        codes |= set(st.former_station_code.dropna())
+    found = cat.station_code.isin(codes)
+    check("station_categories", ">=90% codes join to stations", "FAIL", found.mean() >= 0.9, f"{found.mean():.1%}")
+    # A share hides which stations are missing: Varanasi, Madurai and Coimbatore once were, at 95.9%.
+    absent = cat[~found & cat.category.isin(["NSG1", "NSG2", "NSG3", "NSG4"])]
+    check("station_categories", "every NSG1-NSG4 station is in the station register", "FAIL", absent.empty,
+          f"{len(absent)} missing: {', '.join(absent.station_code.astype(str)[:10])}")
     ft = pd.read_csv(source_root / "rail" / "freight_terminals.csv")
     have = ft[pd.to_numeric(ft.latitude, errors="coerce").notna()]
     check("freight_terminals", "84 GCT rows", "FAIL", len(ft) == 84, f"{len(ft)}")
@@ -619,6 +629,18 @@ def audit_hubs(source_root=DATA_DIR):
             check("hubs", f"{f}: no Wikipedia source_url (official sources only)", "FAIL",
                   not wiki.any(), f"{int(wiki.sum())} Wikipedia URLs")
 
+    sources = pd.read_csv(REPO_ROOT / "docs" / "review" / "hub_source_check.csv")
+    tables = pd.concat([pd.read_csv(source_root / "logistics_hubs" / f).assign(file=f) for f in sorted(set(sources["file"]))])
+    cited = sources.merge(tables, on=["file", "hub_code", "name"], how="left", suffixes=("", "_table"))
+    off = cited[cited["source_url"] != cited["source_url_table"]]
+    check("hubs", "source_url as recorded in hub_source_check.csv", "FAIL", off.empty, "; ".join(off["name"][:5]))
+    unsourced = sources[sources["result"] != "named in source"]
+    check("hubs", "every checked row has a document that names the facility", "WARN", unsourced.empty,
+          f"{len(unsourced)} rows without one: " + "; ".join(unsourced["name"]))
+    defence = [f"{p.name}: {name}" for p in sorted((source_root / "logistics_hubs").glob("*.csv"))
+               for name in pd.read_csv(p, usecols=["name"], dtype=str)["name"].dropna() if DEFENCE_PATTERN.search(name)]
+    check("hubs", "no defence, space or nuclear site in any hub file", "FAIL", not defence, "; ".join(defence[:5]))
+
     # NICDC Industrial Nodes & PM MITRA
     lgd_districts_path = source_root / "administrative" / "india_districts_lgd.parquet"
     node_districts = (
@@ -666,6 +688,25 @@ def audit_hubs(source_root=DATA_DIR):
         check("enam_mandis", ">= 15 mandis", "FAIL", len(df_enam) >= 15, f"{len(df_enam)}")
         check("enam_mandis", "coords in bbox", "FAIL",
               bool(df_enam.longitude.between(68, 97.5).all() and df_enam.latitude.between(6, 37.5).all()))
+
+    estates_p = source_root / "logistics_hubs" / "industrial_estates.csv"
+    if estates_p.exists():
+        df_est = pd.read_csv(estates_p)
+        check("industrial_estates", ">= 300 named estates", "FAIL", len(df_est) >= 300, f"{len(df_est)}")
+        problems = df_est["name"].map(estate_name_problem)
+        bad = df_est["name"][problems.notna()] + ": " + problems.dropna()
+        check("industrial_estates", "every name is an estate; no defence, space or nuclear site", "FAIL",
+              bad.empty, "; ".join(bad[:5]))
+        codes = df_est["hub_code"].astype("string")
+        check("industrial_estates", "hub_code unique, EST-NNNN", "FAIL",
+              codes.is_unique and bool(codes.str.fullmatch(r"EST-\d{4}").fillna(False).all()))
+        check("industrial_estates", "coords in bbox", "FAIL",
+              bool(df_est.longitude.between(68, 97.5).all() and df_est.latitude.between(6, 37.5).all()))
+        estates_pq = estates_p.with_suffix(".parquet")
+        if estates_pq.exists():
+            df_est_pq = pd.read_parquet(estates_pq)
+            check("industrial_estates", "parquet row count matches CSV", "FAIL",
+                  len(df_est_pq) == len(df_est), f"{len(df_est_pq)} vs {len(df_est)}")
 
 
 def audit_roads(source_root=DATA_DIR, *, fast=False):
@@ -754,6 +795,14 @@ def audit_demographics(source_root=DATA_DIR):
         valid_methods = set(est.method.unique()) <= {"census2011", "village_census", "blended", "area_share"}
         check("population_estimates", "valid allocation methods", "FAIL", valid_methods,
               str(est.method.value_counts().to_dict()))
+        proj_p = source_root / "demographic" / "state_population_projections.csv"
+        if proj_p.exists() and "pop_2026_projected" in est.columns:
+            proj = pd.read_csv(proj_p)
+            check("population_projections", "36 states/UTs", "FAIL", len(proj) == 36, f"{len(proj)}")
+            exp_tot = int(round(proj["pop_2026_projected_k"].sum() * 1000))
+            got_tot = int(est["pop_2026_projected"].sum())
+            check("population_projections", "district 2026 projection conserves MoHFW state total", "FAIL",
+                  got_tot == exp_tot, f"{got_tot:,} vs {exp_tot:,}")
 
     sub_p = source_root / "demographic" / "census2011_subdistrict_key_indicators.csv"
     if sub_p.exists():
@@ -937,7 +986,7 @@ def collect_counts(source_root=DATA_DIR) -> dict:
         if (artifact_root / f).exists():
             counts[f"analysis:{pathlib.Path(f).stem}"] = pyogrio.read_info(artifact_root / f)["features"]
     for f in glob.glob(str(artifact_root / "*_village_access.csv")):
-        counts[f"analysis:{pathlib.Path(f).stem}"] = len(pd.read_csv(f, usecols=["unit"]))
+        counts[f"analysis:{pathlib.Path(f).stem}"] = len(read_village_access(f, usecols=["unit"]))
     for f in glob.glob(str(artifact_root / "*_district_access_summary.csv")):
         if "india_district" not in f:
             counts[f"analysis:{pathlib.Path(f).stem}"] = len(pd.read_csv(f, usecols=[0]))

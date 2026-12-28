@@ -1,7 +1,7 @@
 {
   "data_version": "2026.12",
   "model_version": "phase1-decision-workbench",
-  "generated_at_utc": "2026-12-24T11:45:43Z",
+  "generated_at_utc": "2026-12-28T19:11:05Z",
   "datasets": {
     "states_lgd": {
       "vintage": "2024-25 LGD",
@@ -35,11 +35,11 @@
       "feature_count": 1585
     },
     "railway_stations": {
-      "vintage": "2016 station base; later classification enrichment (not a station refresh)",
-      "source": "DataMeet railways (Indian Railways/erail lineage); railway-stations-classification.pages.dev enrichment",
-      "license": "Unclear DataMeet station license (no license file); reference data, redistribution unresolved",
+      "vintage": "2026-12-27 OpenStreetMap extract with 693 retained 2016 stations",
+      "source": "OpenStreetMap contributors, DataMeet railways and railway-stations-classification.pages.dev",
+      "license": "ODbL for OpenStreetMap. No declared licence for DataMeet rows marked match_method=baseline. See DATA_LICENSE.md.",
       "path": "data/rail/railway_stations.csv",
-      "feature_count": 8697
+      "feature_count": 9924
     },
     "dfc_corridors": {
       "vintage": "2026-11",
@@ -54,10 +54,17 @@
       "feature_count": 84
     },
     "major_ports": {
-      "vintage": "2023-24",
-      "source": "Indian Ports Association (IPA)",
+      "vintage": "2023-24 register with site coordinates reviewed in 2026-12",
+      "source": "Indian Ports Association, port authorities and operators, and OpenStreetMap contributors",
       "path": "data/logistics_hubs/ports.csv",
       "feature_count": 22
+    },
+    "industrial_estates": {
+      "vintage": "2026-12-27",
+      "source": "OpenStreetMap contributors, assigned to Survey of India LGD districts",
+      "license": "ODbL",
+      "path": "data/logistics_hubs/industrial_estates.parquet",
+      "feature_count": 318
     },
     "icds_and_cfs": {
       "vintage": "2024",
@@ -90,10 +97,17 @@
       "feature_count": 77
     },
     "district_population_estimates": {
-      "vintage": "Census 2011 geometrically allocated to 780 LGD districts",
-      "source": "Office of the Registrar General & Census Commissioner, India",
+      "vintage": "Census 2011 allocated to current LGD districts, plus 2026 estimates scaled to state projections",
+      "source": "Office of the Registrar General & Census Commissioner, India and MoHFW state projections",
       "path": "data/demographic/district_population_estimates.csv",
       "feature_count": 780
+    },
+    "state_population_projections": {
+      "vintage": "2020 report covering 2011-2036",
+      "source": "MoHFW Technical Group on Population Projections, Table 21",
+      "license": "GODL-India",
+      "path": "data/demographic/state_population_projections.csv",
+      "feature_count": 36
     },
     "port_throughput_annual": {
       "vintage": "FY 2019-20 to FY 2023-24",

@@ -21,23 +21,85 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  image:
-    name: Build, smoke-test and push
+  meta:
+    name: Validate release tag and resolve image tags
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      packages: write
-    env:
-      REF: ${{ github.event.inputs.ref || github.ref_name }}
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+      version: ${{ steps.ver.outputs.version }}
+      is_latest: ${{ steps.latest.outputs.is_latest }}
+      tags: ${{ steps.meta.outputs.tags }}
+      labels: ${{ steps.meta.outputs.labels }}
     steps:
       - name: Check the ref is a release tag
+        id: ref
+        env:
+          REF: ${{ github.event.inputs.ref || github.ref_name }}
         run: |
           case "$REF" in
             v[0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "::error::$REF is not a release tag (vMAJOR.MINOR.PATCH)"; exit 1 ;;
           esac
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
 
+      - name: Checkout the tag (no history)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          fetch-depth: 1
+
+      - name: Check the tag matches the package version
+        id: ver
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          version="$(python3 -c "import gisindia4logistics; print(gisindia4logistics.__version__)")"
+          test "v$version" = "$REF" || { echo "::error::gisindia4logistics.__version__ is $version, tag is $REF"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Is this the newest release? (only that one is tagged latest)
+        id: latest
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          newest="$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/##' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          echo "Newest release tag: $newest"
+          echo "is_latest=$([ "$newest" = "$REF" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Image names
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/gisindia4logistics
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.ref.outputs.ref }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.ref.outputs.ref }}
+            type=raw,value=latest,enable=${{ steps.latest.outputs.is_latest }}
+          labels: |
+            org.opencontainers.image.title=GISIndia4Logistics
+            org.opencontainers.image.description=India logistics GIS data and analysis: REST API and MCP over HTTP
+            org.opencontainers.image.licenses=MIT (code); per-dataset data licences, see DATA_LICENSE.md
+
+  image:
+    name: Build, smoke-test and push (${{ matrix.platform }})
+    needs: meta
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
       - name: Free disk space (the build context and image are ~3 GB each)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -47,54 +109,27 @@ jobs:
       - name: Checkout the tag (no history)
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.REF }}
+          ref: ${{ needs.meta.outputs.ref }}
           fetch-depth: 1
-
-      - name: Check the tag matches the package version
-        run: |
-          version="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
-          test "v$version" = "$REF" || { echo "::error::pyproject.toml is $version, tag is $REF"; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
-      - name: Is this the newest release? (only that one is tagged latest)
-        run: |
-          newest="$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/##' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
-          echo "Newest release tag: $newest"
-          echo "IS_LATEST=$([ "$newest" = "$REF" ] && echo true || echo false)" >> "$GITHUB_ENV"
-
-      - name: Image names
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/gisindia4logistics
-          tags: |
-            type=semver,pattern={{version}},value=${{ env.REF }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ env.REF }}
-            type=raw,value=latest,enable=${{ env.IS_LATEST }}
-          labels: |
-            org.opencontainers.image.title=GISIndia4Logistics
-            org.opencontainers.image.description=India logistics GIS data and analysis: REST API and MCP over HTTP
-            org.opencontainers.image.licenses=MIT (code); per-dataset data licences, see DATA_LICENSE.md
 
       - uses: docker/setup-buildx-action@v3
 
-      - name: Build (linux/amd64)
+      - name: Build (${{ matrix.platform }})
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64
+          platforms: ${{ matrix.platform }}
           load: true
           push: false
           provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ghcr.io/${{ github.repository_owner }}/gisindia4logistics:${{ needs.meta.outputs.version }}-${{ matrix.arch }}
+          labels: ${{ needs.meta.outputs.labels }}
 
       - name: Smoke test (auth, MCP handshake, every kind of tool, inline map)
         run: |
           token="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
           echo "::add-mask::$token"
-          image="${{ fromJSON(steps.meta.outputs.json).tags[0] }}"
+          image="ghcr.io/${{ github.repository_owner }}/gisindia4logistics:${{ needs.meta.outputs.version }}-${{ matrix.arch }}"
           docker run -d --name gis4l -p 8080:8080 \
             -e GIS4LOGISTICS_MCP_API_KEYS="ci:$token" -e GIS4LOGISTICS_MCP_REQUIRE_AUTH=true \
             --read-only --tmpfs /tmp:rw,size=512m "$image"
@@ -117,10 +152,34 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push
+      - name: Push per-arch image
         run: |
+          docker push "ghcr.io/${{ github.repository_owner }}/gisindia4logistics:${{ needs.meta.outputs.version }}-${{ matrix.arch }}"
+
+  manifest:
+    name: Publish multi-arch manifest list
+    needs: [meta, image]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push multi-arch tags
+        run: |
+          base="ghcr.io/${{ github.repository_owner }}/gisindia4logistics"
+          ver="${{ needs.meta.outputs.version }}"
+          tags_args=()
           while read -r tag; do
-            [ -n "$tag" ] && docker push "$tag"
-          done <<< "${{ steps.meta.outputs.tags }}"
-          echo "### Published" >> "$GITHUB_STEP_SUMMARY"
-          echo '${{ steps.meta.outputs.tags }}' | sed 's/^/- `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"
+            [ -n "$tag" ] && tags_args+=(-t "$tag")
+          done <<< "${{ needs.meta.outputs.tags }}"
+          docker buildx imagetools create "${tags_args[@]}" \
+            "${base}:${ver}-amd64" \
+            "${base}:${ver}-arm64"
+          echo "### Published (linux/amd64 + linux/arm64)" >> "$GITHUB_STEP_SUMMARY"
+          echo '${{ needs.meta.outputs.tags }}' | sed 's/^/- `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"

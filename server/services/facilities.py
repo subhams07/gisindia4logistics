@@ -47,6 +47,10 @@ def _nearest(frame: pd.DataFrame, latitude: float, longitude: float, top_k: int)
                round(float(distances[i]), 1))
 
 
+def _clean_val(value: Any) -> Any:
+    return None if pd.isna(value) else value
+
+
 def get_nearest_hubs(latitude: float, longitude: float, top_k: int, store) -> dict[str, list[dict[str, Any]]]:
     """Nearest hubs of every loaded category, toll plazas, railway stations and Gati Shakti cargo terminals.
 
@@ -55,22 +59,26 @@ def get_nearest_hubs(latitude: float, longitude: float, top_k: int, store) -> di
     out = {}
     for hub_name, df in store.hubs_dict.items():
         if {"latitude", "longitude"} <= set(df.columns):
+            valid = df.dropna(subset=["latitude", "longitude"])
             out[hub_name] = [
-                {"name": row.get("name"), "state": row.get("state"), "city": row.get("city"),
-                 "distance_straight_line_km": km, **point, "operator": row.get("operator")}
-                for row, point, km in _nearest(df, latitude, longitude, top_k)]
+                {"name": _clean_val(row.get("name")), "state": _clean_val(row.get("state")),
+                 "city": _clean_val(row.get("city")),
+                 "distance_straight_line_km": km, **point, "operator": _clean_val(row.get("operator"))}
+                for row, point, km in _nearest(valid, latitude, longitude, top_k)]
     if store.toll_plazas_df is not None:
+        valid_tolls = store.toll_plazas_df.dropna(subset=["latitude", "longitude"])
         out["toll_plazas"] = [
-            {"name": row.get("name"), "nh_number": row.get("nh_number"), "toll_type": row.get("toll_type"),
+            {"name": _clean_val(row.get("name")), "nh_number": _clean_val(row.get("nh_number")),
+             "toll_type": _clean_val(row.get("toll_type")),
              "distance_km": km, **point}
-            for row, point, km in _nearest(store.toll_plazas_df, latitude, longitude, top_k)]
+            for row, point, km in _nearest(valid_tolls, latitude, longitude, top_k)]
     for group, frame, fields in (("rail_stations", store.rail_stations_df, RAIL_STATION_FIELDS),
                                  ("freight_terminals", store.freight_terminals_df, FREIGHT_TERMINAL_FIELDS)):
         if frame is None:
             continue
         frame = frame.dropna(subset=["latitude", "longitude", "state"])
         out[group] = [
-            {**{key: (None if pd.isna(row.get(col)) else row.get(col)) for key, col in fields.items()},
+            {**{key: _clean_val(row.get(col)) for key, col in fields.items()},
              "distance_straight_line_km": km, **point}
             for row, point, km in _nearest(frame, latitude, longitude, top_k)]
     return out
@@ -100,8 +108,11 @@ def query_rail_stations(store, search: str | None = None, zone: str | None = Non
     df = store.rail_stations_df
     if search:
         text = search.lower()
-        df = df[df.station_name.str.lower().str.contains(text, na=False, regex=False)
-                | df.station_code.str.lower().str.contains(text, na=False, regex=False)]
+        matches = (df.station_name.str.lower().str.contains(text, na=False, regex=False)
+                   | df.station_code.str.lower().str.contains(text, na=False, regex=False))
+        if "former_station_code" in df:
+            matches |= df.former_station_code.astype("string").str.lower().eq(text).fillna(False)
+        df = df[matches]
     if zone:
         df = df[df.zone.str.upper() == zone.upper()]
     if category and "category" in df.columns:

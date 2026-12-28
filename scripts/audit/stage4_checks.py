@@ -1,8 +1,9 @@
 """Audit of the seven Stage 4 outputs: provenance, internal consistency and recomputation.
 
 Every rule is one result that names the rows breaking it. The fast part reads only files. The full part also
-builds the highway graph and recomputes a sample of districts and catchments without using the producers' own
-selection code (it shares the graph builder and the pair kernel with them).
+builds the highway graph and recomputes a sample of districts and every catchment. Entry nodes and the choice among hubs
+are worked out here, not with the producers' code; the graph builder and the path kernel are shared. Catchments are
+rebuilt with the producer's hull function, and separately tested against the nodes they stand for.
 """
 from __future__ import annotations
 
@@ -13,15 +14,19 @@ from types import SimpleNamespace
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import shapely
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import KDTree
 from shapely.geometry import MultiPoint
 
 from scripts.analyze import freight_cost_core as freight
+from scripts.analyze import generate_isochrones as iso_producer
 from scripts.analyze import highway_pair_kernel as kernel
 from scripts.analyze.nh_travel_matrix import ACCESS_SPEED, HUB_FILES, KINDS, SUMMARY_COLUMNS
 from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA, build_port_hinterland
-from scripts.analyze.producer_io import MANIFEST_FILENAME, district_population, is_island_state
+from scripts.analyze.producer_io import (
+    MANIFEST_FILENAME, district_dfc_station_km, district_population, is_island_state,
+)
 from scripts.analyze.producer_manifest import REQUIRED_ARTIFACTS, read_manifest, validate_manifest
 from scripts.clean import graph_builder as builder
 
@@ -91,17 +96,23 @@ class Rules:
 
 # ---- fast checks ----------------------------------------------------------------------------------
 
-def freight_costs(summary, parameters) -> pd.DataFrame:
+def freight_costs(summary, parameters, source_root=None) -> pd.DataFrame:
     """Every row of the freight table, from the summary and the shared cost model."""
+    dfc_km = district_dfc_station_km(summary, source_root) if source_root is not None else None
     rows = []
-    for row in summary.to_dict("records"):
+    for idx, row in summary.iterrows():
         out = dict.fromkeys(COLUMNS["freight"][5:])
         out.update(target_port=row["nearest_port_name"], optimal_mode="N/A (Island / Isolated)")
         if not is_island_state(row["state"]) and pd.notna(row["port_road_distance_km"]):
             terminal = row["freight_terminal_road_distance_km"]
-            unit = freight.calculate_unit_costs(row["port_road_distance_km"], row["port_drive_time_hours"],
-                                                None if pd.isna(terminal) else terminal,
-                                                freight.normalize_freight_state(row["state"]), parameters)
+            station_km = None if dfc_km is None or pd.isna(dfc_km.loc[idx]) else float(dfc_km.loc[idx])
+            unit = freight.calculate_unit_costs(
+                row["port_road_distance_km"], row["port_drive_time_hours"],
+                None if pd.isna(terminal) else terminal,
+                freight.normalize_freight_state(row["state"]), parameters,
+                dfc_station_km=station_km,
+                dfc_eligible=None if dfc_km is None else freight.is_dfc_corridor_eligible(station_km, row["nearest_port_name"]),
+            )
             out.update(road_distance_km=round(unit.road.distance_km, 1), road_drive_time_hours=round(unit.road.transit_time_hours, 2),
                        road_cost_per_ton_inr=round(unit.road.cost_per_ton_inr, 1),
                        rail_cost_per_ton_inr=round(unit.conventional_rail.cost_per_ton_inr, 1),
@@ -125,9 +136,12 @@ def table_checks(check, source_root, tables, parquet, config) -> bool:
     population = district_population(districts, pd.read_csv(source_root / "demographic/district_population_estimates.csv"))
     islands = districts.state.map(is_island_state)
     ports = pd.read_csv(source_root / HUB_FILES["port"][0])
-    hours_to = {port_column(name): name for name in ports.loc[ports.hub_type == "major_port", "name"]}
-    columns = {**COLUMNS, "matrix": IDENTITY + [c for hours in hours_to for c in (hours, km_column(hours))]}
-    check("matrix", "ports.csv and the gravity model list the same major ports", "FAIL", set(hours_to) == set(PORT_HOURS))
+    major_hours_to = {port_column(name): name for name in ports.loc[ports.hub_type == "major_port", "name"]}
+    hours_to = {port_column(name): name for name in ports.loc[ports.hub_type.isin(["major_port", "minor_port"]), "name"]}
+    all_port_hours = list(hours_to)
+    all_port_km = [km_column(c) for c in all_port_hours]
+    columns = {**COLUMNS, "matrix": IDENTITY + [c for hours in all_port_hours for c in (hours, km_column(hours))]}
+    check("matrix", "ports.csv and the gravity model list the same major ports", "FAIL", set(major_hours_to) == set(PORT_HOURS))
     wrong = {name for name, frame in tables.items() if list(frame) != columns[name]}
     for name, frame in tables.items():
         check(name, "expected columns", "FAIL", name not in wrong,
@@ -147,9 +161,9 @@ def table_checks(check, source_root, tables, parquet, config) -> bool:
              valid_routes(summary[f"{kind}_road_distance_km"], summary[f"{kind}_drive_time_hours"],
                           summary[f"{kind}_straight_km"], summary[f"{kind}_drive_time_min"])
              & (summary[f"nearest_{kind}_name"].notna() == summary[f"{kind}_road_distance_km"].notna()))
-    for hours, km in zip(PORT_HOURS, PORT_KM):
+    for hours, km in zip(all_port_hours, all_port_km):
         rule("matrix", f"plausible route to {hours.removeprefix('drive_hours_to_')}", valid_routes(matrix[km], matrix[hours]))
-    rule("matrix", "no mainland port route from an island", ~islands | matrix[PORT_HOURS + PORT_KM].isna().all(axis=1))
+    rule("matrix", "no mainland port route from an island", ~islands | matrix[all_port_hours + all_port_km].isna().all(axis=1))
 
     rule("summary", "minutes to the highway follow from the distance",
          ((summary.highway_access_time_min - summary.highway_access_dist_km / ACCESS_SPEED * 60).abs() <= 0.14)
@@ -163,18 +177,18 @@ def table_checks(check, source_root, tables, parquet, config) -> bool:
         km = builder.geodesic_m(pairs[["x0", "y0"]], pairs[["x", "y"]]) / 1000
         rule("summary", f"nearest {kind} is in its source file, at the stated straight-line distance",
              nearest.isna() | summary.index.isin(pairs.row[(km - pairs.km).abs() <= 0.05 + 1e-6]))
-    # No major port may be faster than the nearest port, and a nearest major port must repeat its matrix values.
+    # No commercial port may be faster than the nearest port, and a nearest port in the matrix repeats its values.
     nearest = summary.nearest_port_name
     rule("summary", "no major port is faster than the nearest port",
-         matrix[PORT_HOURS].min(axis=1).isna() | (summary.port_drive_time_hours <= matrix[PORT_HOURS].min(axis=1) + 1e-9))
-    major = nearest.isin(hours_to.values())
+         matrix[all_port_hours].min(axis=1).isna() | (summary.port_drive_time_hours <= matrix[all_port_hours].min(axis=1) + 1e-9))
+    in_set = nearest.isin(hours_to.values())
     in_matrix = pd.DataFrame({"port_road_distance_km": np.nan, "port_drive_time_hours": np.nan}, index=summary.index)
-    for hours, km in zip(PORT_HOURS, PORT_KM):
+    for hours, km in zip(all_port_hours, all_port_km):
         here = nearest == hours_to.get(hours)
         in_matrix.loc[here, "port_road_distance_km"], in_matrix.loc[here, "port_drive_time_hours"] = matrix.loc[here, km], matrix.loc[here, hours]
-    rule("summary", "a nearest major port repeats the matrix values", ~major | matching_rows(summary, in_matrix))
+    rule("summary", "a nearest major port repeats the matrix values", ~in_set | matching_rows(summary, in_matrix))
 
-    rule("freight", "costs recomputed from the summary", matching_rows(tables["freight"], freight_costs(summary, config["freight_parameters"])))
+    rule("freight", "costs recomputed from the summary", matching_rows(tables["freight"], freight_costs(summary, config["freight_parameters"], source_root)))
     capacities = {column: config["capacities"][name] for column, (name, _) in PORT_MATRIX_DATA.items()}
     name = "gravity shares recomputed from the matrix"
     try:
@@ -196,7 +210,7 @@ def km_column(hours_column):
 
 def source_hubs(source_root, kind):
     hubs = pd.read_csv(source_root / ("logistics_hubs/ports.csv" if kind == "major_port" else "logistics_hubs/mmlps.csv"))
-    return hubs[hubs.hub_type == kind].reset_index(drop=True) if kind == "major_port" else hubs
+    return hubs[hubs.hub_type.isin(["major_port", "minor_port"])].reset_index(drop=True) if kind == "major_port" else hubs
 
 
 def isochrone_checks(check, source_root, frames, config):
@@ -204,7 +218,8 @@ def isochrone_checks(check, source_root, frames, config):
         dataset, thresholds = f"isochrones_{kind}", config["thresholds_hours"][kind]
         labels = iso.hub_name.astype(str) + " " + iso.time_threshold_hours.map("{:g}h".format)
         rule = Rules(check, labels)
-        wanted = [(name, kind, hours) for name in source_hubs(source_root, kind).name for hours in thresholds]
+        hubs = source_hubs(source_root, kind)
+        wanted = [(name, hub_type, hours) for name, hub_type in zip(hubs.name, hubs.get("hub_type", [kind] * len(hubs))) for hours in thresholds]
         found = list(zip(iso.hub_name, iso.hub_type, iso.time_threshold_hours))
         check(dataset, "every source hub and threshold, in order", "FAIL", found == wanted, f"{len(found)} of {len(wanted)}")
         ok, shapes = iso.status == "ok", iso.geometry
@@ -259,8 +274,8 @@ def all_hubs(source_root, nh) -> pd.DataFrame:
     for kind, (path, name) in HUB_FILES.items():
         frame = pd.read_csv(source_root / path)
         x, y = projected_points(frame).T
-        major = frame.hub_type.eq("major_port") if kind == "port" else False
-        parts.append(pd.DataFrame({"kind": kind, "name": frame[name], "x": x, "y": y, "major": major, "order": np.arange(len(frame))}))
+        in_matrix = frame.hub_type.isin(["major_port", "minor_port"]) if kind == "port" else False
+        parts.append(pd.DataFrame({"kind": kind, "name": frame[name], "x": x, "y": y, "major": in_matrix, "order": np.arange(len(frame))}))
     motorways = nh[nh.highway == "motorway"]
     if "gap_fill" in motorways:
         motorways = motorways[~motorways.gap_fill.eq(True).fillna(False).astype(bool)]
@@ -273,47 +288,78 @@ def all_hubs(source_root, nh) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
-def component_snaps(graph, points):
-    """label -> (node, metres) of the nearest node of that network piece for every point; metres is inf beyond 150 km."""
-    done = {}
+def snap_candidates(graph, points, config) -> list[dict[int, list[tuple[float, int]]]]:
+    """Per point: {network piece: [(metres, node), ...]}, worked out here from the rule in the manifest config.
 
-    def snaps(label):
-        if label not in done:
-            ids = np.flatnonzero(graph.nh_comp_labels == label)
-            tree, node, metres = KDTree(graph.nh_node_xy[ids]), np.full(len(points), -1), np.full(len(points), np.inf)
-            projected = tree.query(np.where(np.isfinite(points), points, 1e12))[0]
-            near = np.flatnonzero(projected <= kernel.MAX_FEEDER_DISTANCE_M * builder.SCALE_MARGIN)
-            for i, ball in zip(near, tree.query_ball_point(points[near], projected[near] * builder.SCALE_MARGIN + 1e-6)):
-                ball = ids[np.sort(ball)]
-                distance = builder.geodesic_m(graph.nh_node_xy[ball], points[i])
-                if distance.min() <= kernel.MAX_FEEDER_DISTANCE_M:
-                    node[i], metres[i] = ball[distance.argmin()], distance.min()
-            done[label] = node, metres
-        return done[label]
-    return snaps
+    The nearest node of each piece within the snap limit, then the next nearest ones that lie within the window beyond
+    it and at least the minimum separation (projected) from those already taken, up to k.
+    """
+    k, apart, extra = (config[key] for key in ("candidate_k", "candidate_min_sep_m", "candidate_window_extra_m"))
+    limit, margin = config["snap_limit_km"] * 1000, builder.SCALE_MARGIN
+    usable = np.flatnonzero(np.isfinite(points).all(axis=1))
+    result = [{} for _ in points]
+    for label in np.unique(graph.nh_comp_labels):
+        members = np.flatnonzero(graph.nh_comp_labels == label)
+        tree = KDTree(graph.nh_node_xy[members])
+        nearest, _ = tree.query(points[usable], distance_upper_bound=limit * margin)
+        for index in usable[np.isfinite(nearest)]:
+            # Projected radius that certainly holds the window measured on the ellipsoid.
+            radius = (tree.query(points[index])[0] * margin + extra) * margin + 1
+            nodes = members[tree.query_ball_point(points[index], min(radius, limit * margin))]
+            metres = builder.geodesic_m(graph.nh_node_xy[nodes], points[index])
+            order = [n for n in np.lexsort((nodes, metres)) if metres[n] <= limit]
+            taken = []
+            for n in order:
+                if metres[n] > metres[order[0]] + extra or len(taken) == k:
+                    break
+                if all(np.linalg.norm(graph.nh_node_xy[nodes[n]] - graph.nh_node_xy[node]) >= apart for _, node in taken):
+                    taken.append((float(metres[n]), int(nodes[n])))
+            if taken:
+                result[index][int(label)] = taken
+    return result
 
 
-def expected_district(graph, point, hubs, snaps) -> tuple[dict, dict]:
+def pairs_by_piece(candidates) -> dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """{network piece: (hub index, metres, node)}, one entry per hub candidate."""
+    rows = {}
+    for hub, pieces in enumerate(candidates):
+        for piece, entries in pieces.items():
+            rows.setdefault(piece, []).extend((hub, metres, node) for metres, node in entries)
+    return {piece: tuple(np.array(column) for column in zip(*entries)) for piece, entries in rows.items()}
+
+
+def expected_district(graph, point, hubs, hub_nodes, config) -> tuple[dict, dict]:
     """The summary and matrix values of one district, choosing among all hubs in the country."""
-    summary, matrix = dict.fromkeys(SUMMARY_COLUMNS[5:]), dict.fromkeys([*PORT_HOURS, *PORT_KM])
+    matrix_cols = []
+    for name in hubs.loc[hubs.major, "name"]:
+        col = port_column(name)
+        matrix_cols.extend([col, km_column(col)])
+    summary, matrix = dict.fromkeys(SUMMARY_COLUMNS[5:]), dict.fromkeys(matrix_cols)
     if not np.isfinite(point).all():
         return summary, matrix
-    metres = builder.geodesic_m(graph.nh_node_xy, point)
-    access = float(metres.min()) / 1000
+    access = float(builder.geodesic_m(graph.nh_node_xy, point).min()) / 1000
     summary.update(highway_access_dist_km=round(access, 1), highway_access_time_min=round(access / ACCESS_SPEED * 60, 1))
-    # On each piece of the network: the district's and the hub's nearest node. The piece with the shortest feeders wins.
+
+    # Every pair of an entry node of the district and one of the hub on the same piece; the least total time wins,
+    # ties go to the shorter feeders and then the lower node numbers.
+    options = []
+    for piece, entries in snap_candidates(graph, point[None, :], config)[0].items():
+        if piece in hub_nodes:
+            hub, hub_metres, hub_node = hub_nodes[piece]
+            for metres, node in entries:
+                network = dijkstra(graph.nh_graph, directed=False, indices=node)[hub_node]
+                options.append(pd.DataFrame({
+                    "hub": hub, "total": network + metres / 1000.0 / ACCESS_SPEED + hub_metres / 1000.0 / ACCESS_SPEED,
+                    "feeders": metres + hub_metres, "start": node, "end": hub_node, "first": metres, "last": hub_metres}))
     size = len(hubs)
-    start, end, first, last = np.full(size, -1), np.full(size, -1), np.full(size, np.inf), np.full(size, np.inf)
-    for label in np.unique(graph.nh_comp_labels[metres <= kernel.MAX_FEEDER_DISTANCE_M]):
-        members = np.flatnonzero(graph.nh_comp_labels == label)
-        node = members[metres[members].argmin()]
-        hub_node, hub_metres = snaps(label)
-        better = metres[node] + hub_metres < first + last
-        start[better], end[better], first[better], last[better] = node, hub_node[better], metres[node], hub_metres[better]
-    total = np.full(size, np.inf)
-    for node in np.unique(start[start >= 0]):
-        here = start == node
-        total[here] = dijkstra(graph.nh_graph, directed=False, indices=node)[end[here]] + (first[here] + last[here]) / 1000 / ACCESS_SPEED
+    start, end = np.full(size, -1), np.full(size, -1)
+    first, last, total = np.full(size, np.inf), np.full(size, np.inf), np.full(size, np.inf)
+    if options:
+        won = (pd.concat(options).sort_values(["hub", "total", "feeders", "start", "end"], kind="mergesort")
+               .drop_duplicates("hub"))
+        at = won.hub.to_numpy()
+        start[at], end[at], first[at], last[at], total[at] = won.start, won.end, won["first"], won["last"], won.total
+
     same = (hubs[["x", "y"]].to_numpy() == point).all(axis=1) & np.isfinite(total)
     total[same] = 0.0
     slots = {kind: np.flatnonzero(hubs.kind == kind) for kind in KINDS}
@@ -334,18 +380,35 @@ def expected_district(graph, point, hubs, snaps) -> tuple[dict, dict]:
     return summary, matrix
 
 
-def expected_catchments(graph, snap, thresholds, config) -> list[tuple]:
-    """(node count, polygon or None) per threshold from one Dijkstra run at the snapped node."""
+def reached_nodes(graph, snap, thresholds, config) -> list[np.ndarray]:
+    """Mask of the highway nodes reached per threshold, from one Dijkstra run at the snapped node."""
     metres, node = snap
     feeder = metres / 1000 / config["feeder_speed_kmh"]
     hours = dijkstra(graph.nh_graph, directed=False, indices=node, limit=max(max(thresholds) - feeder, 0) + 1e-9) + feeder
-    result = []
-    for threshold in thresholds:
-        reached = hours <= threshold
-        shape = (MultiPoint(graph.nh_node_xy[reached]).convex_hull.buffer(config["buffer_m"]).simplify(config["simplify_m"])
-                 if reached.sum() >= 3 else None)
-        result.append((int(reached.sum()), shape))
-    return result
+    return [hours <= threshold for threshold in thresholds]
+
+
+def catchment_slack(config) -> float:
+    """Metres allowed for the 500 m simplification of the shape and of the coast and the 1 km grid of large node sets."""
+    return 2 * config["simplify_m"] + 1000
+
+
+def fits_nodes(shape, xy, land, coast, config) -> bool:
+    """A catchment holds the nodes it stands for, without using the producer's hull code.
+
+    It must contain every reached node on land, stay within the buffer around their convex hull, and stay on land.
+    ``coast`` is the land grown by the 2 km coastal margin and the slack; the caller makes it once (it takes seconds).
+    """
+    slack = catchment_slack(config)
+    nodes = shapely.points(xy)
+    on_land = shapely.contains(land, nodes)
+    grown = shape.buffer(slack)
+    shapely.prepare(grown)
+    if not shapely.contains(grown, nodes[on_land]).all():
+        return False
+    if not MultiPoint(xy).convex_hull.buffer(config["buffer_m"] + slack).contains(shape):
+        return False
+    return shape.difference(coast).area <= 0.001 * shape.area
 
 
 def graph_checks(check, source_root, tables, isochrones, manifest, cache_dir):
@@ -362,8 +425,8 @@ def graph_checks(check, source_root, tables, isochrones, manifest, cache_dir):
     districts = gpd.read_file(source_root / "administrative/india_districts_lgd.geojson")
     points = district_points(districts)
     hubs, rows = all_hubs(source_root, nh), sample_districts(districts)
-    snaps = component_snaps(graph, hubs[["x", "y"]].to_numpy())
-    expected = [expected_district(graph, points[i], hubs, snaps) for i in rows]
+    hub_nodes = pairs_by_piece(snap_candidates(graph, hubs[["x", "y"]].to_numpy(dtype=float), config))
+    expected = [expected_district(graph, points[i], hubs, hub_nodes, config) for i in rows]
     rule = Rules(check, (districts.district + " (" + districts.state + ")").iloc[rows])
     for part, name in enumerate(("summary", "matrix")):
         rule(name, f"sampled districts recomputed on the graph ({len(rows)})",
@@ -371,9 +434,13 @@ def graph_checks(check, source_root, tables, isochrones, manifest, cache_dir):
 
     sizes = np.bincount(graph.nh_comp_labels)
     supported = sizes[graph.nh_comp_labels] >= kernel.MIN_SUPPORTED_COMPONENT_NODES
+    land = gpd.read_parquet(source_root / "administrative/india_states_lgd.parquet").to_crs(PROJ).geometry.union_all()
+    shapely.prepare(land)
+    coast = land.buffer(2000 + catchment_slack(config))
+    land_mask = iso_producer.load_land_mask(source_root)
     for kind, iso in isochrones.items():
         thresholds, hubs, iso = config["thresholds_hours"][kind], source_hubs(source_root, kind), iso.to_crs(PROJ)
-        snaps, catchments = [], []
+        snaps, catchments, fitting = [], [], []
         for i, point in enumerate(projected_points(hubs)):
             stored = iso.iloc[i * len(thresholds):(i + 1) * len(thresholds)]
             ids, metres = kernel.radius_candidates(point, graph) if np.isfinite(point).all() else ([], [])
@@ -381,15 +448,28 @@ def graph_checks(check, source_root, tables, isochrones, manifest, cache_dir):
             if near is None:
                 snaps.append(bool(stored.snap_feeder_km.isna().all()))
                 catchments += (stored.status != "ok").tolist()
+                fitting += [True] * len(thresholds)
                 continue
             snaps.append(bool(np.allclose(stored.snap_feeder_km.astype(float), near[0] / 1000, rtol=0, atol=1e-6)
                               and (stored.snap_component_node_count == sizes[graph.nh_comp_labels[near[1]]]).all()))
-            for (count, shape), row in zip(expected_catchments(graph, near, thresholds, config), stored.itertuples()):
+            previous = None
+            for reached, row in zip(reached_nodes(graph, near, thresholds, config), stored.itertuples()):
+                count, xy, shape = int(reached.sum()), graph.nh_node_xy[reached], None
+                if count >= 3:
+                    shape = previous = iso_producer.build_catchment_polygon(
+                        xy, buffer_m=config["buffer_m"], simplify_m=config["simplify_m"],
+                        concave_ratio=config["concave_hull_ratio"], land_mask=land_mask, previous_polygon=previous)
+                    # Compare the published grid, retaining the unrounded hull for the next threshold.
+                    degrees = gpd.GeoSeries([shape], crs=PROJ).to_crs(4326).iloc[0]
+                    rounded = shapely.make_valid(shapely.set_precision(degrees, 1e-5))
+                    shape = gpd.GeoSeries([rounded], crs=4326).to_crs(PROJ).iloc[0]
                 same = row.reachable_node_count == count and (shape is None) == (row.geometry is None)
                 catchments.append(same and (shape is None or row.geometry.hausdorff_distance(shape) <= 0.1))
+                fitting.append(shape is None or row.geometry is None or fits_nodes(row.geometry, xy, land, coast, config))
         rule(f"isochrones_{kind}", "road snaps recomputed on the graph", snaps, hubs.name)
-        rule(f"isochrones_{kind}", "catchments recomputed on the graph", catchments,
-             [f"{name} {hours:g}h" for name in hubs.name for hours in thresholds])
+        labels = [f"{name} {hours:g}h" for name in hubs.name for hours in thresholds]
+        rule(f"isochrones_{kind}", "catchments recomputed on the graph", catchments, labels)
+        rule(f"isochrones_{kind}", "catchments hold the nodes reached and stay on land (not using the producer's hull)", fitting, labels)
 
 
 def run(check, source_root, artifact_root, cache_dir=None):

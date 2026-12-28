@@ -56,12 +56,12 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_calculate_intermodal_freight_cost",
-        "description": "Simulates and compares generalized freight costs (INR/tonne and total shipment cost) across Road Trucking, Conventional Rail, and Dedicated Freight Corridor (DFC) from a district to one of the 12 major ports (name, alias or UN/LOCODE; default: the nearest), with custom economic parameter overrides. Non-major ports such as Mundra are not modelled.",
+        "description": "Compare road, conventional rail and Dedicated Freight Corridor (DFC) costs in INR per tonne and per shipment from a district to any of the 22 commercial ports. Specify a name, alias or UN/LOCODE such as JNPT or Mundra, or omit the port for the shortest modelled drive time. Rates can be overridden. DFC pricing requires a nearby corridor station and a Western DFC destination. break_even_distance_km is the first distance where rail costs no more than road, or null if none.",
         "inputSchema": {}
     },
     {
         "name": "gis_find_nearest_facilities",
-        "description": "Finds the nearest logistics facilities of every type (sea ports, ICDs, MMLPs, air cargo, land-border ICPs, inland waterway terminals, FCI depots, industrial nodes, PM MITRA parks, cold storage, e-NAM mandis, toll plazas, railway stations, Gati Shakti cargo terminals) to a coordinate in India, by straight-line distance; facility_types keeps only some groups.",
+        "description": "Find the nearest logistics facilities to a coordinate in India by straight-line distance. Groups include sea ports, ICDs, MMLPs, air cargo, land-border ICPs, inland waterway terminals, FCI depots, industrial nodes and estates, PM MITRA parks, cold storage, e-NAM mandis, toll plazas, railway stations and Gati Shakti cargo terminals. Use facility_types to select groups.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -115,7 +115,7 @@ TOOLS_METADATA = [
 
 TOOLS_METADATA.append({
     "name": "gis_plan_highway_route",
-    "description": "National Highway route between two places (each a coordinate, district or hub): distance, drive time, a toll estimate from the distance (one plaza per 65 km at a modelled vehicle rate, not a FASTag tariff), route quality and provenance. For the toll plazas actually along the route use gis_route_toll_plazas. Not navigation. Set geometry_detail to 'simplified' or 'full' for the route line (at most 1,000 points here).",
+    "description": "National Highway route between two places (each a coordinate, district, hub or named place such as an industrial estate): distance, drive time, a toll estimate from the distance (one plaza per 65 km at a modelled vehicle rate, not a FASTag tariff), route quality and provenance. For the toll plazas actually along the route use gis_route_toll_plazas. Not navigation. Set geometry_detail to 'simplified' or 'full' for the route line (at most 1,000 points here).",
     "inputSchema": HighwayRoutePlanRequest.model_json_schema(),
 })
 

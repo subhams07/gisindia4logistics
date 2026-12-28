@@ -359,6 +359,7 @@ def main() -> None:
     out_dir = args.out_dir if args.out_dir.is_absolute() else (Path.cwd() / args.out_dir)
 
     districts, states, travel = load_data()
+    sys.stdout.reconfigure(errors="replace")  # a Windows console cannot print every label
     print(f"[load] districts={len(districts)} states={len(states)} travel={len(travel)}")
     rail, rail_villages = join_access(districts)
     values = {"rail_access": rail, "icd_drive": join_travel(districts, travel)}

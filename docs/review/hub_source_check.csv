@@ -1,0 +1,44 @@
+file,hub_code,name,result,source_url,evidence,checked
+icds.csv,ICD-002,ICD Dadri,named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Dadri (Greater Noida) MMLP",2026-12-28
+icds.csv,ICD-005,ICD Bawal,named in source,https://jnport.gov.in/uploads/content_manager/ICD_Common_codes_updated_03_12_2024.pdf,"JNPA, Common Codes for ICD Destinations, 8 November 2024: Bawal, Haryana (INBAW6)",2026-12-28
+icds.csv,ICD-006,ICD Ballabhgarh,named in source,https://jnport.gov.in/uploads/content_manager/ICD_Common_codes_updated_03_12_2024.pdf,"JNPA, Common Codes for ICD Destinations, 8 November 2024: Ballabhgarh, Concor ICD (HR)",2026-12-28
+icds.csv,ICD-007,ICD Loni,named in source,https://jnport.gov.in/uploads/content_manager/ICD_Common_codes_updated_03_12_2024.pdf,"JNPA, Common Codes for ICD Destinations, 8 November 2024: Loni (U.P) (INLON6)",2026-12-28
+icds.csv,ICD-008,ICD Ludhiana,named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Dhandharikalan (Ludhiana)",2026-12-28
+icds.csv,ICD-009,ICD Baddi,named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Baddi",2026-12-28
+icds.csv,ICD-011,ICD Whitefield,named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Whitefield (Bangalore)",2026-12-28
+icds.csv,ICD-012,ICD Nagpur (MIHAN),named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Mihan - Nagpur (MMLP)",2026-12-28
+icds.csv,ICD-015,ICD Tiruppur,named in source,https://content.dgft.gov.in/Website/37_1.pdf,"DGFT Policy Circular 37/2009-14, 7 July 2010, list of ICES locations: ICD Rakkiyapalayam (Tirpur) and ICD Chettipalayam (Tirpur)",2026-12-28
+icds.csv,ICD-019,ICD Amingaon,named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Amingaon (Guwahati)",2026-12-28
+icds.csv,ICD-022,ICD Surat (Sachana GIDC),named in source,https://content.dgft.gov.in/Website/37_1.pdf,"DGFT Policy Circular 37/2009-14, 7 July 2010, list of ICES locations: ICD Surat",2026-12-28
+icds.csv,ICD-024,ICD Pithampur,named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Pithampur (Indore)",2026-12-28
+icds.csv,ICD-030,ICD Patna,named in source,https://nsearchives.nseindia.com/corporate/CONCOR_25082025173652_CONCOR_SE_25082025.pdf,"CONCOR investor presentation, August 2025, terminal list: Fatuha (Patna)",2026-12-28
+icds.csv,ICD-031,ICD Ranchi,no better source found,https://www.cbic.gov.in/entities/cbic-content-mst/MTIzMzE%253D,"Original CBIC link kept; it returned HTTP 500 on 2026-12-28, and no other official document naming this facility was found",2026-12-28
+icds.csv,ICD-032,ICD Bhubaneswar,no better source found,https://www.cbic.gov.in/entities/cbic-content-mst/MTIzMzE%253D,"Original CBIC link kept; it returned HTTP 500 on 2026-12-28, and no other official document naming this facility was found",2026-12-28
+icds.csv,ICD-034,ICD Siliguri,no better source found,https://www.cbic.gov.in/entities/cbic-content-mst/MTIzMzE%253D,"Original CBIC link kept; it returned HTTP 500 on 2026-12-28, and no other official document naming this facility was found",2026-12-28
+icds.csv,ICD-036,ICD Nashik,named in source,https://content.dgft.gov.in/Website/37_1.pdf,"DGFT Policy Circular 37/2009-14, 7 July 2010, list of ICES locations: CFS Nasik",2026-12-28
+icds.csv,ICD-037,ICD Pune,named in source,https://cag.gov.in/uploads/download_audit_report/2018/Appendices_of_Report_No_16_of_2018_Performance_Audit_of_Working_of_Inland_Container_Depots_(ICDs)_and_Container_Freight_Stations_(CFSs)_Department_of_Revenue_Indirect_taxes_Cust.pdf,"CAG Report 16 of 2018, Appendix I: ICD Talegaon, Pune (INTLG6)",2026-12-28
+icds.csv,ICD-038,ICD Rajkot,no better source found,https://www.cbic.gov.in/entities/cbic-content-mst/MTIzMzE%253D,"Original CBIC link kept; it returned HTTP 500 on 2026-12-28, and no other official document naming this facility was found",2026-12-28
+icds.csv,ICD-039,ICD Mangalore (Panambur),named in source,https://cag.gov.in/uploads/download_audit_report/2018/Appendices_of_Report_No_16_of_2018_Performance_Audit_of_Working_of_Inland_Container_Depots_(ICDs)_and_Container_Freight_Stations_(CFSs)_Department_of_Revenue_Indirect_taxes_Cust.pdf,"CAG Report 16 of 2018, Appendix I: Central Warehousing Corporation, Panambur (a CFS)",2026-12-28
+icds.csv,ICD-042,ICD Thiruvananthapuram,no better source found,https://www.cbic.gov.in/entities/cbic-content-mst/MTIzMzE%253D,"Original CBIC link kept; it returned HTTP 500 on 2026-12-28, and no other official document naming this facility was found",2026-12-28
+icds.csv,ICD-043,CFS Mulund (Mumbai),named in source,https://jnport.gov.in/uploads/content_manager/ICD_Common_codes_updated_03_12_2024.pdf,"JNPA, Common Codes for ICD Destinations, 8 November 2024: Mulund (MH) (INMUL6)",2026-12-28
+icds.csv,ICD-044,CFS Urse (JNPT hinterland),no better source found,https://www.cbic.gov.in/entities/cbic-content-mst/MTIzMzE%253D,"Original CBIC link kept; it returned HTTP 500 on 2026-12-28, and no other official document naming this facility was found",2026-12-28
+icps.csv,ICP-002,Kartarpur Sahib ICP,named in source,https://lpai.gov.in/en/operational,"LPAI list of operational land ports: PTB, Dera Baba Nanak, Punjab",2026-12-28
+icps.csv,ICP-003,Petrapole ICP,named in source,https://lpai.gov.in/en/icp-petrapole,LPAI page of the land port,2026-12-28
+icps.csv,ICP-004,Agartala ICP (Akhaura),named in source,https://lpai.gov.in/en/icp-agartala,LPAI page of the land port,2026-12-28
+icps.csv,ICP-005,Moreh ICP,named in source,https://lpai.gov.in/en/icp-moreh,LPAI page of the land port,2026-12-28
+icps.csv,ICP-006,Zorinpui ICP,no better source found,https://en.wikipedia.org/wiki/Zorinpui,Original source kept,2026-12-28
+icps.csv,ICP-007,Dawki ICP,named in source,https://lpai.gov.in/en/icp-dawki,LPAI page of the land port,2026-12-28
+icps.csv,ICP-008,Sutarkandi ICP,named in source,https://lpai.gov.in/en/sutarkandi,LPAI page of the land port,2026-12-28
+icps.csv,ICP-011,Raxaul ICP,named in source,https://lpai.gov.in/en/icp-raxaul,LPAI page of the land port,2026-12-28
+icps.csv,ICP-012,Jogbani ICP,named in source,https://lpai.gov.in/en/icp-jogbani,LPAI page of the land port,2026-12-28
+icps.csv,ICP-013,Sunauli ICP,no better source found,https://en.wikipedia.org/wiki/Sunauli,Original source kept,2026-12-28
+icps.csv,ICP-014,Rupaidiha ICP,named in source,https://lpai.gov.in/en/icp-rupaidiha,LPAI page of the land port,2026-12-28
+icps.csv,ICP-018,Sabroom ICP,named in source,https://lpai.gov.in/en/icp-sabroom,LPAI page of the land port,2026-12-28
+mmlps.csv,MMLP-015,MMLP Vijayawada,named in source,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1737646,"PIB, 22 July 2021, Annexure I, list of 35 MMLPs: Vijayawada",2026-12-28
+mmlps.csv,MMLP-016,MMLP Surat,named in source,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1737646,"PIB, 22 July 2021, Annexure I, list of 35 MMLPs: Surat",2026-12-28
+mmlps.csv,MMLP-017,MMLP Kolkata,named in source,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1737646,"PIB, 22 July 2021, Annexure I, list of 35 MMLPs: Kolkata",2026-12-28
+mmlps.csv,MMLP-018,MMLP Coimbatore,named in source,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1737646,"PIB, 22 July 2021, Annexure I, list of 35 MMLPs: Coimbatore",2026-12-28
+mmlps.csv,MMLP-019,MMLP Jammu,named in source,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1737646,"PIB, 22 July 2021, Annexure I, list of 35 MMLPs: Jammu",2026-12-28
+mmlps.csv,MMLP-020,MMLP Sangrur,named in source,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1737646,"PIB, 22 July 2021, Annexure I, list of 35 MMLPs: Sangrur",2026-12-28
+inland_waterway_terminals.csv,IWT-005,Patna (Gaighat) Terminal,named in source,https://shipmin.gov.in/sites/default/files/AnnualReportIwai.pdf,"IWAI annual report: jetties at Gaighat, Patna, operational since 2008 and 2012",2026-12-28
+inland_waterway_terminals.csv,IWT-006,Farrakka Terminal,named in source,https://shipmin.gov.in/sites/default/files/AnnualReportIwai.pdf,IWAI annual report: fixed jetties of the Farakka Barrage Project at Farakka on NW-1,2026-12-28

@@ -1,0 +1,3 @@
+station_code,station_name,state,osm_name,osm_state,distance_km,source_url
+SVZ,SARAI HARKHU,Uttar Pradesh,Sivadi,Tamil Nadu,1595.2,https://www.openstreetmap.org/node/6017330755
+VSP,WASANAPURA,Maharashtra,Wasanapura,Gujarat,694.6,https://www.openstreetmap.org/node/6697717939

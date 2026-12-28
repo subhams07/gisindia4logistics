@@ -142,7 +142,8 @@ def cmd_cost(args):
     print("-" * 60)
     print(f"  OPTIMAL MODE     : {res['optimal_mode'].upper()}")
     print(f"  MODAL SAVINGS    : {res['modal_shift_savings_pct']:.1f}% (INR {res['modal_shift_savings_per_ton_inr']:,.2f} / tonne)")
-    print(f"  BREAK-EVEN DIST  : {res.get('break_even_distance_km', 0):.0f} km")
+    break_even = res.get('break_even_distance_km')
+    print(f"  BREAK-EVEN DIST  : {'rail never undercuts road' if break_even is None else f'{break_even:.0f} km'}")
     print("=" * 60 + "\n")
 
 
@@ -186,8 +187,49 @@ def cmd_audit(args):
     audit_main()
 
 
+def cmd_search(args):
+    """Search places, districts, industrial estates, hubs, stations and toll plazas."""
+    import json
+    from gisindia4logistics.sdk import search_places
+    print(json.dumps(search_places(args.query, place_type=args.type, state=args.state, limit=args.limit),
+                     ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_locate(args):
+    """Reverse-geocode a latitude,longitude coordinate."""
+    import json
+    from gisindia4logistics.sdk import locate_point
+    print(json.dumps(locate_point(args.latitude, args.longitude), ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_rank(args):
+    """Rank districts by a registered logistics metric."""
+    import json
+    from gisindia4logistics.sdk import rank_districts
+    print(json.dumps(rank_districts(args.metric, state=args.state, order=args.order, limit=args.limit),
+                     ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_ports(args):
+    """Show port options, hinterland and modal split for a district."""
+    import json
+    from gisindia4logistics.sdk import get_port_options
+    print(json.dumps(get_port_options(args.district, state=args.state),
+                     ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_tolls(args):
+    """Route plus matched OpenStreetMap toll plazas along the highway path."""
+    import json
+    from gisindia4logistics.sdk import route_toll_plazas
+    print(json.dumps(route_toll_plazas(_route_end(args.origin), _route_end(args.dest), args.vehicle,
+                                       buffer_m=args.buffer_m),
+                     ensure_ascii=False, indent=2, allow_nan=False))
+
+
 def _dispatch(args):
-    if args.command in {"route", "cost", "district"}:
+    if args.command in {"route", "cost", "district", "search", "locate", "rank", "ports", "tolls"}:
+        from server.models.insight_vocabulary import ToolInputError
         from server.services.error_contract import route_error_contract
         from server.services.exceptions import ServiceError
         from gisindia4logistics.data_root import DataNotFoundError
@@ -196,6 +238,9 @@ def _dispatch(args):
         except Exception as exc:
             if isinstance(exc, DataNotFoundError):
                 raise
+            if isinstance(exc, ToolInputError):
+                print(f"error: {exc}", file=sys.stderr)
+                raise SystemExit(2) from None
             contract = route_error_contract(exc)
             message = str(exc) if isinstance(exc, ServiceError) else contract["message"]
             print(f"error: {message}", file=sys.stderr)
@@ -259,6 +304,42 @@ def main():
     p_district.add_argument("--state", help="State used to disambiguate the district")
     p_district.set_defaults(func=cmd_district)
 
+    # search
+    p_search = subparsers.add_parser("search", help="Search places, districts, industrial estates, hubs, stations and toll plazas")
+    p_search.add_argument("query", nargs="?", default=None, help="Place name, alias or code")
+    p_search.add_argument("--type", default="any", help="Place type filter (default: any)")
+    p_search.add_argument("--state", default=None, help="State/UT filter (required for villages)")
+    p_search.add_argument("--limit", type=int, default=10, help="Maximum results (default: 10)")
+    p_search.set_defaults(func=cmd_search)
+
+    # locate
+    p_locate = subparsers.add_parser("locate", help="Reverse-geocode a latitude/longitude onto Survey of India layers")
+    p_locate.add_argument("latitude", type=float, help="Latitude (WGS84)")
+    p_locate.add_argument("longitude", type=float, help="Longitude (WGS84)")
+    p_locate.set_defaults(func=cmd_locate)
+
+    # rank
+    p_rank = subparsers.add_parser("rank", help="Rank districts nationally or within a state by a registered metric")
+    p_rank.add_argument("metric", help="Registered metric key (e.g. port_drive_time_hours, rail_village_share_10km)")
+    p_rank.add_argument("--state", default=None, help="Limit to one state/UT")
+    p_rank.add_argument("--order", choices=["best", "worst"], default="best", help="Sort order (default: best)")
+    p_rank.add_argument("--limit", type=int, default=10, help="Number of districts (default: 10)")
+    p_rank.set_defaults(func=cmd_rank)
+
+    # ports
+    p_ports = subparsers.add_parser("ports", help="Show port options, hinterland and modal split for a district")
+    p_ports.add_argument("district", help="District name or LGD code")
+    p_ports.add_argument("--state", default=None, help="State to disambiguate")
+    p_ports.set_defaults(func=cmd_ports)
+
+    # tolls
+    p_tolls = subparsers.add_parser("tolls", help="Highway route plus matched OpenStreetMap toll plazas along it")
+    p_tolls.add_argument("--origin", required=True, help=end)
+    p_tolls.add_argument("--dest", required=True, help=end)
+    p_tolls.add_argument("--vehicle", default="MAV_20T", choices=vehicles, help="Vehicle class")
+    p_tolls.add_argument("--buffer-m", type=float, default=200.0, help="Match buffer in metres (25-500, default: 200)")
+    p_tolls.set_defaults(func=cmd_tolls)
+
     # plot-villages
     p_plot = subparsers.add_parser("plot-villages", help="Generate interactive HTML or PNG village accessibility maps")
     p_plot.add_argument("--state", type=str, required=True, help="State name (e.g. 'Haryana')")
@@ -269,7 +350,7 @@ def main():
     p_plot.set_defaults(func=cmd_plot_villages)
 
     # audit
-    p_audit = subparsers.add_parser("audit", help="Run the spatial data integrity audit (standard checks; national outputs are not validated)")
+    p_audit = subparsers.add_parser("audit", help="Run the full 652-check national spatial data integrity audit (use --fast to skip geometry/recomputation)")
     p_audit.add_argument("--fast", action="store_true", help="Run fast verification")
     p_audit.set_defaults(func=cmd_audit)
 

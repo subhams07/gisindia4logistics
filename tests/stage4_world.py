@@ -29,6 +29,12 @@ def write_source(root):
         {"state": ["Maharashtra", "Assam", "Lakshadweep", "Delhi", "Delhi"], "district": ["Pune", "NE", "Island", "Nazul", "Invalid"],
          "district_code": [1., 2., 3., None, 1.]}, geometry=points, crs=4326)
     districts.to_file(root / "administrative/india_districts_lgd.geojson", driver="GeoJSON")
+    states = gpd.GeoDataFrame(
+        {"state": ["Maharashtra", "Assam"]},
+        geometry=[LineString(road).buffer(50000), LineString(far).buffer(50000)],
+        crs=7755,
+    ).to_crs(4326)
+    states.to_parquet(root / "administrative/india_states_lgd.parquet", index=False)
     districts.drop(columns="geometry").assign(pop_2011=[1000. * (i + 1) for i in range(5)]).to_csv(
         root / "demographic/district_population_estimates.csv", index=False)
 
@@ -42,6 +48,7 @@ def write_source(root):
                                      for key, place in zip(keys, places)],
         "rail/freight_terminals.csv": [{"name": "Terminal", **middle}, {"name": "Tie", **middle}, {"name": "Invalid", **broken}],
         "rail/railway_stations.csv": [{"station_name": "RailA", **near}, {"station_name": "RailB", **middle}],
+        "rail/dfc_stations.csv": [{"station_name": "New Synthetic DFC", "corridor": "WDFC", "state": "Maharashtra", **near}],
         "logistics_hubs/icds.csv": [{"name": "IcdA", **middle}],
         "logistics_hubs/mmlps.csv": [{"name": "M1", **near}, {"name": "M2", **middle}, {"name": "NoSnap", **nowhere}, {"name": "Bad", **broken}],
         "logistics_hubs/air_cargo.csv": [{"name": "AirIsland", **east}],

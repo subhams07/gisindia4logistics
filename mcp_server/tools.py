@@ -76,6 +76,13 @@ def _major_port_name(port: str) -> str:
     from server.services.logistics_insights import resolve_major_port
     return resolve_major_port(_get_store(), port)[1]
 
+
+def _commercial_port_name(port: str) -> str:
+    """The canonical name of one of the 22 commercial ports, resolved the same way."""
+    from server.services.logistics_insights import resolve_commercial_port
+    return resolve_commercial_port(_get_store(), port)[1]
+
+
 def tool_get_district_scorecard(district_name_or_code: str, state: str | None = None) -> dict[str, Any]:
     """
     Get a comprehensive logistics scorecard for an Indian district.
@@ -133,7 +140,7 @@ def tool_calculate_intermodal_freight_cost(
     if origin_district_code is None:
         origin_district, origin_state = _canonical_district(origin_district, origin_state)
     if target_port is not None:
-        target_port = _major_port_name(target_port)
+        target_port = _commercial_port_name(target_port)
     custom_params = CostParametersOverride.model_validate(overrides, strict=True) if overrides else None
     req = FreightCostSimulationRequest.model_validate({
         "origin_district": origin_district,
@@ -174,16 +181,24 @@ def tool_find_nearest_facilities(latitude: float, longitude: float, top_k: int =
     return serialize_nearest_facilities(result)
 
 
+_UNSET: Any = object()
+
+
 def tool_plan_highway_route(
     origin: dict[str, Any], destination: dict[str, Any], vehicle_type: str = "MAV_20T",
-    include_route_geometry: bool = True, geometry_detail: str = "none",
+    include_route_geometry: Any = _UNSET, geometry_detail: Any = _UNSET,
 ) -> dict[str, Any]:
     """Highway route between coordinates, districts or hubs, with a distance-based toll estimate and quality."""
-    request = HighwayRoutePlanRequest.model_validate({
-        "origin": _canonical_location(origin), "destination": _canonical_location(destination),
+    payload: dict[str, Any] = {
+        "origin": _canonical_location(origin),
+        "destination": _canonical_location(destination),
         "vehicle_type": vehicle_type,
-        "include_route_geometry": include_route_geometry, "geometry_detail": geometry_detail,
-    })
+    }
+    if include_route_geometry is not _UNSET:
+        payload["include_route_geometry"] = include_route_geometry
+    if geometry_detail is not _UNSET:
+        payload["geometry_detail"] = geometry_detail
+    request = HighwayRoutePlanRequest.model_validate(payload)
     return _cap_route_geometry(serialize_result(plan_highway_route(request=request, store=_get_store())))
 
 
@@ -246,17 +261,23 @@ def tool_plot_villages_map(
     transport passes a temporary directory it deletes afterwards).
     """
     from scripts.analyze import plot_villages
+    from scripts.clean.standardize import DATA_DIR as DEFAULT_PLOT_DATA_DIR
     from server.services.logistics_insights import PlaceNotFoundError
 
     output_dir = settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir)
     plot_villages.village_map_paths(state, district, metric, output_format, output_dir)
     plot_villages.validate_metric(metric)
     state = canonical_state(state)
-    validate_village_map_paths(plot_villages.DATA_DIR, state)
+    # Honor monkeypatched plot_villages.DATA_DIR in tests; otherwise use the store's data_dir.
+    if Path(plot_villages.DATA_DIR) != Path(DEFAULT_PLOT_DATA_DIR):
+        data_dir = Path(plot_villages.DATA_DIR)
+    else:
+        data_dir = _tools_data_dir()
+    validate_village_map_paths(data_dir, state)
     district, _ = _canonical_district(district, state)
     try:
         return plot_villages.render_village_map(state, district, metric, output_format,
-                                                output_dir=output_dir)
+                                                output_dir=output_dir, data_dir=data_dir)
     except ValueError as error:
         if "not found in state" in str(error):
             raise PlaceNotFoundError(f"No district of that name in {state}.") from None
@@ -516,7 +537,7 @@ def tool_compare_districts(districts: list[dict[str, Any]], metrics: list[str] |
 
 
 def tool_get_port_options(district: str, state: str | None = None) -> dict[str, Any]:
-    """All 12 major ports by drive time from a district, with its hinterland and modal split."""
+    """All 22 commercial ports by drive time from a district, with its hinterland and modal split."""
     return serialize_result(_insights().port_options(_get_store(), district, state))
 
 

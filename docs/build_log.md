@@ -913,3 +913,32 @@ Add a phase at the end for work worth remembering, and put any rule it teaches i
       once per district and hub.
     - `AGENTS.md` is ordered by topic; this log was split from it. Finished plans and handoff notes were deleted.
     Stage 4 run `linux-2026-12-24-run18`, seven outputs identical to run17.
+
+### Phase AI: platform upgrades and their review (2026-12-28)
+70. A review of the project led to a station register from OSM, an industrial estates layer, 22-port matrices, DFC
+    pricing by station, land-clipped isochrones, `place` locations, REST routes for the MCP analyses and official
+    population projections. A second review of that work found mistakes that all tests had passed:
+    - The estates layer took every named `landuse=industrial` area over 0.05 km2: 1,415 rows, among them ordnance
+      factories, dockyards, nuclear sites and single plants. It is now selected by name (318 rows), and the audit
+      looks for defence names in every hub file.
+    - The station rebuild dropped stations that OSM lacks or maps as areas. The register is now reconciled, and the
+      build stops if a baseline code is missing.
+    - Wikipedia links had been swapped for agency home pages, which name no facility. Each row was checked against a
+      document; 8 have none and say so.
+    - The DFC was priced to Kolkata, which the Eastern DFC does not reach, without the truck leg to the station.
+    - `place` routed from the closest match; it now needs the exact name.
+    - The Stage 4 audit called the producers' own functions, so it could not see their mistakes.
+    The rules are in `AGENTS.md`. Stage 4 run `win-2026-12-28-run21`.
+
+### Merge review (2026-12-29)
+71. Stage 4 now writes LF-delimited CSV files and tracks the district Parquet file that DFC pricing reads.
+    The previous local hashes depended on the checkout's line endings. Run `win-2026-12-29-run22` also rounds
+    the final isochrones to 0.00001 degrees, repairs them and checks the written files. All 148 geometries
+    match run21 after rounding. The four tables have identical values and the Parquet file is unchanged.
+    Compared with the previous main branch, no route to a major port was lost or slowed by more than three
+    minutes. Corrected site points for Dhamra and Karaikal add 7–13 minutes to the nearest commercial port
+    in eight districts. Balasore has the largest increase, from 2.89 to 3.11 hours.
+    All 8,697 baseline station codes still resolve, including 53 through their former code. A second rebuild
+    from the 9,924-station register produced a byte-identical CSV. The builder now rejects lost, duplicate
+    or reassigned aliases and any attempt to merge two existing stations.
+    The [MCP evaluation](review/mcp_tool_eval_2026-12.md) covered 28 tuning and 23 held-out first calls.

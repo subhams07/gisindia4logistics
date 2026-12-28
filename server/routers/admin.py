@@ -50,9 +50,10 @@ def query_villages(
 def get_villages_geojson(
     state: str = Query(..., description="State name, e.g. 'Haryana', 'Maharashtra'"),
     district: str = Query(..., description="District name, e.g. 'Ambala', 'Pune'"),
+    store: DataStore = Depends(get_data_store),
 ):
     """Get GeoJSON FeatureCollection of all village polygons/points in a district with pre-joined accessibility metrics."""
-    return districts.district_villages(state, district)[1].__geo_interface__
+    return districts.district_villages(state, district, store=store)[1].__geo_interface__
 
 
 @router.get("/villages/map.html")
@@ -60,6 +61,7 @@ def get_villages_interactive_map(
     state: str = Query(..., description="State name, e.g. 'Haryana', 'Maharashtra'"),
     district: str = Query(..., description="District name, e.g. 'Ambala', 'Pune'"),
     metric: str = Query("dist_rail_station_km", description="Metric to visualize: dist_rail_station_km, dist_nh_km, dist_icd_km, dist_freight_terminal_km, dist_port_km, dist_air_cargo_km, dist_mmlp_km, dist_toll_plaza_km"),
+    store: DataStore = Depends(get_data_store),
 ):
     """Renders a standalone, responsive Leaflet.js interactive choropleth map directly in the browser."""
-    return HTMLResponse(content=districts.village_map_html(state, district, metric))
+    return HTMLResponse(content=districts.village_map_html(state, district, metric, store=store))

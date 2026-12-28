@@ -33,7 +33,13 @@ from scripts.analyze.freight_cost_core import (
 )
 
 
-def compute_modal_costs(params: FreightCostParameters = None, output_csv: Path = None, *, data_dir: Path = None) -> pd.DataFrame:
+def compute_modal_costs(
+    params: FreightCostParameters = None,
+    output_csv: Path = None,
+    *,
+    data_dir: Path = None,
+    travel_csv: Path = None,
+) -> pd.DataFrame:
     """Validate the whole batch before publication; preserve displayed source identity.
 
     State normalization is calculation-only. Null route observations mean
@@ -50,7 +56,7 @@ def compute_modal_costs(params: FreightCostParameters = None, output_csv: Path =
     print(f"  - DFC : Linehaul INR {params.dfc_linehaul_rate:.2f}/t-km | Speed: {params.dfc_commercial_speed_kmh:.0f} km/h | Transfer: {params.dfc_yard_transfer_hours:.0f} hrs")
     print(f"  - Time: Inventory Holding Cost INR {params.inventory_holding_rate:.2f}/t-hour")
 
-    p_travel = root / "analysis" / "nh_district_travel_time_summary.csv"
+    p_travel = Path(travel_csv) if travel_csv is not None else root / "analysis" / "nh_district_travel_time_summary.csv"
     try:
         df_travel = pd.read_csv(p_travel)
     except (OSError, ValueError) as exc:
@@ -73,12 +79,13 @@ def compute_modal_costs(params: FreightCostParameters = None, output_csv: Path =
             raise freight_core.SourceValidationError(f"Invalid stored {name}")
         return number
 
+    dfc_km_series = producer_io.district_dfc_station_km(df_travel, root)
     columns = ["state", "district", "district_code", "pop_2011", "is_island", "target_port",
                "road_distance_km", "road_drive_time_hours", "road_cost_per_ton_inr",
                "rail_cost_per_ton_inr", "dfc_cost_per_ton_inr", "optimal_mode",
                "modal_shift_savings_inr", "modal_shift_savings_pct", "break_even_distance_km"]
     results = []
-    for _, row in df_travel.iterrows():
+    for row_idx, row in df_travel.iterrows():
         state = row.get("state")
         canonical = freight_core.normalize_freight_state(state)
         district = row.get("district")
@@ -100,7 +107,12 @@ def compute_modal_costs(params: FreightCostParameters = None, output_csv: Path =
         else:
             if not isinstance(target_port, str) or not target_port.strip():
                 raise freight_core.SourceValidationError("Invalid stored nearest port name")
-            unit = freight_core.calculate_unit_costs(road_km, drive_hours, terminal_km, canonical, params)
+            dfc_km = None if dfc_km_series is None else dfc_km_series.loc[row_idx]
+            dfc_km = None if pd.isna(dfc_km) else float(dfc_km)
+            unit = freight_core.calculate_unit_costs(
+                road_km, drive_hours, terminal_km, canonical, params, dfc_station_km=dfc_km,
+                dfc_eligible=None if dfc_km_series is None else freight_core.is_dfc_corridor_eligible(dfc_km, target_port),
+            )
             result.update({
                 "road_distance_km": round(unit.road.distance_km, 1),
                 "road_drive_time_hours": round(unit.road.transit_time_hours, 2),
@@ -120,7 +132,7 @@ def compute_modal_costs(params: FreightCostParameters = None, output_csv: Path =
     try:
         with tempfile.NamedTemporaryFile(dir=output_csv.parent, prefix=f".{output_csv.name}.", suffix=".tmp", delete=False) as handle:
             temporary = Path(handle.name)
-        out_df.to_csv(temporary, index=False)
+        out_df.to_csv(temporary, index=False, lineterminator="\n")
         os.replace(temporary, output_csv)
     finally:
         if temporary is not None:

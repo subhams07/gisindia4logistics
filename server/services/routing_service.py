@@ -104,11 +104,11 @@ class RoutingService:
         geometry_detail: Literal["simplified", "full", "none"] = "simplified",
         store: DataStore | None = None,
     ) -> tuple[HighwayRouteResult, RoutePath]:
-        """Minimize compatible feeder snap sum, then fastest graph path for that pair.
+        """Minimize total feeder + highway drive time across up to k candidate snaps per component.
 
-        All nodes within 150km per endpoint are considered; nearest per component
-        suffices for this snap objective. This is NOT global door-to-door route
-        optimization. No mainland preference or minimum component size is applied.
+        Up to CANDIDATE_K spatially separated nodes per component within 150km per endpoint are
+        evaluated so feeder + network travel time is minimized jointly, avoiding spur-road
+        backtracking. Zero-movement and single-node same-snap cases skip Dijkstra.
         """
         if geometry_detail not in ("full", "simplified", "none"):
             raise ValueError("Unsupported geometry_detail")
@@ -127,25 +127,79 @@ class RoutingService:
         if not np.isfinite([o, d]).all():
             raise LocationNotFoundError("Location cannot be projected to EPSG:7755")
         zero = orig.latitude == dest.latitude and orig.longitude == dest.longitude
-        oi, od = self._radius_candidates(o, graph)
-        di, dd = self._radius_candidates(d, graph)
-        pair = self._find_compatible_component_pair(od, oi, dd, di, graph.nh_comp_labels)
-        if pair is None:
-            raise RouteNotAvailableError(
-                f"No continuous highway network route available between '{orig.canonical_name}' "
-                f"and '{dest.canonical_name}' within {MAX_FEEDER_SNAP_KM}km per-endpoint snap limit"
-            )
-        u, v, om, dm, comp = pair
-        okm, dkm = om / 1000, dm / 1000
-        if u == v:
+        if zero:
+            oi, od = self._radius_candidates(o, graph)
+            di, dd = self._radius_candidates(d, graph)
+            pair = self._find_compatible_component_pair(od, oi, dd, di, graph.nh_comp_labels)
+            if pair is None:
+                raise RouteNotAvailableError(
+                    f"No continuous highway network route available between '{orig.canonical_name}' "
+                    f"and '{dest.canonical_name}' within {MAX_FEEDER_SNAP_KM}km per-endpoint snap limit"
+                )
+            u, v, om, dm, comp = pair
             nodes, raw_hrs = [u], 0.0
         else:
-            distances, predecessors = dijkstra(graph.nh_graph, directed=False, indices=u,
-                                                return_predecessors=True)
-            raw_hrs = float(distances[v])
-            if not np.isfinite(raw_hrs):
-                raise DataIntegrityError("Same-component destination is unreachable on the highway graph")
-            nodes = self._reconstruct_path(u, v, predecessors)
+            o_by_comp = self._snap_candidates(o, graph)
+            d_by_comp = self._snap_candidates(d, graph)
+            common = sorted(
+                o_by_comp.keys() & d_by_comp.keys(),
+                key=lambda c: (o_by_comp[c][0][0] + d_by_comp[c][0][0], o_by_comp[c][0][1], d_by_comp[c][0][1], c),
+            )
+            if not common:
+                raise RouteNotAvailableError(
+                    f"No continuous highway network route available between '{orig.canonical_name}' "
+                    f"and '{dest.canonical_name}' within {MAX_FEEDER_SNAP_KM}km per-endpoint snap limit"
+                )
+            best_key = None
+            best_choice = None
+            # Evaluate same-node (u == v) candidate pairs directly without Dijkstra.
+            for c in common:
+                for cand_om, cand_u in o_by_comp[c]:
+                    for cand_dm, cand_v in d_by_comp[c]:
+                        if cand_u == cand_v:
+                            total_lmv = (cand_om + cand_dm) / (1000.0 * ACCESS_SPEED_KMH)
+                            key = (total_lmv, cand_om + cand_dm, cand_u, cand_v, c)
+                            if best_key is None or key < best_key:
+                                best_key = key
+                                best_choice = (cand_u, cand_v, cand_om, cand_dm, c, 0.0, None)
+            unique_u = sorted({
+                cand_u for c in common
+                for _, cand_u in o_by_comp[c]
+                if any(cand_v != cand_u for _, cand_v in d_by_comp[c])
+            })
+            for offset in range(0, len(unique_u), highway_pair_kernel.MAX_SOURCE_CHUNK):
+                batch = unique_u[offset:offset + highway_pair_kernel.MAX_SOURCE_CHUNK]
+                indices_arg = batch[0] if len(batch) == 1 else batch
+                dist_mat, pred_mat = dijkstra(
+                    graph.nh_graph, directed=False, indices=indices_arg, return_predecessors=True,
+                )
+                dist_mat = np.atleast_2d(dist_mat)
+                pred_mat = np.atleast_2d(pred_mat)
+                row_for = {node_id: idx for idx, node_id in enumerate(batch)}
+                for c in common:
+                    for cand_om, cand_u in o_by_comp[c]:
+                        row_idx = row_for.get(cand_u)
+                        if row_idx is None:
+                            continue
+                        for cand_dm, cand_v in d_by_comp[c]:
+                            if cand_u == cand_v:
+                                continue
+                            net_hrs = float(dist_mat[row_idx, cand_v])
+                            if not np.isfinite(net_hrs):
+                                raise DataIntegrityError(
+                                    "Same-component destination is unreachable on the highway graph"
+                                )
+                            total_lmv = net_hrs + (cand_om + cand_dm) / (1000.0 * ACCESS_SPEED_KMH)
+                            key = (total_lmv, cand_om + cand_dm, cand_u, cand_v, c)
+                            if best_key is None or key < best_key:
+                                best_key = key
+                                best_choice = (
+                                    cand_u, cand_v, cand_om, cand_dm, c, net_hrs,
+                                    pred_mat[row_idx].copy(),
+                                )
+            u, v, om, dm, comp, raw_hrs, best_preds = best_choice
+            nodes = [u] if u == v else self._reconstruct_path(u, v, best_preds)
+        okm, dkm = om / 1000, dm / 1000
         network_km, bridge_count, bridge_km, max_bridge = self._analyze_path_edges(nodes, graph)
         coords = tuple(tuple(float(x) for x in graph.nh_node_xy[n]) for n in nodes)
         path = RoutePath(
@@ -216,8 +270,8 @@ class RoutingService:
             destination_snapped=snapped(v), toll_estimate=estimate_tolls(total_km, vehicle_type),
             route_geometry=geometry, route_quality=quality,
             metadata=self.metadata_service.get_metadata(custom_limitations=[
-                "National Highway fastest graph path after minimum compatible feeder snap-sum selection",
-                "Snap model: all nodes within 150km per endpoint; straight-line feeders, no global door-to-door optimum",
+                "National Highway fastest route minimizing feeder + highway drive time across up to 4 candidate snaps per component",
+                "Snap model: up to 4 spatially separated nodes per component within 150km per endpoint; 35 km/h straight-line feeders",
                 "Topology model: 15m grid nodes may merge grade-separated roads; all-endpoint junction bridges within 350m (projected separation) are heuristic",
                 "The undirected highway graph ignores one-way restrictions",
                 "network_exact denotes no marked synthetic bridges and each feeder <=25km, not physical ground truth; same-snap distinct endpoints are low_confidence",
@@ -229,6 +283,11 @@ class RoutingService:
 
     def _radius_candidates(self, point, store):
         return highway_pair_kernel.radius_candidates(
+            point, store, max_distance_m=MAX_FEEDER_SNAP_KM * 1000)
+
+    def _snap_candidates(self, point, store):
+        """Up to four separated entry nodes per network piece."""
+        return highway_pair_kernel.candidates_for_point(
             point, store, max_distance_m=MAX_FEEDER_SNAP_KM * 1000)
 
     def _find_compatible_component_pair(self, dists_orig, idxs_orig, dists_dest,
