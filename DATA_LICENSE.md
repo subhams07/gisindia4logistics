@@ -9,9 +9,9 @@ Every dataset retains the terms of its publisher or upstream database. The autho
 | Source class | Typical terms | Required treatment |
 |---|---|---|
 | Government open-data sources | GODL-India or stated portal terms | Preserve publisher, source URL, vintage, and license attribution. |
-| OpenStreetMap-derived databases | ODbL | Attribute © OpenStreetMap contributors and comply with ODbL obligations for derived databases. |
+| OpenStreetMap-derived databases (NH roads, toll plazas, 2026 railway stations, industrial estates) | ODbL | Attribute © OpenStreetMap contributors and comply with ODbL obligations for derived databases. |
 | DataMeet community boundaries | CC BY 4.0 | Preserve attribution and license notice. |
-| DataMeet railway station base and community station classification | Unclear per catalog; not covered by the boundary license | Record the specific source and unresolved redistribution terms; do not infer permission from attribution or public access. |
+| Community station category classification (`station_categories.csv`) | Unclear per catalog | Record the specific source and unresolved redistribution terms; do not infer permission from public access. |
 | Wikidata/Wikipedia-derived records | CC BY-SA or CC0 depending on source | Preserve the per-record source and applicable terms. |
 | Survey of India products | Public government data (attributed; indicative boundaries) | Attribute Survey of India, comply with the 2021 DST Geospatial Guidelines, carry the indicative-boundary disclaimer, and remove affected files on official request. |
 | Derived analytical outputs | Depends on all inputs | Cite this project and every material upstream dataset; upstream database obligations may continue to apply. |
@@ -28,7 +28,7 @@ Required conditions on any redistribution or downstream service using these boun
 
 ## No single blanket data license
 
-The committed railway station base has a 2016 DataMeet vintage, with later community classification enrichment. Neither the boundary dataset's CC BY 4.0 terms nor the ODbL terms for OSM rail-line extracts establish rights to redistribute that separate station database. The catalog records no station license file and unclear classification terms. Current operational status and legal redistribution permission remain unverified.
+The railway station register (`data/rail/railway_stations.{csv,parquet}`) is rebuilt from the 2026-12-27 OpenStreetMap India extract (ODbL) with Survey of India state polygons. OpenStreetMap lacks some stations, so 693 of the 9,924 rows are kept from the 2016 DataMeet table, whose licence was never declared; they are the rows with `match_method` = `baseline`. Leave them out where every row must be ODbL. Community station classification enrichment (`data/rail/station_categories.csv`) still has unclear upstream terms and should be reviewed separately before publication-grade redistribution.
 
 Do not describe the entire `data/` directory as MIT, GODL-India, ODbL, or public domain. Mixed-source outputs require dataset-level review.
 

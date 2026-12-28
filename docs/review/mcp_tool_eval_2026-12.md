@@ -91,6 +91,23 @@ Same 28 questions, a mid-size and a small model, each in a fresh context that wa
 - Only the tuning questions were used, not the held-out split. The tool descriptions were improved with these same
   questions in 2.5.0, so a perfect score shows that the merge confused neither model, not how unseen questions would do.
 
+## Platform upgrades (2026-12-29)
+
+The 22-tool catalogue now covers `place` locations, industrial estates and the choice of 22 commercial ports.
+It also explains DFC eligibility, break-even distance and how freight calls choose a port when the caller omits it.
+For each split a fresh Codex assistant saw only the harness prompt, with no answers or repository context.
+The scorer ran the assistant's own arguments against the data.
+
+| Split | Right tool | Calls that ran |
+|---|---|---|
+| Tuning | 28/28 | 28/28 |
+| Held out (seed `202612`) | 23/23 | 23/23 |
+
+Both splits scored the same before and after clarifying the default port in the freight description.
+These scores measure first-call selection and execution. They do not grade the final answer to the user.
+All 51 canonical calls and 14 wide calls also ran. The largest response was the 50-district comparison
+(67.6 KiB, about 20,989 tokens).
+
 ## Not changed in 2.5.0
 
 - **Tool count.** 23 tools did not cause selection errors. Merging overlapping tools (for example, the quick
@@ -108,4 +125,6 @@ The results above depend on the model. Re-run the eval after any change to a too
 python scripts/audit/eval_mcp_tools.py payloads
 python scripts/audit/eval_mcp_tools.py prompt > prompt.md    # give it to an assistant in a fresh context
 python scripts/audit/eval_mcp_tools.py score answers.json
+python scripts/audit/eval_mcp_tools.py prompt --split heldout > heldout.md
+python scripts/audit/eval_mcp_tools.py score heldout-answers.json --split heldout
 ```

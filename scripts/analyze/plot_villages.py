@@ -17,8 +17,9 @@ from pathlib import Path
 from typing import Any
 import pandas as pd
 import geopandas as gpd
-import matplotlib.pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.figure import Figure
 
 sys.path.insert(0, ".")
 from scripts.clean.standardize import DATA_DIR
@@ -65,10 +66,11 @@ def _json_for_script(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
 
 
-def load_district_villages_gdf(state: str, district: str) -> gpd.GeoDataFrame:
+def load_district_villages_gdf(state: str, district: str, *, data_dir: Path | None = None) -> gpd.GeoDataFrame:
     """Loads village geometries for a district and merges pre-computed accessibility metrics."""
     slug = safe_filename_component(state)
-    admin_dir = (DATA_DIR / "administrative").resolve()
+    root = Path(data_dir) if data_dir is not None else DATA_DIR
+    admin_dir = (root / "administrative").resolve()
     
     p_poly = (admin_dir / "villages_parquet" / f"{slug}_soi_villages.parquet").resolve()
     if not p_poly.is_relative_to(admin_dir):
@@ -84,7 +86,7 @@ def load_district_villages_gdf(state: str, district: str) -> gpd.GeoDataFrame:
 
     from scripts.analyze.village_access_io import read_village_access, resolve_village_access_path
 
-    p_acc = resolve_village_access_path(DATA_DIR / "analysis" / f"{slug}_village_access.csv")
+    p_acc = resolve_village_access_path(root / "analysis" / f"{slug}_village_access.csv")
     acc_df = read_village_access(p_acc) if p_acc.is_file() else None
     wanted = district.lower()
     source_sel = (gdf[d_col].astype("string").str.lower() == wanted).fillna(False).to_numpy()
@@ -124,9 +126,29 @@ def load_district_villages_gdf(state: str, district: str) -> gpd.GeoDataFrame:
     return gdf_dist
 
 
-def generate_leaflet_html(gdf: gpd.GeoDataFrame, state: str, district: str, metric: str = "dist_rail_station_km") -> str:
+METRIC_OVERLAY_SPECS = {
+    "dist_rail_station_km": ("rail/railway_stations.csv", "station_name", "station_code", "Rail Station", "R", "#2563eb"),
+    "dist_freight_terminal_km": ("rail/freight_terminals.csv", "name", "station_code", "GCT Terminal", "GCT", "#0f766e"),
+    "dist_icd_km": ("logistics_hubs/icds.csv", "name", "hub_code", "ICD / CFS", "ICD", "#7c3aed"),
+    "dist_port_km": ("logistics_hubs/ports.csv", "name", "hub_code", "Sea Port", "PORT", "#0369a1"),
+    "dist_air_cargo_km": ("logistics_hubs/air_cargo.csv", "name", "hub_code", "Air Cargo", "AIR", "#0284c7"),
+    "dist_mmlp_km": ("logistics_hubs/mmlps.csv", "name", "hub_code", "MMLP", "MMLP", "#b45309"),
+    "dist_toll_plaza_km": ("roads/toll_plazas.csv", "name", "toll_id", "Toll Plaza", "TOLL", "#dc2626"),
+    "dist_nh_km": ("roads/toll_plazas.csv", "name", "toll_id", "NH Toll Plaza", "NH", "#dc2626"),
+}
+
+
+def generate_leaflet_html(
+    gdf: gpd.GeoDataFrame,
+    state: str,
+    district: str,
+    metric: str = "dist_rail_station_km",
+    *,
+    data_dir: Path | None = None,
+) -> str:
     """Generates a standalone, responsive Leaflet.js interactive HTML map."""
     validate_metric(metric)
+    root = Path(data_dir) if data_dir is not None else DATA_DIR
     centroid = gdf.geometry.union_all().centroid
     center_lat, center_lon = centroid.y, centroid.x
     metric_title = METRIC_LABELS[metric]
@@ -138,24 +160,32 @@ def generate_leaflet_html(gdf: gpd.GeoDataFrame, state: str, district: str, metr
     # Convert to GeoJSON dict
     geojson_data = json.loads(gdf.to_json())
 
-    # Build facilities overlay for stations and hubs in the district
+    # Overlay facilities matching the selected metric (within padded district bounds)
     facilities = []
-    p_stations = DATA_DIR / "rail" / "railway_stations.csv"
-    if p_stations.exists():
-        st_df = pd.read_csv(p_stations)
-        bounds = gdf.total_bounds # [minx, miny, maxx, maxy]
-        nearby = st_df[
-            st_df.longitude.between(bounds[0]-0.15, bounds[2]+0.15) &
-            st_df.latitude.between(bounds[1]-0.15, bounds[3]+0.15)
-        ]
-        for _, r in nearby.iterrows():
-            facilities.append({
-                "name": r.get("station_name", "Railway Station"),
-                "type": "Rail Station",
-                "code": r.get("station_code", ""),
-                "lat": float(r["latitude"]),
-                "lon": float(r["longitude"])
-            })
+    rel_path, name_col, code_col, fac_label, badge_text, badge_color = METRIC_OVERLAY_SPECS.get(
+        metric, METRIC_OVERLAY_SPECS["dist_rail_station_km"]
+    )
+    p_fac = root / rel_path
+    if p_fac.exists():
+        fac_df = pd.read_csv(p_fac)
+        if {"latitude", "longitude"}.issubset(fac_df.columns):
+            fac_df = fac_df.dropna(subset=["latitude", "longitude"])
+            bounds = gdf.total_bounds  # [minx, miny, maxx, maxy]
+            pad = 0.25 if metric in {"dist_icd_km", "dist_port_km", "dist_air_cargo_km", "dist_mmlp_km"} else 0.15
+            nearby = fac_df[
+                fac_df.longitude.between(bounds[0] - pad, bounds[2] + pad)
+                & fac_df.latitude.between(bounds[1] - pad, bounds[3] + pad)
+            ]
+            for _, r in nearby.iterrows():
+                facilities.append({
+                    "name": str(r.get(name_col) or r.get("name") or fac_label),
+                    "type": fac_label,
+                    "code": "" if pd.isna(r.get(code_col)) else str(r.get(code_col, "")),
+                    "lat": float(r["latitude"]),
+                    "lon": float(r["longitude"]),
+                    "badge": badge_text,
+                    "color": badge_color,
+                })
 
     html_content = f"""<!DOCTYPE html>
 <html lang="en">
@@ -278,17 +308,17 @@ def generate_leaflet_html(gdf: gpd.GeoDataFrame, state: str, district: str, metr
         // Fit map to layer bounds
         map.fitBounds(geojsonLayer.getBounds());
 
-        // Overlay facilities
+        // Overlay facilities matching the selected metric
         const facilities = {_json_for_script(facilities)};
-        const railIcon = L.divIcon({{
-            className: 'custom-icon',
-            html: '<div style="background:#2563eb; color:white; font-size:10px; font-weight:700; padding:2px 5px; border-radius:4px; border:1px solid white; white-space:nowrap;">🚂</div>',
-            iconSize: [20, 20]
-        }});
-
         facilities.forEach(f => {{
-            L.marker([f.lat, f.lon], {{ icon: railIcon }})
-             .bindPopup(`<b>${{escapeHtml(f.name)}}</b> (${{escapeHtml(f.code)}})<br>${{escapeHtml(f.type)}}`)
+            const icon = L.divIcon({{
+                className: 'custom-icon',
+                html: `<div style="background:${{escapeHtml(f.color || '#2563eb')}}; color:white; font-size:9px; font-weight:700; padding:2px 5px; border-radius:4px; border:1px solid white; white-space:nowrap;">${{escapeHtml(f.badge || 'HUB')}}</div>`,
+                iconSize: [28, 18]
+            }});
+            const codeText = f.code ? ` (${{escapeHtml(f.code)}})` : '';
+            L.marker([f.lat, f.lon], {{ icon }})
+             .bindPopup(`<b>${{escapeHtml(f.name)}}</b>${{codeText}}<br>${{escapeHtml(f.type)}}`)
              .addTo(map);
         }});
     </script>
@@ -298,13 +328,20 @@ def generate_leaflet_html(gdf: gpd.GeoDataFrame, state: str, district: str, metr
     return html_content
 
 
+def map_figure(*, figsize, dpi):
+    """Render in HTTP workers without creating a GUI or changing the caller's pyplot backend."""
+    figure = Figure(figsize=figsize, dpi=dpi)
+    FigureCanvasAgg(figure)
+    return figure, figure.subplots()
+
+
 def plot_villages_static(gdf: gpd.GeoDataFrame, state: str, district: str, metric: str = "dist_rail_station_km", output_png: Path = None):
     """Renders a publication-quality static PNG map of district villages using Matplotlib."""
     validate_metric(metric)
     if output_png is None:
         output_png = DATA_DIR / "analysis" / f"{safe_filename_component(district)}_{metric}.png"
 
-    fig, ax = plt.subplots(figsize=(10, 10), dpi=300)
+    fig, ax = map_figure(figsize=(10, 10), dpi=300)
     metric_title = METRIC_LABELS.get(metric, metric)
 
     # Plot choropleth using Koraput x Ganjam (South Odisha) accessibility ramp
@@ -323,9 +360,9 @@ def plot_villages_static(gdf: gpd.GeoDataFrame, state: str, district: str, metri
     ax.set_title(f"{district.upper()} ({state.title()}) — Village Accessibility\n{metric_title}", fontsize=14, fontweight="bold", pad=12)
     ax.axis("off")
     fig.text(0.01, 0.01, MAP_FOOTER, fontsize=7, color="#6b6158")
-    plt.tight_layout()
-    plt.savefig(output_png, bbox_inches="tight")
-    plt.close()
+    fig.tight_layout()
+    fig.savefig(output_png, bbox_inches="tight")
+    fig.clear()
     print(f"Wrote static map -> {output_png}")
     return output_png
 
@@ -364,7 +401,8 @@ MAP_FOOTER = ("Boundaries: Survey of India, indicative; not an authoritative dep
 
 
 def render_village_map(state: str, district: str, metric: str = "dist_rail_station_km",
-                       output_format: str = "html", *, output_dir: Path, output_path=None) -> dict:
+                       output_format: str = "html", *, output_dir: Path, output_path=None,
+                       data_dir: Path | None = None) -> dict:
     """Write a district's village accessibility map; the one implementation behind SDK, MCP and CLI.
 
     ``state`` must already be canonical and its paths validated by the caller.
@@ -376,21 +414,23 @@ def render_village_map(state: str, district: str, metric: str = "dist_rail_stati
     """
     with _RENDER_LOCK:
         return _render_village_map(state, district, metric, output_format,
-                                   output_dir=output_dir, output_path=output_path)
+                                   output_dir=output_dir, output_path=output_path, data_dir=data_dir)
 
 
-def _render_village_map(state, district, metric, output_format, *, output_dir, output_path):
+def _render_village_map(state, district, metric, output_format, *, output_dir, output_path, data_dir=None):
     from contextlib import redirect_stdout
 
     validate_metric(metric)
     paths = village_map_paths(state, district, metric, output_format, output_dir, output_path)
-    gdf = load_district_villages_gdf(state=state, district=district)
+    gdf = load_district_villages_gdf(state=state, district=district, data_dir=data_dir)
     outputs = {}
     for kind, path in paths.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         if kind == "html":
-            path.write_text(generate_leaflet_html(gdf=gdf, state=state, district=district, metric=metric),
-                            encoding="utf-8")
+            path.write_text(
+                generate_leaflet_html(gdf=gdf, state=state, district=district, metric=metric, data_dir=data_dir),
+                encoding="utf-8",
+            )
         else:
             with redirect_stdout(sys.stderr):  # stdout may be a JSON-RPC channel
                 plot_villages_static(gdf=gdf, state=state, district=district, metric=metric, output_png=path)

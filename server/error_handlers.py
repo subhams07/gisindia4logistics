@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from server.models.insight_vocabulary import ToolInputError
 from server.services.error_contract import http_error_contract, route_error_contract
 from server.services.exceptions import GISIndia4LogisticsError, ServiceError
 
@@ -28,6 +29,11 @@ async def _domain_error(request: Request, error: GISIndia4LogisticsError):
     return safe_error_response(error)
 
 
+async def _tool_input_error(request: Request, error: ToolInputError):
+    contract = http_error_contract(422, str(error))
+    return JSONResponse(status_code=422, content={"detail": contract})
+
+
 async def _invalid_request(request: Request, error: Exception):
     # Never echo validation input, errors or local paths.
     return safe_error_response(ValidationError.from_exception_data("Request", []))
@@ -40,6 +46,7 @@ async def _unexpected_error(request: Request, error: Exception):
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(GISIndia4LogisticsError, _domain_error)
+    app.add_exception_handler(ToolInputError, _tool_input_error)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(ValidationError, _invalid_request)
     app.add_exception_handler(Exception, _unexpected_error)

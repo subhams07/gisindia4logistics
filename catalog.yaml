@@ -281,7 +281,7 @@ datasets:
   provider: derived in this repo (SoI villages x facility layers)
   source_url: null
   license: mixed upstream (see inputs)
-  vintage: 2026-08
+  vintage: 2026-12
   resolution: village / district
   access: committed (all states; per-village CSVs + district summaries + india_district_access_summary.csv
     rollup)
@@ -291,76 +291,63 @@ datasets:
   quality_notes: all 36 states at village level (SoI polygons, 9 border/NE states via NWDP); geodesic (WGS84 ellipsoid) distances, EPSG:7755 used only to pick candidates. District identity is the
     current LGD layer (india_districts_lgd), not the village files' older SoI codes/names - each village's
     representative point is assigned to the same-state district polygon containing it (sliver ties by
-    largest overlap; 134 coastal/border points outside every same-state polygon take the nearest one,
+    largest overlap; 142 coastal/border points outside every same-state polygon take the nearest one,
     flagged district_assignment=nearest); source_district/source_district_code keep the SoI values.
     Summaries have one row per current district (780) keyed by (state, district_code), population joined
     exactly on that key; __STATE__ rows are population-weighted; headline metric - pop-weighted mean
-    distance to a rail station 15.9 km, to an ICD 131.2 km across all 36 states
+    distance to a rail station 14.2 km, to an ICD 131.2 km across all 36 states
 - name: Multi-Modal Generalized Freight Cost Engine
   category: analysis
   description: End-to-end financial freight cost comparison (INR/tonne) across Road Trucking, Conventional Rail, and DFC Heavy-Haul Rail for all 780 districts
   provider: derived in this repo (IR Tariff + NLP benchmarks + NHAI TIS)
   source_url: null
   license: MIT (code) / GODL-India derived
-  vintage: 2026-11
+  vintage: 2026-12
   resolution: district
   access: committed
   path: data/analysis/district_freight_modal_split.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "Calibrated against Indian Railways Class 120/140 tariff and 20T truck highway cost; computes optimal mode and modal-shift savings per tonne (mean saving 24.0% over the districts with a road route to a port). Regenerated 2026-11 (geodesic highway lengths) by scripts/analyze/stage4_generate.py (cost logic in intermodal_cost_engine.py); provenance and limitations in data/analysis/producer_manifest.json."
+  quality_notes: "Among 776 mainland districts the mean modelled saving over road is 19.6%. DFC is cheapest for 139 districts. The shared model in freight_cost_core.py includes truck access to the corridor station and restricts DFC pricing to served ports. See data/analysis/producer_manifest.json."
 - name: Port Hinterland Gravity & Catchment Model
   category: analysis
   description: Huff / Reilly Gravity Model estimating port market share probabilities P(ij) and hinterland contestability across all 780 districts for 12 Major Ports
   provider: derived in this repo (IPA throughput x Dijkstra highway travel matrix)
   source_url: null
   license: MIT (code) / GODL-India derived
-  vintage: 2026-11
+  vintage: 2026-12
   resolution: district
   access: committed
   path: data/analysis/district_port_hinterland_catchment.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "780 districts: Captive Hinterland 29, Dominant / Mildly Contested 57, Highly Contested / Split Hinterland 690, Island / Isolated 4. Gravity parameters alpha 0.85 / beta 1.65 are UNCALIBRATED (sensitivity table in docs/model_assumptions.md). Populations from data/demographic/district_population_estimates.csv."
-- name: Major Ports & MMLP Drive-Time Isochrones
+  quality_notes: "780 districts: Captive Hinterland 22, Dominant / Mildly Contested 66, Highly Contested / Split Hinterland 688, Island / Isolated 4. Gravity parameters alpha 0.85 / beta 1.65 are UNCALIBRATED (sensitivity table in docs/model_assumptions.md). Populations from data/demographic/district_population_estimates.csv."
+- name: Commercial Ports & MMLP Drive-Time Isochrones
   category: analysis
-  description: Vector drive-time catchment polygons at 4h, 8h, 12h, 24h around 12 Major Commercial Ports and at 4h, 8h, 12h around 20 Multimodal Logistics Parks
+  description: Vector drive-time catchment polygons at 4h, 8h, 12h, 24h around 22 commercial ports (12 major, 10 other) and at 4h, 8h, 12h around 20 Multimodal Logistics Parks
   provider: derived in this repo (Dijkstra network traversal on NH graph)
   source_url: null
   license: MIT (code) / ODbL derived
-  vintage: 2026-11
+  vintage: 2026-12
   resolution: national vector polygons
   access: committed
   path: data/analysis/*_isochrones.geojson
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "48 port + 60 MMLP isochrone polygons, all status ok, valid geometries. Hubs snap to the nearest highway component of at least 1,000 nodes within 150 km (modelling policy; per-feature snap_feeder_km and snap_component_node_count recorded). Thresholds changed from 1/2/4/8h in the 2026-08 vintage. 15 of the 20 MMLP points are city-level (coord_precision = city in mmlps.csv: Indore, Jogighopa, Varanasi, Nashik, Patna, Hyderabad, Pune, Visakhapatnam, Silchar, Vijayawada, Surat, Kolkata, Coimbatore, Jammu, Sangrur), so their isochrones start from a city point, not the park site."
+  quality_notes: "88 port + 60 MMLP isochrone polygons, all status ok, valid geometries, clipped to land; hub_type as in ports.csv. Hubs snap to the nearest highway component of at least 1,000 nodes within 150 km (modelling policy; per-feature snap_feeder_km and snap_component_node_count recorded). Thresholds changed from 1/2/4/8h in the 2026-08 vintage. 15 of the 20 MMLP points are city-level (coord_precision = city in mmlps.csv: Indore, Jogighopa, Varanasi, Nashik, Patna, Hyderabad, Pune, Visakhapatnam, Silchar, Vijayawada, Surat, Kolkata, Coimbatore, Jammu, Sangrur), so their isochrones start from a city point, not the park site."
 - name: Railway stations
   category: rail
-  description: ~8,700 stations with code, zone (partial), state, coordinates
-  provider: DataMeet community (scraped from Indian Railways/erail)
-  source_url: https://github.com/datameet/railways
-  license: unclear (no license file) — treat as reference data
-  vintage: 2016
+  description: 9,924 Indian Railways stations (9,922 in India + 2 international Maitree Express) with station_code, former_station_code, zone/division, Survey of India state, coordinates, match_method and OSM URL
+  provider: OpenStreetMap contributors (2026-12-27 India PBF extract); DataMeet railways 2016 for the stations OSM lacks; station_categories zone/division enrichment
+  source_url: https://www.openstreetmap.org
+  license: "ODbL; the 693 rows with match_method = baseline come from DataMeet 2016, licence not declared"
+  vintage: "2026-12-27 (OSM India PBF extract); 2016 for the 693 baseline rows"
   resolution: national
   access: committed
   path: data/rail/railway_stations.csv
-  fetch_script: scripts/fetch/enrich_rail_stations.py
-  quality_status: community
-  quality_notes: "2016 DataMeet station-location base; later community zone/division enrichment.
-    Enrichment vintage is approximate (catalog ~2023 vs script comment 2024); current operational
-    status is unverified. Source licensing remains unresolved. Official alternative is data.gov.in
-    station resources (API key required). state is the current state polygon containing the station
-    (scripts/clean/assign_station_states.py; 8,695 of 8,697, the other 2 lie outside India); the base
-    table's own label is kept as source_state, and the 189 disagreements, outside points and shared
-    coordinates are listed in docs/review/railway_station_state_review.csv, each with a recorded
-    resolution. PR #29 resolved all 189 station review rows (169 label_ok_polygon_correct, 18 coords_fixed,
-    2 international_excluded, 0 pending) and all 42 category review rows (32 category labels fixed in
-    station_categories.csv, 9 coords_fixed, 1 code_collision TDK): 23 station coordinates were corrected
-    to OSM railway=station/halt nodes (18 from the state review plus 5 from the category review), ALJ was
-    renamed ALAI -> ALIGANJ, and no two stations now share a (latitude, longitude). DSN (Darsana) and
-    DHCA (Dhaka Cantt.), the 2 Bangladesh Maitree Express stations, are kept with blank state and are
-    excluded from the India bbox/polygon checks. source_state is unchanged."
+  fetch_script: scripts/fetch/build_osm_rail_stations.py
+  quality_status: verified
+  quality_notes: "Reconciled, not replaced: all 8,697 codes of the 2016 table are in station_code or former_station_code, and the build stops if one is missing. match_method: 7,939 osm_code, 12 osm_name, 53 recoded (Indian Railways changed the code), 1,227 osm_new, 693 baseline (not in OSM, or OSM has the code at an implausible place; includes cabins, yards and possibly closed stations). Stations mapped in OSM as nodes, ways or relations are read; metro, tram and monorail are excluded. States by Survey of India polygon; 0 duplicate codes, 0 duplicate coordinates; 98.6% of station_categories.csv joins, including every NSG1-NSG4 station. Codes OSM has far from the known station are in docs/review/railway_station_code_conflicts.csv. DSN (Darsana) and DHCA (Dhaka Cantt.), in Bangladesh, are kept with blank state."
 - name: Station categories (NSG1-6)
   category: rail
   description: 5,938 committed station-category records (2017+ classification; NSG*P suburban variants)
@@ -495,6 +482,19 @@ datasets:
   path: data/rail/ (generated)
   fetch_script: scripts/fetch/fetch_rail.py
   quality_status: community
+- name: Industrial Estates & Logistics Parks (OpenStreetMap)
+  category: logistics_hubs
+  description: 318 industrial estates, parks, SEZs and logistics parks that OpenStreetMap maps with a name saying so (MIDC, GIDC, SIPCOT and similar included), from the 2026-12-27 India extract, with Survey of India LGD districts
+  provider: OpenStreetMap contributors (2026-12-27 India PBF extract)
+  source_url: https://www.openstreetmap.org
+  license: ODbL
+  vintage: "2026-12-27"
+  resolution: site points (with ESRI:102028 area_sqkm for polygons)
+  access: committed
+  path: data/logistics_hubs/industrial_estates.parquet
+  fetch_script: scripts/fetch/build_industrial_estates.py
+  quality_status: verified
+  quality_notes: "What OSM maps, not a register of all estates. Kept by name; single plants, names that do not say which estate it is, areas under 0.05 sq km, and defence, space and nuclear sites (DST Guidelines 2021) are left out, and the audit checks this. State and district from Survey of India polygons; one row per estate and district; EST-NNNN hub_code, equal-area area_sqkm, per-row OSM source_url."
 - name: Ports (major + significant minor)
   category: logistics_hubs
   description: 12 major ports (IPA) + 10 significant private/non-major ports
@@ -506,7 +506,7 @@ datasets:
   access: committed
   path: data/logistics_hubs/ports.csv
   quality_status: verified
-  quality_notes: "22 rows, coordinates in India bbox, no duplicates. PR #29: 22/22 official (non-Wikipedia) source_url, 22/22 unique UN/LOCODEs in unlocode (10 non-major filled from the UNECE list), coord_precision 17/22 site (8 confirmed against OSM port features at their existing coordinates, 2 relocated) and 5/22 unverified (PRT-007, PRT-013, PRT-014, PRT-017, PRT-020: OSM evidence more than 3 km away). Visakhapatnam (PRT-010) and Gangavaram (PRT-018) were moved onto their OSM port sites inside Andhra Pradesh; the old points were inland/swapped."
+  quality_notes: "22 rows, coordinates in India bbox, no duplicates. 22/22 official (non-Wikipedia) source_url, 22/22 unique UN/LOCODEs in unlocode, and 22/22 coord_precision site (Tuticorin, Mundra, Pipavav, Dhamra and Karaikal verified and relocated to OSM port features from the 2026-12-27 PBF; evidence in docs/review/hub_site_check.csv)."
 - name: Integrated Check Posts (ICPs)
   category: logistics_hubs
   description: Operating land border ports (LPAI)
@@ -518,19 +518,19 @@ datasets:
   access: committed
   path: data/logistics_hubs/icps.csv
   quality_status: verified
-  quality_notes: 19 rows; some border coordinates approximate (flagged per row)
+  quality_notes: 19 rows; some border coordinates approximate (flagged per row). 17 rows cite the LPAI page or report that names the ICP; Zorinpui and Sunauli keep Wikipedia (docs/review/hub_source_check.csv)
 - name: ICDs / CFSs
   category: logistics_hubs
   description: Inland container depots and container freight stations (CBIC-notified core)
   provider: compiled from CBIC notified list + CONCOR network
-  source_url: per-row source_url column (cbic.gov.in / concorindia.co.in)
-  license: mixed (GODL-India reference / CC BY-SA via Wikipedia)
+  source_url: per-row source_url column (CONCOR, JNPA, DGFT, CAG, PIB; CBIC for the unconfirmed rows)
+  license: mixed (official references; per-row terms unresolved)
   vintage: 2026
   resolution: national points
   access: committed
   path: data/logistics_hubs/icds.csv
   quality_status: community
-  quality_notes: 44 rows; coordinates are city/depot approximations (flagged per row) — spot-check before
+  quality_notes: 44 rows; 6 have no document that names them (docs/review/hub_source_check.csv); coordinates are city/depot approximations (flagged per row) — spot-check before
     publication-grade use
 - name: Air cargo terminals
   category: logistics_hubs
@@ -611,6 +611,19 @@ datasets:
   fetch_script: scripts/fetch/fetch_subdistrict_census2011.py
   quality_status: verified
   quality_notes: "5,988 sub-districts across 640 Census 2011 districts (35 2011 states/UTs mapped to canonical LGD spellings; Telangana within Andhra Pradesh, DNH & DD merged to UT spelling). Primary key is composite (census_state_code, census_district_code, census_subdistrict_code) because 30 'Area not under any Sub-district' rows share code 99999 (flagged via is_non_subdistrict_area) and 34 distinct non-99999 sub-district codes span 2-3 districts (32 x 2 + 2 x 3 = 70 rows, +36 extra; 5,922 + 36 + 30 = 5,988). Reconciles 100% exactly: sum(population) == 1,210,854,977; M+F == P; Rural+Urban == P; literates+illiterates == P; workers+non_workers == P; 640/640 districts match census2011_district_key_indicators.csv with 0 diff; 5 Nagaland/Mizoram rows have blank area_sqkm ('NA' in ORGI Table A-01)."
+- name: State population projections (2011-2036, MoHFW)
+  category: demographic
+  description: Official state and UT projected total population as on 1st March (2011, 2016, 2021, 2026, 2031, 2036) from the Technical Group on Population Projections (Table 21)
+  provider: National Commission on Population, Ministry of Health and Family Welfare (MoHFW), Government of India
+  source_url: https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf
+  license: GODL-India
+  vintage: "2020 report (projections 2011-2036)"
+  resolution: state
+  access: committed
+  path: data/demographic/state_population_projections.csv
+  fetch_script: scripts/fetch/build_population_projections.py
+  quality_status: verified
+  quality_notes: "All 36 States/UTs transcribed directly from Table 21 (pp. 259-260) of the official MoHFW report (DNH + DD merged to current UT). Allocated proportionally to 780 districts as pop_2026_projected (1,423,436,000 total; exact state conservation) alongside pop_2011 in district_population_estimates.csv."
 - name: District population estimates (780 current LGD districts)
   category: demographic
   description: 2011 Census population mapped to all 780 current LGD districts via geometric overlay and village-count blending
@@ -669,23 +682,23 @@ datasets:
   provider: derived in-repo (OSM National Highway network graph; EPSG:7755 topology, WGS84 geodesic edge lengths)
   source_url: derived in-repo
   license: ODbL (derived from OpenStreetMap NH network)
-  vintage: 2026-11
+  vintage: 2026-12
   resolution: district
   access: committed
   path: data/analysis/nh_district_travel_time_summary.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "780 rows (Parquet twin committed); 776 mainland districts with component-aware Dijkstra drive times; 4 island districts flagged. Disclosed: 370 district-hub pairs have road distance over 3x straight-line; Lakshadweep and Nicobars highway access is over-sea distance beyond the 150 km snap limit."
-- name: District to Major Ports highway drive-time matrix
+  quality_notes: "780 rows with a Parquet twin. The model covers 776 mainland districts and flags four island districts. Of the 53 routes longer than three times the straight-line distance, 29 also exceed it by more than 100 km. See docs/review/nh_long_detours.csv."
+- name: District to commercial ports highway drive-time matrix
   category: analysis
-  description: 780 districts x 12 major commercial ports drive-time matrix in hours
+  description: Road distance and drive time from 780 districts to 22 commercial ports
   provider: derived in-repo (OSM National Highway network graph; EPSG:7755 topology, WGS84 geodesic edge lengths)
   source_url: derived in-repo
   license: ODbL (derived from OpenStreetMap NH network)
-  vintage: 2026-11
+  vintage: 2026-12
   resolution: district x port
   access: committed
   path: data/analysis/nh_district_port_matrix.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "780 rows x 12 major ports, drive hours plus road distance columns; regenerated 2026-11 (geodesic edge lengths) by scripts/analyze/stage4_generate.py."
+  quality_notes: "Each of 12 major and 10 non-major ports has a drive-time column in hours and a road distance column in km. The gravity model defaults to the 12 major ports."

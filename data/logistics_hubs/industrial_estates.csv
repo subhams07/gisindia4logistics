@@ -1,0 +1,319 @@
+hub_code,name,hub_type,estate_type,state,district,district_code,latitude,longitude,area_sqkm,coord_precision,operator,osm_id,source_url
+EST-0001,Brandix India Apparel City SEZ,industrial_estate,sez,Andhra Pradesh,Anakapalli,744,17.52868,82.97691,3.057,site,,1514769059,https://www.openstreetmap.org/way/1514769059
+EST-0002,Jawaharlal Nehru Pharma City,industrial_estate,industrial_estate,Andhra Pradesh,Anakapalli,744,17.65952,83.08216,6.261,site,,398535446,https://www.openstreetmap.org/way/398535446
+EST-0003,Ramky Pharma City,industrial_estate,industrial_estate,Andhra Pradesh,Anakapalli,744,17.66369,83.1014,2.51,site,,1106072235,https://www.openstreetmap.org/way/1106072235
+EST-0004,Gooty APIIC Industrial Estate Gooty,industrial_estate,state_industrial_estate (APIIC),Andhra Pradesh,Ananthapuramu,502,15.13366,77.62663,,site,,14174496224,https://www.openstreetmap.org/node/14174496224
+EST-0005,Industrial Park Gunthkal,industrial_estate,industrial_estate,Andhra Pradesh,Ananthapuramu,502,15.15989,77.41867,0.554,site,,1478525809,https://www.openstreetmap.org/way/1478525809
+EST-0006,Kakinada SEZ,industrial_estate,sez,Andhra Pradesh,Kakinada,746,17.12645,82.36772,1.768,site,,1305155081,https://www.openstreetmap.org/way/1305155081
+EST-0007,Kondapalli Industrial Development Area (IDA),industrial_estate,industrial_estate,Andhra Pradesh,NTR,749,16.64726,80.55527,1.158,site,,766657333,https://www.openstreetmap.org/way/766657333
+EST-0008,APIIC Industrial Estate Palasa,industrial_estate,state_industrial_estate (APIIC),Andhra Pradesh,Srikakulam,519,18.77733,84.43288,0.149,site,,1235589687,https://www.openstreetmap.org/way/1235589687
+EST-0009,APIIC Industrial Park Attivaram,industrial_estate,state_industrial_estate (APIIC),Andhra Pradesh,Tirupati,752,13.92614,79.79105,1.402,site,,1575667410,https://www.openstreetmap.org/way/1575667410
+EST-0010,IndoSpace Industrial & Logistics Park Sri City,industrial_estate,logistics_park,Andhra Pradesh,Tirupati,752,13.51451,79.98865,0.116,site,,1358332461,https://www.openstreetmap.org/way/1358332461
+EST-0011,"MSME Park , Ramireddypalle",industrial_estate,industrial_estate,Andhra Pradesh,Tirupati,752,13.61955,79.29749,0.269,site,,1324001289,https://www.openstreetmap.org/way/1324001289
+EST-0012,Naidupeta SEZ,industrial_estate,sez,Andhra Pradesh,Tirupati,752,13.92699,79.83057,4.328,site,,1575667409,https://www.openstreetmap.org/way/1575667409
+EST-0013,Tarakeswara Textile Park,industrial_estate,industrial_estate,Andhra Pradesh,Tirupati,752,13.69214,79.99601,0.248,site,,1001772935,https://www.openstreetmap.org/way/1001772935
+EST-0014,Andhra Pradesh Medtech Zone,industrial_estate,industrial_estate,Andhra Pradesh,Visakhapatnam,520,17.62832,83.15838,1.052,site,,796425325,https://www.openstreetmap.org/way/796425325
+EST-0015,TVS Industrial & Logistics Park,industrial_estate,logistics_park,Andhra Pradesh,Visakhapatnam,520,17.85361,83.23347,0.085,site,,1466225303,https://www.openstreetmap.org/way/1466225303
+EST-0016,Balighattam MSME Park,industrial_estate,industrial_estate,Andhra Pradesh,Vizianagaram,521,17.92641,83.19384,0.054,site,,1481675042,https://www.openstreetmap.org/way/1481675042
+EST-0017,Kopparthi Special Economic Zone,industrial_estate,sez,Andhra Pradesh,Y.S.R.,504,14.50179,78.74323,13.349,site,,591311245,https://www.openstreetmap.org/way/591311245
+EST-0018,Gidha Industrial Area,industrial_estate,industrial_estate,Bihar,Bhojpur,193,25.59224,84.73873,0.964,site,,654447140,https://www.openstreetmap.org/way/654447140
+EST-0019,Fatwah Industrial Area,industrial_estate,industrial_estate,Bihar,Patna,212,25.50216,85.31425,0.281,site,,314700408,https://www.openstreetmap.org/way/314700408
+EST-0020,Patliputra Industrial Area,industrial_estate,industrial_estate,Bihar,Patna,212,25.63348,85.10233,0.371,site,,388308236,https://www.openstreetmap.org/way/388308236
+EST-0021,Siwan Industrial Area Phase 2,industrial_estate,industrial_estate,Bihar,Siwan,222,26.21258,84.34337,0.068,site,Bihar industrial Area Development Authority (BIADA),1575077283,https://www.openstreetmap.org/way/1575077283
+EST-0022,Silpahari Industrial Area,industrial_estate,industrial_estate,Chhattisgarh,BILASPUR,375,22.01955,82.18422,1.984,site,,663306238,https://www.openstreetmap.org/way/663306238
+EST-0023,Sirgitti Industrial Area,industrial_estate,industrial_estate,Chhattisgarh,BILASPUR,375,22.04086,82.139,1.81,site,,261521050,https://www.openstreetmap.org/way/261521050
+EST-0024,Patparganj Industrial Area,industrial_estate,industrial_estate,Delhi,EAST,78,28.6397,77.31026,0.495,site,,3808258,https://www.openstreetmap.org/relation/3808258
+EST-0025,Mayapuri Industrial Area 1,industrial_estate,industrial_estate,Delhi,NEW DELHI,79,28.6295,77.12694,0.646,site,,3691013,https://www.openstreetmap.org/relation/3691013
+EST-0026,Mayapuri Industrial Area II,industrial_estate,industrial_estate,Delhi,NEW DELHI,79,28.61874,77.11826,,site,,2822308915,https://www.openstreetmap.org/node/2822308915
+EST-0027,Naraina Indl Area - I,industrial_estate,industrial_estate,Delhi,NEW DELHI,79,28.63415,77.13742,0.436,site,,3691014,https://www.openstreetmap.org/relation/3691014
+EST-0028,Badli Industrial Area Phase 2,industrial_estate,industrial_estate,Delhi,NORTH,80,28.74641,77.13127,,site,,10820369598,https://www.openstreetmap.org/node/10820369598
+EST-0029,GT Karnal Road Industrial Area,industrial_estate,industrial_estate,Delhi,NORTH,80,28.70061,77.1819,0.55,site,,3908085,https://www.openstreetmap.org/relation/3908085
+EST-0030,Narela Industrial Complex,industrial_estate,industrial_estate,Delhi,NORTH,80,28.83018,77.10176,2.126,site,,3865998,https://www.openstreetmap.org/relation/3865998
+EST-0031,Wazirpur Industrial Area,industrial_estate,industrial_estate,Delhi,NORTH,80,28.70028,77.17043,0.861,site,,3557809,https://www.openstreetmap.org/relation/3557809
+EST-0032,Doctor Lohia Industrial Area,industrial_estate,industrial_estate,Delhi,NORTH WEST,82,28.6809,77.1469,0.489,site,,3697143,https://www.openstreetmap.org/relation/3697143
+EST-0033,Rajasthani Udyog Nagar,industrial_estate,industrial_estate,Delhi,NORTH WEST,82,28.72483,77.16057,0.495,site,,3888947,https://www.openstreetmap.org/relation/3888947
+EST-0034,Wazirpur Industrial Area,industrial_estate,industrial_estate,Delhi,NORTH WEST,82,28.69943,77.16666,,site,,2703951963,https://www.openstreetmap.org/node/2703951963
+EST-0035,Mohan Co-op Indl Estate,industrial_estate,industrial_estate,Delhi,SOUTH EAST,670,28.5197,77.2928,0.878,site,,3895584,https://www.openstreetmap.org/relation/3895584
+EST-0036,Okhla Ph III,industrial_estate,industrial_estate,Delhi,SOUTH EAST,670,28.55187,77.26923,0.418,site,,3670763,https://www.openstreetmap.org/relation/3670763
+EST-0037,Okhla Phase - I,industrial_estate,industrial_estate,Delhi,SOUTH EAST,670,28.52619,77.27837,1.623,site,,3670762,https://www.openstreetmap.org/relation/3670762
+EST-0038,Okhla Phase - II,industrial_estate,industrial_estate,Delhi,SOUTH EAST,670,28.53651,77.27453,1.357,site,,3670761,https://www.openstreetmap.org/relation/3670761
+EST-0039,DLF Indl Area,industrial_estate,industrial_estate,Delhi,WEST,85,28.65677,77.14291,0.098,site,,3691319,https://www.openstreetmap.org/relation/3691319
+EST-0040,DSIIDC MLM Hub,industrial_estate,state_industrial_estate (DSIIDC),Delhi,WEST,85,28.69589,77.03154,0.614,site,,261665829,https://www.openstreetmap.org/way/261665829
+EST-0041,Kirti Nagar Indl Area,industrial_estate,industrial_estate,Delhi,WEST,85,28.65158,77.14715,0.249,site,,3682213,https://www.openstreetmap.org/relation/3682213
+EST-0042,Moti Nagar Industrial Area,industrial_estate,industrial_estate,Delhi,WEST,85,28.65929,77.14866,,site,,13511321474,https://www.openstreetmap.org/node/13511321474
+EST-0043,Mundka Industrial Area,industrial_estate,industrial_estate,Delhi,WEST,85,28.6851,77.03728,1.064,site,,427406079,https://www.openstreetmap.org/way/427406079
+EST-0044,Naraina Indl Area - II,industrial_estate,industrial_estate,Delhi,WEST,85,28.64429,77.14594,0.124,site,,3691012,https://www.openstreetmap.org/relation/3691012
+EST-0045,Tilak Nagar Industrial Area,industrial_estate,industrial_estate,Delhi,WEST,85,28.64167,77.10479,,site,,2708379243,https://www.openstreetmap.org/node/2708379243
+EST-0046,Udyog Vihar,industrial_estate,industrial_estate,Delhi,WEST,85,28.68221,77.08845,0.404,site,,3893714,https://www.openstreetmap.org/relation/3893714
+EST-0047,Kakoda Industrial Estate - Phase 2,industrial_estate,industrial_estate,Goa,KUSHAVATI,793,15.23811,74.12618,,site,,13157300364,https://www.openstreetmap.org/node/13157300364
+EST-0048,Kakoda Industrial Estate - Phase I,industrial_estate,industrial_estate,Goa,KUSHAVATI,793,15.24187,74.12301,,site,,13157300363,https://www.openstreetmap.org/node/13157300363
+EST-0049,Sanguem Industrial Estate,industrial_estate,industrial_estate,Goa,KUSHAVATI,793,15.21031,74.16089,,site,,13830457545,https://www.openstreetmap.org/node/13830457545
+EST-0050,Amthane Industrial Estate,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.65418,73.91777,0.305,site,,1362264304,https://www.openstreetmap.org/way/1362264304
+EST-0051,Bicholim Industrial Estate,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.58254,73.95391,,site,,13070266426,https://www.openstreetmap.org/node/13070266426
+EST-0052,Colvale Industrial Area,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.638,73.82752,,site,,11708933104,https://www.openstreetmap.org/node/11708933104
+EST-0053,Corlim Industrial Estate,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.49951,73.9338,,site,,12817142948,https://www.openstreetmap.org/node/12817142948
+EST-0054,Mapusa Industrial Estate,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.59815,73.81199,,site,,10746644540,https://www.openstreetmap.org/node/10746644540
+EST-0055,Pilerne Industrial Estate,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.5293,73.79609,,site,,10733397954,https://www.openstreetmap.org/node/10733397954
+EST-0056,Tivim Industrial Estate,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.61306,73.82556,,site,,12401340524,https://www.openstreetmap.org/node/12401340524
+EST-0057,Tuem Industrial Estate,industrial_estate,industrial_estate,Goa,NORTH GOA,551,15.68699,73.793,,site,,10770513613,https://www.openstreetmap.org/node/10770513613
+EST-0058,Betora Industrial Estate,industrial_estate,industrial_estate,Goa,SOUTH GOA,552,15.388,74.02985,,site,,13146469118,https://www.openstreetmap.org/node/13146469118
+EST-0059,Kundai Industrial Estate,industrial_estate,industrial_estate,Goa,SOUTH GOA,552,15.46915,73.97163,,site,,11007832269,https://www.openstreetmap.org/node/11007832269
+EST-0060,Madkai Industrial Estate,industrial_estate,industrial_estate,Goa,SOUTH GOA,552,15.41883,73.95111,,site,,11007901225,https://www.openstreetmap.org/node/11007901225
+EST-0061,Murgaon Industrial Estate,industrial_estate,industrial_estate,Goa,SOUTH GOA,552,15.39291,73.84025,,site,,14103600474,https://www.openstreetmap.org/node/14103600474
+EST-0062,Verna Industrial Estate,industrial_estate,industrial_estate,Goa,SOUTH GOA,552,15.36812,73.94208,,site,,9057648975,https://www.openstreetmap.org/node/9057648975
+EST-0063,Kathwada GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,AHMADABAD,438,23.03273,72.68296,2.218,site,,244328439,https://www.openstreetmap.org/way/244328439
+EST-0064,Kerala GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,AHMADABAD,438,22.77133,72.333,2.209,site,,542943278,https://www.openstreetmap.org/way/542943278
+EST-0065,Naroda GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,AHMADABAD,438,23.09257,72.6718,2.952,site,,321003782,https://www.openstreetmap.org/way/321003782
+EST-0066,Odhav industrial estate,industrial_estate,industrial_estate,Gujarat,AHMADABAD,438,23.01846,72.65777,0.57,site,,321003780,https://www.openstreetmap.org/way/321003780
+EST-0067,Vatva Gidc,industrial_estate,state_industrial_estate (GIDC),Gujarat,AHMADABAD,438,22.95632,72.63699,1.699,site,,321003779,https://www.openstreetmap.org/way/321003779
+EST-0068,Dahej Special Economic Zone,industrial_estate,sez,Gujarat,BHARUCH,442,21.70585,72.59922,1.724,site,,143289510,https://www.openstreetmap.org/way/143289510
+EST-0069,Palej GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,BHARUCH,442,21.92329,73.08635,1.202,site,,321580588,https://www.openstreetmap.org/way/321580588
+EST-0070,Bhat GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,GANDHINAGAR,446,23.09718,72.62426,0.436,site,,327226542,https://www.openstreetmap.org/way/327226542
+EST-0071,Kandla Special Economic Zone,industrial_estate,sez,Gujarat,KACHCHH,449,23.03418,70.12368,2.576,site,,140745492,https://www.openstreetmap.org/way/140745492
+EST-0072,Bamanbore GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,RAJKOT,457,22.40174,71.02481,,site,,8039800612,https://www.openstreetmap.org/node/8039800612
+EST-0073,Kuvadava GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,RAJKOT,457,22.36825,70.96117,0.575,site,,491535037,https://www.openstreetmap.org/way/491535037
+EST-0074,Maruti industrial estate,industrial_estate,industrial_estate,Gujarat,RAJKOT,457,22.26367,70.82537,0.072,site,,444353300,https://www.openstreetmap.org/way/444353300
+EST-0075,Metoda GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,RAJKOT,457,22.23844,70.67927,4.543,site,,984366223,https://www.openstreetmap.org/way/984366223
+EST-0076,Sahjand Industrial Area,industrial_estate,industrial_estate,Gujarat,RAJKOT,457,22.26264,70.82952,0.082,site,,444303164,https://www.openstreetmap.org/way/444303164
+EST-0077,Krishna Park Industrial Estate,industrial_estate,industrial_estate,Gujarat,SURAT,459,21.33338,72.89621,0.068,site,,582543949,https://www.openstreetmap.org/way/582543949
+EST-0078,Nexus Industrial Park,industrial_estate,industrial_estate,Gujarat,VADODARA,461,22.41706,73.30861,0.061,site,,909506225,https://www.openstreetmap.org/way/909506225
+EST-0079,Savli GIDC Manjusar,industrial_estate,state_industrial_estate (GIDC),Gujarat,VADODARA,461,22.43795,73.21176,6.669,site,,446231590,https://www.openstreetmap.org/way/446231590
+EST-0080,Waghoda GIDC,industrial_estate,state_industrial_estate (GIDC),Gujarat,VADODARA,461,22.2957,73.38243,3.411,site,,129641491,https://www.openstreetmap.org/way/129641491
+EST-0081,Gurukul Industrial Area,industrial_estate,industrial_estate,Haryana,FARIDABAD,60,28.47787,77.29858,0.288,site,,915216728,https://www.openstreetmap.org/way/915216728
+EST-0082,Electronic Hardware and Technology Park,industrial_estate,industrial_estate,Haryana,GURUGRAM,62,28.43241,77.01034,0.283,site,,3596105,https://www.openstreetmap.org/relation/3596105
+EST-0083,Industrial Modern Township Manesar,industrial_estate,industrial_model_township,Haryana,GURUGRAM,62,28.36719,76.92067,,site,,3159115964,https://www.openstreetmap.org/node/3159115964
+EST-0084,Udyog Vihar Phase IV,industrial_estate,industrial_estate,Haryana,GURUGRAM,62,28.50024,77.08074,,site,,325428980,https://www.openstreetmap.org/node/325428980
+EST-0085,Udyog Vihar Phase V,industrial_estate,industrial_estate,Haryana,GURUGRAM,62,28.50482,77.08397,,site,,325428704,https://www.openstreetmap.org/node/325428704
+EST-0086,Udyog Vihar Phase VI,industrial_estate,industrial_estate,Haryana,GURUGRAM,62,28.50702,77.08569,,site,,3915732288,https://www.openstreetmap.org/node/3915732288
+EST-0087,"Modern Industrial Estate, Part-A",industrial_estate,industrial_estate,Haryana,JHAJJAR,64,28.69274,76.95548,1.005,site,,269435883,https://www.openstreetmap.org/way/269435883
+EST-0088,"Modern Industrial Estate, Part-B",industrial_estate,industrial_estate,Haryana,JHAJJAR,64,28.68298,76.95253,1.033,site,,269435884,https://www.openstreetmap.org/way/269435884
+EST-0089,IMT Kharkhoda,industrial_estate,industrial_model_township,Haryana,SONIPAT,75,28.83124,76.93237,9.602,site,,1364436963,https://www.openstreetmap.org/way/1364436963
+EST-0090,Kundli Industrial Area,industrial_estate,industrial_estate,Haryana,SONIPAT,75,28.87385,77.13204,,site,,1634299166,https://www.openstreetmap.org/node/1634299166
+EST-0091,Rai Industrial Area,industrial_estate,industrial_estate,Haryana,SONIPAT,75,28.92968,77.08992,2.958,site,,93076075,https://www.openstreetmap.org/way/93076075
+EST-0092,gwalthai industrial area,industrial_estate,industrial_estate,Himachal Pradesh,BILASPUR,15,31.40362,76.4115,0.321,site,,32552695,https://www.openstreetmap.org/way/32552695
+EST-0093,Kathua Industrial Area,industrial_estate,industrial_estate,Jammu and Kashmir,KATHUA,7,32.38775,75.55009,1.109,site,,126606860,https://www.openstreetmap.org/way/126606860
+EST-0094,Industrial Estate Baghe Ali Mardan Khan,industrial_estate,industrial_estate,Jammu and Kashmir,SRINAGAR,13,34.12013,74.80888,0.065,site,,1197645070,https://www.openstreetmap.org/way/1197645070
+EST-0095,SICOP Industrial Area Udhampur,industrial_estate,industrial_estate,Jammu and Kashmir,UDHAMPUR,14,32.88955,75.1218,0.546,site,,895648327,https://www.openstreetmap.org/way/895648327
+EST-0096,Angol Industrial Estate,industrial_estate,industrial_estate,Karnataka,Belagavi,527,15.82137,74.4929,,site,,4461199945,https://www.openstreetmap.org/node/4461199945
+EST-0097,Udayambag Industrial Area,industrial_estate,industrial_estate,Karnataka,Belagavi,527,15.81541,74.49054,,site,,4461199947,https://www.openstreetmap.org/node/4461199947
+EST-0098,Avverahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Rural),526,13.19598,77.25579,5.4,site,,1189431292,https://www.openstreetmap.org/way/1189431292
+EST-0099,Devanahalli General Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Rural),526,13.30643,77.60755,13.628,site,KIADB,1453078599,https://www.openstreetmap.org/way/1453078599
+EST-0100,Hoskote Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Rural),526,13.1188,77.82777,2.042,site,,155430908,https://www.openstreetmap.org/way/155430908
+EST-0101,Machanahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Rural),526,13.17753,77.26058,2.127,site,KIADB,1513408785,https://www.openstreetmap.org/way/1513408785
+EST-0102,Obalapura Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Rural),526,13.23958,77.31711,3.613,site,NHAI,1120159922,https://www.openstreetmap.org/way/1120159922
+EST-0103,Obedanahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Rural),526,13.27383,77.57624,1.774,site,KIADB,852706615,https://www.openstreetmap.org/way/852706615
+EST-0104,Somapura Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Rural),526,13.22552,77.26522,6.27,site,,344734396,https://www.openstreetmap.org/way/344734396
+EST-0105,Sumadhura Logistics Park,industrial_estate,logistics_park,Karnataka,Bengaluru (Rural),526,13.14381,77.86986,0.333,site,,1342636361,https://www.openstreetmap.org/way/1342636361
+EST-0106,Attibele Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.78129,77.74223,1.015,site,KIADB,1119637972,https://www.openstreetmap.org/way/1119637972
+EST-0107,Bengaluru Aerospace Park,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,13.18108,77.72389,3.639,site,KIADB,172937213,https://www.openstreetmap.org/way/172937213
+EST-0108,Bommasandra Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.79955,77.66003,7.894,site,KIADB,15546654,https://www.openstreetmap.org/relation/15546654
+EST-0109,Deepanjali Nagar Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.94989,77.53224,0.075,site,,55684597,https://www.openstreetmap.org/way/55684597
+EST-0110,Devasandra Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.99783,77.69208,0.056,site,,159853852,https://www.openstreetmap.org/way/159853852
+EST-0111,Doddanna Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,13.00351,77.51161,0.42,site,,1123272072,https://www.openstreetmap.org/way/1123272072
+EST-0112,ITI Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.9964,77.69831,0.133,site,,45267542,https://www.openstreetmap.org/way/45267542
+EST-0113,Iggalur Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.78117,77.70147,0.17,site,KIADB,1119637971,https://www.openstreetmap.org/way/1119637971
+EST-0114,Jigani Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.77655,77.63522,3.778,site,KIADB,103293010,https://www.openstreetmap.org/way/103293010
+EST-0115,KIADB Hardware Park,industrial_estate,state_industrial_estate (KIADB),Karnataka,Bengaluru (Urban),525,13.15342,77.69323,2.622,site,KIADB,1279894907,https://www.openstreetmap.org/way/1279894907
+EST-0116,Kadugodi Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.99075,77.74676,0.279,site,,144993349,https://www.openstreetmap.org/way/144993349
+EST-0117,Kumbalagodu Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.87171,77.44324,0.613,site,,124785869,https://www.openstreetmap.org/way/124785869
+EST-0118,LOGOS Logistics Park,industrial_estate,logistics_park,Karnataka,Bengaluru (Urban),525,13.16494,77.70248,0.12,site,,1065507090,https://www.openstreetmap.org/way/1065507090
+EST-0119,Machohalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.98803,77.45423,0.414,site,,513532048,https://www.openstreetmap.org/way/513532048
+EST-0120,NGEF Ancilliary Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.991,77.7051,0.066,site,,122403373,https://www.openstreetmap.org/way/122403373
+EST-0121,Peenya Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,13.01594,77.50455,6.395,site,,17570284,https://www.openstreetmap.org/relation/17570284
+EST-0122,Rajajinagar Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.97898,77.55082,0.138,site,,58516968,https://www.openstreetmap.org/way/58516968
+EST-0123,Sadaramangala Industrial Area,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.99222,77.736,0.819,site,,179321523,https://www.openstreetmap.org/way/179321523
+EST-0124,Shankarappa Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.99045,77.50947,0.17,site,,1123272059,https://www.openstreetmap.org/way/1123272059
+EST-0125,Veerasandra Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.84189,77.68068,0.394,site,,38754602,https://www.openstreetmap.org/way/38754602
+EST-0126,Yelahanka Industrial Estate,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,13.10566,77.57972,0.126,site,,82432589,https://www.openstreetmap.org/way/82432589
+EST-0127,Yerappa Industrial Layout,industrial_estate,industrial_estate,Karnataka,Bengaluru (Urban),525,12.97678,77.43995,0.612,site,,513532059,https://www.openstreetmap.org/way/513532059
+EST-0128,Basavakalyan Industrial Area,industrial_estate,industrial_estate,Karnataka,Bidar,529,17.82497,76.93788,0.391,site,KIADB,1359549727,https://www.openstreetmap.org/way/1359549727
+EST-0129,Humnabad Industrial Area,industrial_estate,industrial_estate,Karnataka,Bidar,529,17.76343,77.09511,2.124,site,KIADB,1152509602,https://www.openstreetmap.org/way/1152509602
+EST-0130,Kolhar Industrial Area,industrial_estate,industrial_estate,Karnataka,Bidar,529,17.91939,77.45878,6.07,site,KIADB,18699828,https://www.openstreetmap.org/relation/18699828
+EST-0131,Naubad Industrial Area,industrial_estate,industrial_estate,Karnataka,Bidar,529,17.92915,77.48139,0.571,site,KIADB,283153016,https://www.openstreetmap.org/way/283153016
+EST-0132,Badanaguppe Kellamballi Industrial Area Phase 2,industrial_estate,industrial_estate,Karnataka,Chamarajanagara,531,11.98225,76.90289,2.19,site,,1427239849,https://www.openstreetmap.org/way/1427239849
+EST-0133,Badanguppe Kellamballi Industrial Area,industrial_estate,industrial_estate,Karnataka,Chamarajanagara,531,11.98622,76.8886,5.385,site,,1364679524,https://www.openstreetmap.org/way/1364679524
+EST-0134,Bagepalli Industrial Area Phase 2,industrial_estate,industrial_estate,Karnataka,Chikkaballapura,630,13.80271,77.76101,1.751,site,,1490035727,https://www.openstreetmap.org/way/1490035727
+EST-0135,Chikkaballapura Industrial Area,industrial_estate,industrial_estate,Karnataka,Chikkaballapura,630,13.40898,77.72909,0.587,site,,158901424,https://www.openstreetmap.org/way/158901424
+EST-0136,Chinthamani Industrial Area,industrial_estate,industrial_estate,Karnataka,Chikkaballapura,630,13.43985,78.09457,3.992,site,KIADB,1596629015,https://www.openstreetmap.org/way/1596629015
+EST-0137,Jangamakote Industrial Area,industrial_estate,industrial_estate,Karnataka,Chikkaballapura,630,13.2994,77.87725,3.265,site,KIADB,1596670154,https://www.openstreetmap.org/way/1596670154
+EST-0138,Kaivara–Masthenahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Chikkaballapura,630,13.32022,77.94671,2.522,site,KIADB,1596670913,https://www.openstreetmap.org/way/1596670913
+EST-0139,Kudumalakunte Industrial Estate,industrial_estate,industrial_estate,Karnataka,Chikkaballapura,630,13.70494,77.50724,2.92,site,,1151998220,https://www.openstreetmap.org/way/1151998220
+EST-0140,Masthenahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Chikkaballapura,630,13.33599,77.96257,4.058,site,KIADB,1306340311,https://www.openstreetmap.org/way/1306340311
+EST-0141,Baikampady Industrial Area,industrial_estate,industrial_estate,Karnataka,Dakshina Kannada,534,12.94866,74.82067,3.136,site,,130514071,https://www.openstreetmap.org/way/130514071
+EST-0142,Yeyyadi Industrial Area,industrial_estate,industrial_estate,Karnataka,Dakshina Kannada,534,12.89535,74.86092,0.085,site,,321397522,https://www.openstreetmap.org/way/321397522
+EST-0143,Davanagere Industrial Estate,industrial_estate,industrial_estate,Karnataka,Davanagere,535,14.42455,75.93705,,site,,2461949484,https://www.openstreetmap.org/node/2461949484
+EST-0144,Belur Industrial Area,industrial_estate,industrial_estate,Karnataka,Dharwad,536,15.50659,74.91557,5.525,site,,403480272,https://www.openstreetmap.org/way/403480272
+EST-0145,Gamanagatti Special Economic Zone,industrial_estate,sez,Karnataka,Dharwad,536,15.37555,75.04828,1.907,site,,387873890,https://www.openstreetmap.org/way/387873890
+EST-0146,Kotur-Belur Industrial Area,industrial_estate,industrial_estate,Karnataka,Dharwad,536,15.51753,74.90302,2.432,site,,1244970774,https://www.openstreetmap.org/way/1244970774
+EST-0147,Rayapur Industrial Area,industrial_estate,industrial_estate,Karnataka,Dharwad,536,15.41821,75.06263,0.308,site,,924326913,https://www.openstreetmap.org/way/924326913
+EST-0148,Sattur Industrial Area,industrial_estate,industrial_estate,Karnataka,Dharwad,536,15.41997,75.04348,0.176,site,,386958332,https://www.openstreetmap.org/way/386958332
+EST-0149,Tarihal Industrial Area,industrial_estate,industrial_estate,Karnataka,Dharwad,536,15.35997,75.04663,1.333,site,,162176616,https://www.openstreetmap.org/way/162176616
+EST-0150,Gadag Industrial Layout,industrial_estate,industrial_estate,Karnataka,Gadag,537,15.42328,75.60383,0.123,site,,133027798,https://www.openstreetmap.org/way/133027798
+EST-0151,Doothnur Kaval Industrial Area,industrial_estate,industrial_estate,Karnataka,Hassan,539,12.9968,76.2872,0.813,site,,1512791531,https://www.openstreetmap.org/way/1512791531
+EST-0152,Hassan Industrial Area,industrial_estate,industrial_estate,Karnataka,Hassan,539,12.96991,76.11484,,site,,3810814958,https://www.openstreetmap.org/node/3810814958
+EST-0153,Katihalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Hassan,539,13.01043,76.12733,,site,,3820477268,https://www.openstreetmap.org/node/3820477268
+EST-0154,Raj Granite Industrial Area,industrial_estate,industrial_estate,Karnataka,Hassan,539,12.96814,76.11247,,site,,7156691371,https://www.openstreetmap.org/node/7156691371
+EST-0155,AllCargo Logistics Park,industrial_estate,logistics_park,Karnataka,Kolara,542,12.99076,77.87975,0.295,site,,1077022615,https://www.openstreetmap.org/way/1077022615
+EST-0156,Bavanahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Kolara,542,13.07339,77.96748,2.732,site,KIADB,1596637441,https://www.openstreetmap.org/way/1596637441
+EST-0157,Jakkasandra Industrial Area Phase II,industrial_estate,industrial_estate,Karnataka,Kolara,542,13.08709,77.98109,1.598,site,KIADB,1344744601,https://www.openstreetmap.org/way/1344744601
+EST-0158,Malur Industrial Area,industrial_estate,industrial_estate,Karnataka,Kolara,542,12.97993,77.91842,3.296,site,KIADB,1076391762,https://www.openstreetmap.org/way/1076391762
+EST-0159,Narasapura Industrial Area,industrial_estate,industrial_estate,Karnataka,Kolara,542,13.10512,77.98469,3.699,site,KIADB,1076391763,https://www.openstreetmap.org/way/1076391763
+EST-0160,Tamaka Industrial Area,industrial_estate,industrial_estate,Karnataka,Kolara,542,13.12776,78.15897,0.5,site,,249319878,https://www.openstreetmap.org/way/249319878
+EST-0161,Vemagal Industrial Area Phase 1,industrial_estate,industrial_estate,Karnataka,Kolara,542,13.20423,77.99072,0.258,site,,1418138120,https://www.openstreetmap.org/way/1418138120
+EST-0162,Favorich Mega Food Park and Industrial Park,industrial_estate,industrial_estate,Karnataka,Mandya,544,12.57357,76.56242,1.124,site,,1569164524,https://www.openstreetmap.org/way/1569164524
+EST-0163,Somanahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Mandya,544,12.61823,77.07356,0.758,site,,971722850,https://www.openstreetmap.org/way/971722850
+EST-0164,Metagalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Mysuru,545,12.36023,76.63395,,site,,3631848708,https://www.openstreetmap.org/node/3631848708
+EST-0165,Bidadi Industrial Area,industrial_estate,industrial_estate,Karnataka,Ramanagara,631,12.78063,77.41642,4.24,site,,124778550,https://www.openstreetmap.org/way/124778550
+EST-0166,Harohalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Ramanagara,631,12.65872,77.43051,13.233,site,KIADB,1280770017,https://www.openstreetmap.org/way/1280770017
+EST-0167,Harohalli Industrial Area Phase 1 and 2,industrial_estate,industrial_estate,Karnataka,Ramanagara,631,12.68316,77.44829,5.487,site,KIADB,441681109,https://www.openstreetmap.org/way/441681109
+EST-0168,Harohalli Industrial Area Phase 3,industrial_estate,industrial_estate,Karnataka,Ramanagara,631,12.65872,77.43051,3.908,site,KIADB,1280770018,https://www.openstreetmap.org/way/1280770018
+EST-0169,Harohalli Industrial Area Phase 4,industrial_estate,industrial_estate,Karnataka,Ramanagara,631,12.63001,77.42473,3.838,site,KIADB,1186484759,https://www.openstreetmap.org/way/1186484759
+EST-0170,Kiadb Auto Complex,industrial_estate,state_industrial_estate (KIADB),Karnataka,Shivamogga,547,13.94093,75.55633,,site,,3641078073,https://www.openstreetmap.org/node/3641078073
+EST-0171,Machenahalli Industrial Area,industrial_estate,industrial_estate,Karnataka,Shivamogga,547,13.87452,75.6464,2.803,site,,1022328786,https://www.openstreetmap.org/way/1022328786
+EST-0172,Karnataka Food Processing SEZ,industrial_estate,sez,Karnataka,Tumakuru,548,13.46226,77.05027,1.016,site,,330191221,https://www.openstreetmap.org/way/330191221
+EST-0173,Kunigal Industrial Area,industrial_estate,industrial_estate,Karnataka,Tumakuru,548,13.03609,77.07886,0.764,site,,244435739,https://www.openstreetmap.org/way/244435739
+EST-0174,Sira Industrial Area,industrial_estate,industrial_estate,Karnataka,Tumakuru,548,13.71432,76.8963,2.792,site,,1280644973,https://www.openstreetmap.org/way/1280644973
+EST-0175,Vasantha Narasapura Industrial Area,industrial_estate,industrial_estate,Karnataka,Tumakuru,548,13.48517,77.03645,13.655,site,,15628119,https://www.openstreetmap.org/relation/15628119
+EST-0176,Nandikur Industrial Area,industrial_estate,industrial_estate,Karnataka,Udupi,549,13.14975,74.80687,0.294,site,,413059553,https://www.openstreetmap.org/way/413059553
+EST-0177,Mahalbhagyat Industrial Area,industrial_estate,industrial_estate,Karnataka,Vijayapura,530,16.85551,75.753,2.506,site,,1150213802,https://www.openstreetmap.org/way/1150213802
+EST-0178,KSIDC Mega Food Park,industrial_estate,industrial_estate,Kerala,Alappuzha,554,9.74837,76.36185,0.261,site,,980418754,https://www.openstreetmap.org/way/980418754
+EST-0179,Cochin Special Economic Zone,industrial_estate,sez,Kerala,Ernakulam,555,10.0043,76.34287,0.404,site,,133756697,https://www.openstreetmap.org/way/133756697
+EST-0180,Kinfra Small Industries Park,industrial_estate,state_industrial_estate (KINFRA),Kerala,Ernakulam,555,10.01109,76.52871,0.281,site,,232738638,https://www.openstreetmap.org/way/232738638
+EST-0181,Kerala State Industrial Development Corporation Industrial Growth Centre,industrial_estate,industrial_estate,Kerala,Kannur,557,11.82674,75.61242,1.089,site,,402322152,https://www.openstreetmap.org/way/402322152
+EST-0182,Rubco Industrial Complex,industrial_estate,industrial_estate,Kerala,Kannur,557,11.82625,75.60892,0.053,site,,402323276,https://www.openstreetmap.org/way/402323276
+EST-0183,Ettumanoor Industrial Estate,industrial_estate,industrial_estate,Kerala,Kottayam,560,9.67736,76.54894,0.139,site,,1497466038,https://www.openstreetmap.org/way/1497466038
+EST-0184,KINFRA Industrial Park Kunnamthanam,industrial_estate,state_industrial_estate (KINFRA),Kerala,Pathanamthitta,564,9.43339,76.59744,0.139,site,,1089597269,https://www.openstreetmap.org/way/1089597269
+EST-0185,Kinfra International Apparel Parks,industrial_estate,state_industrial_estate (KINFRA),Kerala,Thiruvananthapuram,565,8.55374,76.85944,0.428,site,,315265626,https://www.openstreetmap.org/way/315265626
+EST-0186,Manvila Industrial Estate,industrial_estate,industrial_estate,Kerala,Thiruvananthapuram,565,8.54533,76.89255,0.101,site,,1133998389,https://www.openstreetmap.org/way/1133998389
+EST-0187,Pappanamcode Industrial Estate,industrial_estate,industrial_estate,Kerala,Thiruvananthapuram,565,8.47223,76.99017,,site,,10937153368,https://www.openstreetmap.org/node/10937153368
+EST-0188,Kinfra Small Industries Promotion Park,industrial_estate,state_industrial_estate (KINFRA),Kerala,Thrissur,566,10.27197,76.35544,0.131,site,,776791470,https://www.openstreetmap.org/way/776791470
+EST-0189,KINFRA Industryal Park,industrial_estate,state_industrial_estate (KINFRA),Kerala,Wayanad,567,11.58601,76.06359,0.194,site,,956349953,https://www.openstreetmap.org/way/956349953
+EST-0190,pologround Industrial Area,industrial_estate,industrial_estate,Madhya Pradesh,INDORE,410,22.73922,75.85532,0.515,site,,192315765,https://www.openstreetmap.org/way/192315765
+EST-0191,"Food Park, Pipariya",industrial_estate,industrial_estate,Madhya Pradesh,NARMADAPURAM,409,22.72275,78.35997,0.162,site,,1240135663,https://www.openstreetmap.org/way/1240135663
+EST-0192,Mohasa Babai Industrial Area,industrial_estate,industrial_estate,Madhya Pradesh,NARMADAPURAM,409,22.76705,77.83229,6.046,site,,891784469,https://www.openstreetmap.org/way/891784469
+EST-0193,MIDC Kopargaon,industrial_estate,state_industrial_estate (MIDC),Maharashtra,AHILYANAGAR,466,19.8948,74.49562,0.438,site,,659158655,https://www.openstreetmap.org/way/659158655
+EST-0194,Rahuri MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,AHILYANAGAR,466,19.43219,74.61316,0.127,site,,21018932,https://www.openstreetmap.org/relation/21018932
+EST-0195,Supa-Parner Industial Area,industrial_estate,industrial_estate,Maharashtra,AHILYANAGAR,466,18.92115,74.5049,4.965,site,,1271900600,https://www.openstreetmap.org/way/1271900600
+EST-0196,Akola MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,AKOLA,467,20.67306,77.06118,7.849,site,,146363745,https://www.openstreetmap.org/way/146363745
+EST-0197,Akola MIDC PHASE -3 & 4,industrial_estate,state_industrial_estate (MIDC),Maharashtra,AKOLA,467,20.68986,77.06545,,site,,5246693492,https://www.openstreetmap.org/node/5246693492
+EST-0198,Akola MIDC Phase 2,industrial_estate,state_industrial_estate (MIDC),Maharashtra,AKOLA,467,20.67676,77.01124,,site,,5246696290,https://www.openstreetmap.org/node/5246696290
+EST-0199,Amravati MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,AMRAVATI,468,20.88688,77.76124,,site,,4905417739,https://www.openstreetmap.org/node/4905417739
+EST-0200,MIDC Khutala,industrial_estate,state_industrial_estate (MIDC),Maharashtra,CHANDRAPUR,473,19.9778,79.23634,1.901,site,,494582094,https://www.openstreetmap.org/way/494582094
+EST-0201,Chikalthana MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,CHHATRAPATI SAMBHAJI NAGAR,469,19.88402,75.38056,,site,,4496621807,https://www.openstreetmap.org/node/4496621807
+EST-0202,Railway Station MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,CHHATRAPATI SAMBHAJI NAGAR,469,19.85692,75.31725,,site,,4496614371,https://www.openstreetmap.org/node/4496614371
+EST-0203,Shendra MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,CHHATRAPATI SAMBHAJI NAGAR,469,19.8769,75.49279,,site,,3243301573,https://www.openstreetmap.org/node/3243301573
+EST-0204,Waluj MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,CHHATRAPATI SAMBHAJI NAGAR,469,19.84358,75.22236,,site,,4496621189,https://www.openstreetmap.org/node/4496621189
+EST-0205,MIDC Hingoli,industrial_estate,state_industrial_estate (MIDC),Maharashtra,HINGOLI,477,19.68627,77.10218,2.107,site,,1041873861,https://www.openstreetmap.org/way/1041873861
+EST-0206,Purna Textile Park,industrial_estate,industrial_estate,Maharashtra,HINGOLI,477,19.33854,77.07819,0.4,site,,1041888134,https://www.openstreetmap.org/way/1041888134
+EST-0207,MIDC - Jalgaon,industrial_estate,state_industrial_estate (MIDC),Maharashtra,JALGAON,478,20.98599,75.59288,5.59,site,,96700478,https://www.openstreetmap.org/way/96700478
+EST-0208,Gokul Shirgaon Five Star MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,KOLHAPUR,480,16.62107,74.35015,13.636,site,,431382414,https://www.openstreetmap.org/way/431382414
+EST-0209,Gokul-Shirgaon Industrial Area,industrial_estate,industrial_estate,Maharashtra,KOLHAPUR,480,16.64355,74.29089,,site,,9885674297,https://www.openstreetmap.org/node/9885674297
+EST-0210,Ansa Industrial Estate,industrial_estate,industrial_estate,Maharashtra,MUMBAI SUBURBAN,483,19.10958,72.8886,0.055,site,,1127716255,https://www.openstreetmap.org/way/1127716255
+EST-0211,Bhandup Industrial Area,industrial_estate,industrial_estate,Maharashtra,MUMBAI SUBURBAN,483,19.15433,72.9394,,site,,245676679,https://www.openstreetmap.org/node/245676679
+EST-0212,Laxmi Industrial Estate,industrial_estate,industrial_estate,Maharashtra,MUMBAI SUBURBAN,483,19.13553,72.82943,0.08,site,,151843874,https://www.openstreetmap.org/way/151843874
+EST-0213,Mittal Industrial Estate,industrial_estate,industrial_estate,Maharashtra,MUMBAI SUBURBAN,483,19.10506,72.88188,0.103,site,,1122124237,https://www.openstreetmap.org/way/1122124237
+EST-0214,Ram Raheem Udyog Nagar,industrial_estate,industrial_estate,Maharashtra,MUMBAI SUBURBAN,483,19.16183,72.93646,,site,,10308354751,https://www.openstreetmap.org/node/10308354751
+EST-0215,Udyog Nagar,industrial_estate,industrial_estate,Maharashtra,MUMBAI SUBURBAN,483,19.17,72.846,,site,,245678295,https://www.openstreetmap.org/node/245678295
+EST-0216,Mihan Multi-Modal Logistic Park (MMLP),industrial_estate,logistics_park,Maharashtra,NAGPUR,484,21.0617,79.04601,0.431,site,,591915290,https://www.openstreetmap.org/way/591915290
+EST-0217,"Orange City Logistics Park, Nagpur",industrial_estate,logistics_park,Maharashtra,NAGPUR,484,21.02441,78.99727,0.246,site,,771415005,https://www.openstreetmap.org/way/771415005
+EST-0218,Savner MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,NAGPUR,484,21.40615,78.86588,0.234,site,,1412712358,https://www.openstreetmap.org/way/1412712358
+EST-0219,Musalgaon Industrial Area,industrial_estate,industrial_estate,Maharashtra,NASHIK,487,19.84424,74.04635,,site,,5705969374,https://www.openstreetmap.org/node/5705969374
+EST-0220,Amgaon Industry Area,industrial_estate,industrial_estate,Maharashtra,PALGHAR,665,20.19146,72.88647,0.139,site,,298757742,https://www.openstreetmap.org/way/298757742
+EST-0221,MIDC Salwad,industrial_estate,state_industrial_estate (MIDC),Maharashtra,PALGHAR,665,19.79597,72.73759,,site,,13986672416,https://www.openstreetmap.org/node/13986672416
+EST-0222,Udhyog Nagar,industrial_estate,industrial_estate,Maharashtra,PALGHAR,665,19.68032,72.76967,0.507,site,,582189900,https://www.openstreetmap.org/way/582189900
+EST-0223,Gultekdi Industrial Estate,industrial_estate,industrial_estate,Maharashtra,PUNE,490,18.49576,73.86781,0.056,site,,263825712,https://www.openstreetmap.org/way/263825712
+EST-0224,Hadapsar Industrial Estate,industrial_estate,industrial_estate,Maharashtra,PUNE,490,18.50989,73.91602,1.031,site,,106496515,https://www.openstreetmap.org/way/106496515
+EST-0225,IndoSpace Industrial Park Ranjangaon,industrial_estate,industrial_estate,Maharashtra,PUNE,490,18.77155,74.26674,0.742,site,,1358333555,https://www.openstreetmap.org/way/1358333555
+EST-0226,Kandali MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,PUNE,490,19.15355,74.04307,0.124,site,,1166179927,https://www.openstreetmap.org/way/1166179927
+EST-0227,MIDC Bhosari,industrial_estate,state_industrial_estate (MIDC),Maharashtra,PUNE,490,18.63526,73.8334,2.915,site,,502438540,https://www.openstreetmap.org/way/502438540
+EST-0228,Ramtekdi Industrial Estate,industrial_estate,industrial_estate,Maharashtra,PUNE,490,18.49624,73.91899,0.847,site,,292770490,https://www.openstreetmap.org/way/292770490
+EST-0229,Shikrapur-Sanaswadi Industrial Area,industrial_estate,industrial_estate,Maharashtra,PUNE,490,18.68035,74.11233,2.571,site,,907036649,https://www.openstreetmap.org/way/907036649
+EST-0230,chakan industrial area,industrial_estate,industrial_estate,Maharashtra,PUNE,490,18.76812,73.77298,0.065,site,,1474061074,https://www.openstreetmap.org/way/1474061074
+EST-0231,MIDC Mahad,industrial_estate,state_industrial_estate (MIDC),Maharashtra,RAIGAD,491,18.10474,73.4851,,site,,9163993353,https://www.openstreetmap.org/node/9163993353
+EST-0232,MIDC Taloja,industrial_estate,state_industrial_estate (MIDC),Maharashtra,RAIGAD,491,19.06149,73.11614,,site,,968909519,https://www.openstreetmap.org/node/968909519
+EST-0233,Maharashtra Industrial Development Centre - MIDC Taloja,industrial_estate,state_industrial_estate (MIDC),Maharashtra,RAIGAD,491,19.07408,73.13778,8.334,site,,83276626,https://www.openstreetmap.org/way/83276626
+EST-0234,Mulgaon Industrial Area,industrial_estate,industrial_estate,Maharashtra,RAIGAD,491,18.79818,73.33378,0.057,site,,1007651954,https://www.openstreetmap.org/way/1007651954
+EST-0235,Navi Mumbai Special Economic Zone,industrial_estate,sez,Maharashtra,RAIGAD,491,18.9771,73.02031,0.824,site,,564262138,https://www.openstreetmap.org/way/564262138
+EST-0236,Vile Bhagad MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,RAIGAD,491,18.38579,73.34102,,site,,913492420,https://www.openstreetmap.org/node/913492420
+EST-0237,Lucky Lark Textile Park,industrial_estate,industrial_estate,Maharashtra,SANGLI,493,17.31933,74.53835,0.061,site,,1202242473,https://www.openstreetmap.org/way/1202242473
+EST-0238,Kudal MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,SINDHUDURG,495,15.99338,73.66463,,site,,4377008782,https://www.openstreetmap.org/node/4377008782
+EST-0239,Badlapur MIDC,industrial_estate,state_industrial_estate (MIDC),Maharashtra,THANE,497,19.15343,73.24106,0.821,site,,30799383,https://www.openstreetmap.org/way/30799383
+EST-0240,Kolshet Industrial Estate,industrial_estate,industrial_estate,Maharashtra,THANE,497,19.23039,72.99478,,site,,8639993897,https://www.openstreetmap.org/node/8639993897
+EST-0241,MIDC - Rabale,industrial_estate,state_industrial_estate (MIDC),Maharashtra,THANE,497,19.1425,73.01234,,site,,10800031332,https://www.openstreetmap.org/node/10800031332
+EST-0242,Wagle Industrial Estate,industrial_estate,industrial_estate,Maharashtra,THANE,497,19.19852,72.95098,,site,,1643429093,https://www.openstreetmap.org/node/1643429093
+EST-0243,"MIDC, Wardha",industrial_estate,state_industrial_estate (MIDC),Maharashtra,WARDHA,498,20.73513,78.63577,1.371,site,,360416790,https://www.openstreetmap.org/way/360416790
+EST-0244,Kalamb Industrial Area,industrial_estate,industrial_estate,Maharashtra,YAVATMAL,500,20.44161,78.30475,2.377,site,,988445732,https://www.openstreetmap.org/way/988445732
+EST-0245,Jagatpur Industrial Estate,industrial_estate,industrial_estate,Odisha,CUTTACK,350,20.49194,85.93083,,site,,4613939504,https://www.openstreetmap.org/node/4613939504
+EST-0246,TATA Industries Park,industrial_estate,industrial_estate,Odisha,GANJAM,354,19.31142,84.89644,11.238,site,,720201034,https://www.openstreetmap.org/way/720201034
+EST-0247,Khorda Industrial Area,industrial_estate,industrial_estate,Odisha,KHORDHA,362,20.1734,85.64322,2.725,site,,617847508,https://www.openstreetmap.org/way/617847508
+EST-0248,Thattanchavady Industrial Estate,industrial_estate,industrial_estate,Puducherry,PUDUCHERRY,600,11.94419,79.80605,0.213,site,,358851015,https://www.openstreetmap.org/way/358851015
+EST-0249,Thikariya Industrial Area,industrial_estate,industrial_estate,Rajasthan,BANSWARA,88,23.52738,74.42904,1.181,site,,566643591,https://www.openstreetmap.org/way/566643591
+EST-0250,Brij Industrial Area,industrial_estate,industrial_estate,Rajasthan,BHARATPUR,91,27.24116,77.50076,,site,,7092805769,https://www.openstreetmap.org/node/7092805769
+EST-0251,Ganganagar Industries Area,industrial_estate,industrial_estate,Rajasthan,GANGANAGAR,100,29.9298,73.87931,0.065,site,,582750711,https://www.openstreetmap.org/way/582750711
+EST-0252,Jhotwara Industrial Area,industrial_estate,industrial_estate,Rajasthan,JAIPUR,102,26.95859,75.75277,,site,,3901285110,https://www.openstreetmap.org/node/3901285110
+EST-0253,Kartarpura Industrial Area,industrial_estate,industrial_estate,Rajasthan,JAIPUR,102,26.89238,75.78762,,site,,8083441645,https://www.openstreetmap.org/node/8083441645
+EST-0254,"RIICO Industrial Area, Prahladpura",industrial_estate,state_industrial_estate (RIICO),Rajasthan,JAIPUR,102,26.73597,75.8865,,site,,8069593223,https://www.openstreetmap.org/node/8069593223
+EST-0255,Sitapura Industrial Area,industrial_estate,industrial_estate,Rajasthan,JAIPUR,102,26.77645,75.83555,0.942,site,,375273518,https://www.openstreetmap.org/way/375273518
+EST-0256,Sudershanpura Industrial Area,industrial_estate,industrial_estate,Rajasthan,JAIPUR,102,26.89634,75.79075,0.168,site,,521141400,https://www.openstreetmap.org/way/521141400
+EST-0257,Vishwakarma Industrial Area,industrial_estate,industrial_estate,Rajasthan,JAIPUR,102,26.9922,75.78406,,site,,2694234541,https://www.openstreetmap.org/node/2694234541
+EST-0258,Industrial Area Khushkhera,industrial_estate,industrial_estate,Rajasthan,KHAIRTHAL-TIJARA,770,28.12078,76.78832,3.922,site,,240313014,https://www.openstreetmap.org/way/240313014
+EST-0259,Paryavaran Industrial Area,industrial_estate,industrial_estate,Rajasthan,KOTA,109,25.18516,75.79809,0.492,site,,321025127,https://www.openstreetmap.org/way/321025127
+EST-0260,Ghiloth Industrial Area,industrial_estate,industrial_estate,Rajasthan,KOTPUTLI-BEHROR,782,28.05995,76.41121,6.343,site,,1034991059,https://www.openstreetmap.org/way/1034991059
+EST-0261,Pali Industrial Area Phase 1,industrial_estate,industrial_estate,Rajasthan,PALI,111,25.79548,73.32713,0.103,site,,139084719,https://www.openstreetmap.org/way/139084719
+EST-0262,Pali Industrial Area Phase 2,industrial_estate,industrial_estate,Rajasthan,PALI,111,25.80164,73.32396,0.356,site,,139084724,https://www.openstreetmap.org/way/139084724
+EST-0263,Madras Export Processing Zone MEPZ,industrial_estate,sez,Tamil Nadu,CHENGALPATTU,730,12.94289,80.12015,1.161,site,,23648236,https://www.openstreetmap.org/way/23648236
+EST-0264,Maraimalai Nagar Industrial Area,industrial_estate,industrial_estate,Tamil Nadu,CHENGALPATTU,730,12.78366,80.02452,,site,,9467666107,https://www.openstreetmap.org/node/9467666107
+EST-0265,Maramalai Nagar Industrial Area,industrial_estate,industrial_estate,Tamil Nadu,CHENGALPATTU,730,12.78431,80.0296,2.161,site,,840971235,https://www.openstreetmap.org/way/840971235
+EST-0266,Siruseri SIPCOT IT Park,industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,CHENGALPATTU,730,12.83169,80.22053,,site,,14366386545,https://www.openstreetmap.org/node/14366386545
+EST-0267,Ambattur Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,CHENNAI,568,13.09453,80.16915,6.904,site,,21454021,https://www.openstreetmap.org/relation/21454021
+EST-0268,Guindy Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,CHENNAI,568,13.01151,80.20924,1.277,site,,21459081,https://www.openstreetmap.org/relation/21459081
+EST-0269,Nagappa Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,CHENNAI,568,13.15487,80.1991,0.845,site,,21457150,https://www.openstreetmap.org/relation/21457150
+EST-0270,Nehru Nagar Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,CHENNAI,568,12.97473,80.24672,0.251,site,,131425306,https://www.openstreetmap.org/way/131425306
+EST-0271,Vikram Sarabhai Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,CHENNAI,568,12.98096,80.25087,,site,,1457526998,https://www.openstreetmap.org/node/1457526998
+EST-0272,Vyasarpadi Cooperative Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,CHENNAI,568,13.12173,80.25719,0.122,site,,217906525,https://www.openstreetmap.org/way/217906525
+EST-0273,SIPCOT Perundurai,industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,ERODE,573,11.23683,77.55051,9.489,site,,84620839,https://www.openstreetmap.org/way/84620839
+EST-0274,"Hi-Tech SEZ, Sriperumbudur",industrial_estate,sez,Tamil Nadu,KANCHEEPURAM,574,12.91918,79.88599,1.816,site,,1151114506,https://www.openstreetmap.org/way/1151114506
+EST-0275,Indospace Logistics Park,industrial_estate,logistics_park,Tamil Nadu,KANCHEEPURAM,574,13.02487,80.00856,0.062,site,,1200055117,https://www.openstreetmap.org/way/1200055117
+EST-0276,Oragadam Industrial Park,industrial_estate,industrial_estate,Tamil Nadu,KANCHEEPURAM,574,12.85666,79.93392,4.445,site,,202471880,https://www.openstreetmap.org/way/202471880
+EST-0277,"SIPCOT Industrial Park, Sriperumbudur",industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,KANCHEEPURAM,574,12.92722,79.91275,3.51,site,,155219391,https://www.openstreetmap.org/way/155219391
+EST-0278,"SIPCOT Industrial Park, Vallam Vadagal",industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,KANCHEEPURAM,574,12.91259,79.92183,0.902,site,,1563907065,https://www.openstreetmap.org/way/1563907065
+EST-0279,SIPCOT Irungattukottai,industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,KANCHEEPURAM,574,12.99741,80.011,6.624,site,,25670561,https://www.openstreetmap.org/way/25670561
+EST-0280,Thirumudivakkam SIDCO Industrial Estate,industrial_estate,state_industrial_estate (SIDCO),Tamil Nadu,KANCHEEPURAM,574,12.97275,80.08956,1.37,site,,175799894,https://www.openstreetmap.org/way/175799894
+EST-0281,Karur Textile Park,industrial_estate,industrial_estate,Tamil Nadu,KARUR,576,10.88691,78.00927,0.434,site,,1001532911,https://www.openstreetmap.org/way/1001532911
+EST-0282,Embassy Industrial Park,industrial_estate,industrial_estate,Tamil Nadu,KRISHNAGIRI,577,12.62746,78.0835,0.195,site,,1097419955,https://www.openstreetmap.org/way/1097419955
+EST-0283,SIPCOT Hosur Phase I Industrial Complex,industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,KRISHNAGIRI,577,12.76068,77.80072,3.515,site,,103301646,https://www.openstreetmap.org/way/103301646
+EST-0284,Vadapalanji IT SEZ,industrial_estate,sez,Tamil Nadu,MADURAI,578,9.93111,77.99873,0.692,site,,1034798587,https://www.openstreetmap.org/way/1034798587
+EST-0285,"SIPCOT - Multi Sector SEZ Park, Panapakkam",industrial_estate,sez,Tamil Nadu,RANIPET,731,12.94269,79.57502,4.21,site,,22003791,https://www.openstreetmap.org/relation/22003791
+EST-0286,Mettur Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,SALEM,584,11.80163,77.82583,0.735,site,,456753352,https://www.openstreetmap.org/way/456753352
+EST-0287,"SIDCO Industrial Estate, Marikundu",industrial_estate,state_industrial_estate (SIDCO),Tamil Nadu,THENI,588,9.96106,77.53403,0.16,site,,1573165228,https://www.openstreetmap.org/way/1573165228
+EST-0288,SIDCO Women Industrial Estate,industrial_estate,state_industrial_estate (SIDCO),Tamil Nadu,TIRUCHIRAPPALLI,591,10.77253,78.8362,1.598,site,,362346161,https://www.openstreetmap.org/way/362346161
+EST-0289,Nanguneri SEZ,industrial_estate,sez,Tamil Nadu,TIRUNELVELI,592,8.45999,77.63806,4.775,site,,403991796,https://www.openstreetmap.org/way/403991796
+EST-0290,Netaji apparel park,industrial_estate,industrial_estate,Tamil Nadu,TIRUPPUR,634,11.20553,77.32479,0.656,site,,51324459,https://www.openstreetmap.org/way/51324459
+EST-0291,Casagrand Industrial Park,industrial_estate,industrial_estate,Tamil Nadu,TIRUVALLUR,589,13.05926,80.10543,0.292,site,,102577053,https://www.openstreetmap.org/way/102577053
+EST-0292,Krishna Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,TIRUVALLUR,589,13.05101,80.15409,0.455,site,,1081262452,https://www.openstreetmap.org/way/1081262452
+EST-0293,Maccana Industrial Estate,industrial_estate,industrial_estate,Tamil Nadu,TIRUVALLUR,589,13.05894,80.13389,0.856,site,,21459258,https://www.openstreetmap.org/relation/21459258
+EST-0294,SIDCO Thirumullaivoyal,industrial_estate,state_industrial_estate (SIDCO),Tamil Nadu,TIRUVALLUR,589,13.18281,80.12155,0.782,site,,385145168,https://www.openstreetmap.org/way/385145168
+EST-0295,SIPCOT Gummidipundi,industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,TIRUVALLUR,589,13.41372,80.09958,5.255,site,,92071992,https://www.openstreetmap.org/way/92071992
+EST-0296,"SIPCOT Mamandur, Cheyyar",industrial_estate,state_industrial_estate (SIPCOT),Tamil Nadu,TIRUVANNAMALAI,593,12.72302,79.65335,0.381,site,,688989169,https://www.openstreetmap.org/way/688989169
+EST-0297,ALEAP Industrial Area,industrial_estate,industrial_estate,Telangana,MEDCHAL-MALKAJGIRI,700,17.53024,78.39789,0.127,site,,11901694,https://www.openstreetmap.org/relation/11901694
+EST-0298,IDA Jeedimetla,industrial_estate,industrial_estate,Telangana,MEDCHAL-MALKAJGIRI,700,17.52056,78.45151,4.32,site,,320004388,https://www.openstreetmap.org/way/320004388
+EST-0299,Nacharam Industrial Area,industrial_estate,industrial_estate,Telangana,MEDCHAL-MALKAJGIRI,700,17.4335,78.56642,,site,,2929579789,https://www.openstreetmap.org/node/2929579789
+EST-0300,GMR Aerospace & Industrial Park,industrial_estate,industrial_estate,Telangana,RANGA REDDY,518,17.24049,78.4574,1.444,site,,1357185941,https://www.openstreetmap.org/way/1357185941
+EST-0301,Katedan Industrial Area,industrial_estate,industrial_estate,Telangana,RANGA REDDY,518,17.31252,78.43305,1.518,site,,236037100,https://www.openstreetmap.org/way/236037100
+EST-0302,"Mini Industrial Estate, Hafeezpet",industrial_estate,industrial_estate,Telangana,RANGA REDDY,518,17.49014,78.35497,0.05,site,,846711081,https://www.openstreetmap.org/way/846711081
+EST-0303,Udyog Nagar,industrial_estate,industrial_estate,Telangana,RANGA REDDY,518,17.31182,78.53309,,site,,2949103101,https://www.openstreetmap.org/node/2949103101
+EST-0304,Nunhai Industrial Area,industrial_estate,industrial_estate,Uttar Pradesh,AGRA,118,27.20002,78.0513,0.692,site,,1547063354,https://www.openstreetmap.org/way/1547063354
+EST-0305,"UPSIDC Industrial Area, Talanagri",industrial_estate,state_industrial_estate (UPSIDC),Uttar Pradesh,ALIGARH,119,27.93782,78.13859,0.748,site,,456178863,https://www.openstreetmap.org/way/456178863
+EST-0306,Ramnagar industrial area,industrial_estate,industrial_estate,Uttar Pradesh,CHANDAULI,135,25.24303,83.06619,2.107,site,,26685581,https://www.openstreetmap.org/way/26685581
+EST-0307,Noida Special Economic Zone,industrial_estate,sez,Uttar Pradesh,GAUTAM BUDDHA NAGAR,144,28.54162,77.3993,1.252,site,,57358832,https://www.openstreetmap.org/way/57358832
+EST-0308,Surajpur Industrial Area,industrial_estate,industrial_estate,Uttar Pradesh,GAUTAM BUDDHA NAGAR,144,28.51613,77.51784,0.549,site,,198159367,https://www.openstreetmap.org/way/198159367
+EST-0309,Meerut Road Industrial Area,industrial_estate,industrial_estate,Uttar Pradesh,GHAZIABAD,145,28.68709,77.43635,1.45,site,,153965554,https://www.openstreetmap.org/way/153965554
+EST-0310,Rajendra Nagar Industrial Area,industrial_estate,industrial_estate,Uttar Pradesh,GHAZIABAD,145,28.67545,77.37549,0.254,site,,180140690,https://www.openstreetmap.org/way/180140690
+EST-0311,Sahibabad Industrial Area,industrial_estate,industrial_estate,Uttar Pradesh,GHAZIABAD,145,28.66585,77.35115,,site,,10811296839,https://www.openstreetmap.org/node/10811296839
+EST-0312,Lahartara Industrial Estate,industrial_estate,industrial_estate,Uttar Pradesh,VARANASI,187,25.30588,82.96107,,site,,4183163721,https://www.openstreetmap.org/node/4183163721
+EST-0313,Harmony Industrial Park,industrial_estate,industrial_estate,West Bengal,ALIPUR DUAR,664,26.84423,89.38021,0.054,site,,1451960475,https://www.openstreetmap.org/way/1451960475
+EST-0314,Raninagar Industrial Park,industrial_estate,industrial_estate,West Bengal,JALPAIGURI,314,26.54088,88.64639,0.668,site,,1203427043,https://www.openstreetmap.org/way/1203427043
+EST-0315,Coochbehar Industrial Park Phase-I,industrial_estate,industrial_estate,West Bengal,KOCH BIHAR,308,26.3408,89.48115,0.454,site,,1207146886,https://www.openstreetmap.org/way/1207146886
+EST-0316,Kasba Industrial Estate,industrial_estate,industrial_estate,West Bengal,KOLKATA,315,22.51388,88.40625,0.116,site,,418976573,https://www.openstreetmap.org/way/418976573
+EST-0317,Falta Special Economic Zone,industrial_estate,sez,West Bengal,SOUTH 24 PARGANAS,304,22.27382,88.09739,1.108,site,,826618612,https://www.openstreetmap.org/way/826618612
+EST-0318,Kolkata Leather Complex,industrial_estate,industrial_estate,West Bengal,SOUTH 24 PARGANAS,304,22.49693,88.5159,3.579,site,,421284603,https://www.openstreetmap.org/way/421284603

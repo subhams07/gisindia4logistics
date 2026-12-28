@@ -1,5 +1,8 @@
 # The repository uses no Git LFS (the account has no LFS quota).
-*.geojson text diff=json
-*.csv text
+# Stage 4 hashes file bytes. Check out its text inputs, producers and outputs
+# with the same line endings on Windows and Linux.
+*.geojson text eol=lf diff=json
+*.csv text eol=lf
+scripts/**/*.py text eol=lf
 data/administrative/india_subdistricts_lgd.gpkg !text !filter !merge !diff
 *.parquet binary

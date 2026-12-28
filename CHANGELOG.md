@@ -4,6 +4,33 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+Stage 4 run `win-2026-12-29-run22`. Every price, drive time and catchment that depends on the items below was recomputed.
+
+### Added
+- 318 industrial estates, parks and SEZs from OpenStreetMap (`data/logistics_hubs/industrial_estates.csv` and `.parquet`), in place search, facility lists and nearest facilities. Single plants, unidentifiable names, and defence, space and nuclear sites are left out.
+- Official population projections 2011-2036 by state, and `pop_2026_projected` per district (`pop_2011` is unchanged).
+- Location type `place` in routing (`{"type": "place", "query": "Chakan MIDC"}`). It accepts exact names only; anything else returns the candidates.
+- Freight cost between any two places: `POST /simulate/freight-cost/od`.
+- REST routes for place search, rankings, comparisons, port options, catchments, underserved villages, tolls on a route, the distance matrix, district maps and dataset information, which only MCP had.
+- Drive times, isochrones and freight cost for all 22 commercial ports (12 before). The gravity model still covers the 12 major ports.
+- A workflow for tests and the fast audit (`ci.yml`), and arm64 server images.
+
+### Changed
+- Railway stations rebuilt from the 2026-12 OpenStreetMap extract and reconciled with the 2016 table: 8,697 become 9,924, and none is lost. Changed codes are kept in `former_station_code`.
+- Routes try up to four entry and exit nodes per network piece instead of the nearest one.
+- The DFC is priced only near a corridor station and to ports on the Western DFC side, with the truck leg to the station charged. Before, any district of a corridor state qualified, and Kolkata counted as served although the Eastern DFC ends about 490 km short of it. It is the cheapest option for 139 districts instead of 269.
+- Freight between two inland places pays the truck leg at both ends, for rail and DFC.
+- `break_even_distance_km` is the first distance at which rail costs no more than road. It is `0` if that holds at the origin and `null` if it never holds.
+- Isochrones are clipped to land, and the 10 non-major ports carry `minor_port` instead of `major_port`.
+- 35 ICD, ICP, MMLP and waterway rows cite a document that names the facility (`docs/review/hub_source_check.csv`). 8 have none and are marked there.
+- All 22 ports have site-level coordinates; 4 ICPs, 3 ICDs and the Sahibganj terminal were moved to OSM features. `coord_precision` was added to industrial nodes, PM MITRA parks, cold storage and mandis, as `unverified`.
+
+### Fixed
+- MCP freight cost refused non-major ports such as Mundra, which REST and the SDK accepted.
+- The Stage 4 audit recomputes snapping and catchments with its own code instead of the producers'.
+- Stage 4 hashes now survive Windows and Linux checkouts and include the district Parquet layer used for DFC access. The publisher checks isochrones after rounding and writing them.
+- The server recognises a Parquet-only administrative layer in the image. Map rendering in HTTP workers no longer starts a GUI.
+
 ## [3.0.0] - 2026-12-24
 
 Simplification release: the same data and models with one way to do each thing. `data/` shrinks from 1.1 GB to 480 MB, a shallow clone downloads about 190 MB instead of 330 MB, and there are about 11,500 fewer lines of code and tests. The major version is for the removed duplicates listed below.

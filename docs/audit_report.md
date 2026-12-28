@@ -1,6 +1,6 @@
 # Data Audit Report
 
-Checks: 652 — PASS 640 / WARN 12 / FAIL 0
+Checks: 675 — PASS 662 / WARN 13 / FAIL 0
 
 Stage: full geometry/recomputation
 
@@ -40,7 +40,8 @@ Stage: full geometry/recomputation
 | rail_stations | no two stations share identical (latitude, longitude) | PASS | FAIL |  |
 | rail_stations | unique station codes | PASS | WARN | 0 dup codes |
 | station_categories | NSG1 count sane (15-30) | PASS | WARN | 22 |
-| station_categories | >=90% codes join to stations | PASS | FAIL | 92.5% |
+| station_categories | >=90% codes join to stations | PASS | FAIL | 98.6% |
+| station_categories | every NSG1-NSG4 station is in the station register | PASS | FAIL | 0 missing: |
 | freight_terminals | 84 GCT rows | PASS | FAIL | 84 |
 | freight_terminals | 84/84 geocoded (0 coordinate-pending) | PASS | FAIL | 84 geocoded |
 | freight_terminals | geocoded coords in bbox | PASS | FAIL |  |
@@ -112,6 +113,9 @@ Stage: full geometry/recomputation
 | hubs | fci_depots.csv: coords in bbox + per-row source | PASS | FAIL |  |
 | hubs | fci_depots.csv: rows without coordinates are marked coordinate pending | PASS | FAIL | 0 pending |
 | hubs | fci_depots.csv: each point in its own state (5 km coastal tolerance) | PASS | FAIL |  |
+| hubs | source_url as recorded in hub_source_check.csv | PASS | FAIL |  |
+| hubs | every checked row has a document that names the facility | WARN | WARN | 8 rows without one: ICD Ranchi; ICD Bhubaneswar; ICD Siliguri; ICD Rajkot; ICD Thiruvananthapuram; CFS Urse (JNPT hinterland); Zorinpui ICP; Sunauli ICP |
+| hubs | no defence, space or nuclear site in any hub file | PASS | FAIL |  |
 | industrial_nodes | district and LGD district_code = the polygon containing the point, in its own state | PASS | FAIL |  |
 | pm_mitra_parks | district and LGD district_code = the polygon containing the point, in its own state | PASS | FAIL |  |
 | cold_chain_storages | district and LGD district_code = the polygon containing the point, in its own state | PASS | FAIL |  |
@@ -128,6 +132,11 @@ Stage: full geometry/recomputation
 | enam_mandis | exists | PASS | FAIL |  |
 | enam_mandis | >= 15 mandis | PASS | FAIL | 16 |
 | enam_mandis | coords in bbox | PASS | FAIL |  |
+| industrial_estates | >= 300 named estates | PASS | FAIL | 318 |
+| industrial_estates | every name is an estate; no defence, space or nuclear site | PASS | FAIL |  |
+| industrial_estates | hub_code unique, EST-NNNN | PASS | FAIL |  |
+| industrial_estates | coords in bbox | PASS | FAIL |  |
+| industrial_estates | parquet row count matches CSV | PASS | FAIL | 318 vs 318 |
 | rail_freight | schema | PASS | FAIL |  |
 | rail_freight | >= 50 series | PASS | FAIL | 66 |
 | rail_freight | FY23-24 anchor matches Economic Survey Table 1.27A (1,588.06 MT excl. KRCL) | PASS | FAIL | 1588.06 MT |
@@ -145,6 +154,8 @@ Stage: full geometry/recomputation
 | population_estimates | 780 current districts | PASS | FAIL | 780 |
 | population_estimates | total population conserved (<0.01% delta) | PASS | FAIL | 1,210,854,974 (delta 3) |
 | population_estimates | valid allocation methods | PASS | FAIL | {'census2011': 485, 'village_census': 155, 'blended': 140} |
+| population_projections | 36 states/UTs | PASS | FAIL | 36 |
+| population_projections | district 2026 projection conserves MoHFW state total | PASS | FAIL | 1,423,436,000 vs 1,423,436,000 |
 | census_subdistricts | subdistricts == 5988 | PASS | FAIL |  |
 | census_subdistricts | composite key unique | PASS | FAIL |  |
 | census_subdistricts | population == 1,210,854,977 | PASS | FAIL |  |
@@ -170,7 +181,7 @@ Stage: full geometry/recomputation
 | geoparquet | subdistricts parquet >= 6,500 features | PASS | FAIL | 6636 |
 | catalog | parses | PASS | FAIL |  |
 | catalog | all committed paths exist | PASS | FAIL |  |
-| baseline | counts match baseline | PASS | FAIL | 104 series stable |
+| baseline | counts match baseline | PASS | FAIL | 105 series stable |
 | nh_network | valid geometries | PASS | FAIL |  |
 | nh_network | NH numbers clean | PASS | FAIL | 0 odd values |
 | nh_network | gap-fill links come with the reviewed long-detour list | PASS | FAIL | nh_long_detours.csv |
@@ -210,18 +221,28 @@ Stage: full geometry/recomputation
 | summary | plausible route to the nearest icp | PASS | FAIL | 780 rows |
 | summary | plausible route to the nearest toll_plaza | PASS | FAIL | 780 rows |
 | summary | plausible route to the nearest expressway | PASS | FAIL | 780 rows |
-| matrix | plausible route to paradip | PASS | FAIL | 780 rows |
 | matrix | plausible route to deendayal_(kandla) | PASS | FAIL | 780 rows |
-| matrix | plausible route to jawaharlal_nehru_(jnpt/navi_mumbai) | PASS | FAIL | 780 rows |
-| matrix | plausible route to visakhapatnam | PASS | FAIL | 780 rows |
-| matrix | plausible route to kolkata_(syama_prasad_mookerjee)_incl._haldia_dock_complex | PASS | FAIL | 780 rows |
 | matrix | plausible route to mumbai | PASS | FAIL | 780 rows |
+| matrix | plausible route to jawaharlal_nehru_(jnpt/navi_mumbai) | PASS | FAIL | 780 rows |
+| matrix | plausible route to mormugao | PASS | FAIL | 780 rows |
+| matrix | plausible route to new_mangalore | PASS | FAIL | 780 rows |
+| matrix | plausible route to cochin | PASS | FAIL | 780 rows |
+| matrix | plausible route to v.o._chidambaranar_(tuticorin) | PASS | FAIL | 780 rows |
 | matrix | plausible route to chennai | PASS | FAIL | 780 rows |
 | matrix | plausible route to kamarajar_(ennore) | PASS | FAIL | 780 rows |
-| matrix | plausible route to new_mangalore | PASS | FAIL | 780 rows |
-| matrix | plausible route to v.o._chidambaranar_(tuticorin) | PASS | FAIL | 780 rows |
-| matrix | plausible route to cochin | PASS | FAIL | 780 rows |
-| matrix | plausible route to mormugao | PASS | FAIL | 780 rows |
+| matrix | plausible route to visakhapatnam | PASS | FAIL | 780 rows |
+| matrix | plausible route to paradip | PASS | FAIL | 780 rows |
+| matrix | plausible route to kolkata_(syama_prasad_mookerjee)_incl._haldia_dock_complex | PASS | FAIL | 780 rows |
+| matrix | plausible route to mundra | PASS | FAIL | 780 rows |
+| matrix | plausible route to pipavav | PASS | FAIL | 780 rows |
+| matrix | plausible route to hazira | PASS | FAIL | 780 rows |
+| matrix | plausible route to dahej | PASS | FAIL | 780 rows |
+| matrix | plausible route to dhamra | PASS | FAIL | 780 rows |
+| matrix | plausible route to gangavaram | PASS | FAIL | 780 rows |
+| matrix | plausible route to krishnapatnam | PASS | FAIL | 780 rows |
+| matrix | plausible route to karaikal | PASS | FAIL | 780 rows |
+| matrix | plausible route to vizhinjam_international_seaport | PASS | FAIL | 780 rows |
+| matrix | plausible route to kattupalli | PASS | FAIL | 780 rows |
 | matrix | no mainland port route from an island | PASS | FAIL | 780 rows |
 | summary | minutes to the highway follow from the distance | PASS | FAIL | 780 rows |
 | summary | nearest rail_station is in its source file, at the stated straight-line distance | PASS | FAIL | 780 rows |
@@ -236,10 +257,10 @@ Stage: full geometry/recomputation
 | summary | a nearest major port repeats the matrix values | PASS | FAIL | 780 rows |
 | freight | costs recomputed from the summary | PASS | FAIL | 780 rows |
 | hinterland | gravity shares recomputed from the matrix | PASS | FAIL | 780 rows |
-| isochrones_major_port | every source hub and threshold, in order | PASS | FAIL | 48 of 48 |
-| isochrones_major_port | known status; a valid polygon exactly when the status is ok | PASS | FAIL | 48 rows |
-| isochrones_major_port | snap distance, feeder time and node counts agree with the status | PASS | FAIL | 48 rows |
-| isochrones_major_port | a longer drive reaches more nodes and contains the shorter catchment | PASS | FAIL | 48 rows |
+| isochrones_major_port | every source hub and threshold, in order | PASS | FAIL | 88 of 88 |
+| isochrones_major_port | known status; a valid polygon exactly when the status is ok | PASS | FAIL | 88 rows |
+| isochrones_major_port | snap distance, feeder time and node counts agree with the status | PASS | FAIL | 88 rows |
+| isochrones_major_port | a longer drive reaches more nodes and contains the shorter catchment | PASS | FAIL | 88 rows |
 | isochrones_major_port | no catchment stops at the edge of a separate network piece | PASS | WARN |  |
 | isochrones_mmlp | every source hub and threshold, in order | PASS | FAIL | 60 of 60 |
 | isochrones_mmlp | known status; a valid polygon exactly when the status is ok | PASS | FAIL | 60 rows |
@@ -249,12 +270,14 @@ Stage: full geometry/recomputation
 | graph | the manifest describes the graph built from the source | PASS | FAIL | 561223 nodes, 1588088 edges |
 | summary | sampled districts recomputed on the graph (24) | PASS | FAIL | 24 rows |
 | matrix | sampled districts recomputed on the graph (24) | PASS | FAIL | 24 rows |
-| isochrones_major_port | road snaps recomputed on the graph | PASS | FAIL | 12 rows |
-| isochrones_major_port | catchments recomputed on the graph | PASS | FAIL | 48 rows |
+| isochrones_major_port | road snaps recomputed on the graph | PASS | FAIL | 22 rows |
+| isochrones_major_port | catchments recomputed on the graph | PASS | FAIL | 88 rows |
+| isochrones_major_port | catchments hold the nodes reached and stay on land (not using the producer's hull) | PASS | FAIL | 88 rows |
 | isochrones_mmlp | road snaps recomputed on the graph | PASS | FAIL | 20 rows |
 | isochrones_mmlp | catchments recomputed on the graph | PASS | FAIL | 60 rows |
+| isochrones_mmlp | catchments hold the nodes reached and stay on land (not using the producer's hull) | PASS | FAIL | 60 rows |
 | route_detours | every reviewed detour has a reason | PASS | FAIL |  |
-| route_detours | long detours (road > 3x straight, > 100 km longer) are all reviewed | PASS | FAIL | 45 flagged; unreviewed: |
+| route_detours | long detours (road > 3x straight, > 100 km longer) are all reviewed | PASS | FAIL | 29 flagged; unreviewed: |
 | route_detours | reviewed list has no resolved entries | PASS | WARN | 0 no longer flagged |
 | villages | village files for all 36 states/UTs | PASS | FAIL | missing=[] extra=[] |
 | villages | NWDP village population sums == Census 2011 state totals (±0.05%) | PASS | FAIL | 8 states (J&K incl. Ladakh) |
@@ -644,13 +667,13 @@ Stage: full geometry/recomputation
 | analysis | uttar_pradesh: row count matches source | PASS | FAIL | 104963 vs 104963 |
 | analysis | uttarakhand: row count matches source | PASS | FAIL | 16779 vs 16779 |
 | analysis | west_bengal: row count matches source | PASS | FAIL | 41322 vs 41322 |
-| analysis | geodesic distances match stored (haryana rail_station sample) | PASS | FAIL | max delta 0.0048 km |
+| analysis | geodesic distances match stored (haryana rail_station sample) | PASS | FAIL | max delta 0.0049 km |
 | analysis | geodesic distances match stored (haryana port sample) | PASS | FAIL | max delta 0.0047 km |
-| analysis | geodesic distances match stored (kerala rail_station sample) | PASS | FAIL | max delta 0.0049 km |
+| analysis | geodesic distances match stored (kerala rail_station sample) | PASS | FAIL | max delta 0.0050 km |
 | analysis | geodesic distances match stored (kerala port sample) | PASS | FAIL | max delta 0.0049 km |
 | analysis | geodesic distances match stored (andaman_and_nicobar_islands rail_station sample) | PASS | FAIL | max delta 0.0049 km |
 | analysis | geodesic distances match stored (andaman_and_nicobar_islands port sample) | PASS | FAIL | max delta 0.0049 km |
-| analysis | geodesic distances match stored (sikkim rail_station sample) | PASS | FAIL | max delta 0.0047 km |
+| analysis | geodesic distances match stored (sikkim rail_station sample) | PASS | FAIL | max delta 0.0050 km |
 | analysis | geodesic distances match stored (sikkim port sample) | PASS | FAIL | max delta 0.0039 km |
 | analysis | village names and codes carry no line breaks or repeated spaces | PASS | FAIL |  |
 | analysis | village district_code == containing current-district polygon | PASS | FAIL | 658248 rows checked, 142 nearest-polygon fallbacks; bad: [] |

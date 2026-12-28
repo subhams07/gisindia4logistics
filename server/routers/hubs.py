@@ -12,7 +12,7 @@ router = APIRouter(prefix="/hubs", tags=["Infrastructure & Logistics Hubs"])
 
 @router.get("", response_model=List[HubItem])
 def list_hubs(
-    hub_type: Optional[str] = Query(None, description="Filter by hub category: ports, icds, mmlps, air_cargo, icps, iw_terminals, fci_depots, industrial_nodes, pm_mitra_parks, cold_chain, enam_mandis"),
+    hub_type: Optional[str] = Query(None, description="Filter by hub category: ports, icds, mmlps, air_cargo, icps, iw_terminals, fci_depots, industrial_nodes, industrial_estates, pm_mitra_parks, cold_chain, enam_mandis"),
     state: Optional[str] = Query(None, description="Filter by state"),
     limit: int = Query(100, ge=1, le=1000),
     store: DataStore = Depends(get_data_store),
@@ -36,13 +36,13 @@ def get_nearest_hubs(
 
 @router.get("/rail/stations", response_model=List[RailStationItem])
 def query_rail_stations(
-    search: Optional[str] = Query(None, description="Station name or code search"),
+    search: Optional[str] = Query(None, description="Station name, current code or exact former code"),
     zone: Optional[str] = Query(None, description="Railway zone, e.g. 'CR', 'WR', 'NR'"),
     category: Optional[str] = Query(None, description="NSG category, e.g. 'NSG1', 'NSG2'"),
     limit: int = Query(50, ge=1, le=500),
     store: DataStore = Depends(get_data_store),
 ):
-    """Query 8,697 Indian Railways stations with NSG classification and coordinates."""
+    """Query the railway station register with classifications and coordinates."""
     return facilities.query_rail_stations(store, search, zone, category, limit)
 
 

@@ -1,4 +1,5 @@
 """Highway routing and precomputed isochrones."""
+from functools import lru_cache
 from fastapi import APIRouter, Depends, Request
 import geopandas as gpd
 
@@ -28,11 +29,16 @@ def plan_highway_route(req: HighwayRoutePlanRequest, request: Request,
     return result
 
 
+@lru_cache(maxsize=8)
+def _read_isochrones_cached(path_str: str, mtime_ns: int):
+    return serialize_result(gpd.read_file(path_str).__geo_interface__, missing_nan=True)
+
+
 def _isochrones(store: DataStore, filename: str, label: str):
     path = store.data_dir / "analysis" / filename
     if not path.exists():
         raise NotFoundError(f"{label} isochrones not generated")
-    return serialize_result(gpd.read_file(path).__geo_interface__, missing_nan=True)
+    return _read_isochrones_cached(str(path), path.stat().st_mtime_ns)
 
 
 @router.get("/isochrones/ports")

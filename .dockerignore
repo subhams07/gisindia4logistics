@@ -17,5 +17,10 @@ examples
 tests
 data/raw
 data/roads/india_nh_network.geojson
+data/roads/pune_sample_roads.geojson
+data/administrative/india_districts_lgd.geojson
+data/administrative/india_states_lgd.geojson
+data/administrative/india_subdistricts_lgd.gpkg
+data/administrative/pune_taluka.geojson
 *.log
 .ipynb_checkpoints

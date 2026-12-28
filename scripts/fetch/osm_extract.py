@@ -88,7 +88,8 @@ def extract_date(pbf: pathlib.Path) -> str:
     """The extract's replication timestamp (YYYY-MM-DD), or the file date when the header has none."""
     import osmium
 
-    reader = osmium.io.Reader(str(pbf), osmium.osm.osm_entity_bits.NOTHING)
+    # Pass explicit "pbf" format so partial filenames like *.osm.pbf.part still parse cleanly.
+    reader = osmium.io.Reader(osmium.io.File(str(pbf), "pbf"), osmium.osm.osm_entity_bits.NOTHING)
     try:
         stamp = reader.header().get("osmosis_replication_timestamp", "")
     finally:

@@ -1,0 +1,43 @@
+name: CI (Tests & Fast Data Audit)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Pytest & fast audit (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install package and dev dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Verify dynamic version lookup used by release-container.yml
+        run: |
+          python3 -c "import gisindia4logistics, re; assert re.fullmatch(r'\d+\.\d+\.\d+', gisindia4logistics.__version__)"
+
+      - name: Run fast data integrity audit
+        run: python scripts/audit/audit_all.py --fast
+
+      - name: Run test suite
+        run: pytest -q

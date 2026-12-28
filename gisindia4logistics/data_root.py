@@ -14,6 +14,7 @@ from server.config import settings
 from server.services.exceptions import DataIntegrityError
 
 REQUIRED_MARKER = Path("administrative/india_districts_lgd.geojson")
+DISTRICT_LAYERS = (REQUIRED_MARKER.with_suffix(".parquet"), REQUIRED_MARKER)
 ENV_VAR = "GIS4LOGISTICS_DATA_PATH"
 REPO_URL = "https://github.com/subhams07/gisindia4logistics"
 PUBLIC_MESSAGE = (
@@ -28,7 +29,8 @@ class DataNotFoundError(DataIntegrityError):
     def __init__(self, data_path):
         self.data_path = Path(data_path)
         super().__init__(
-            f"GISIndia4Logistics data not found at {self.data_path} (missing {REQUIRED_MARKER.as_posix()}). "
+            f"GISIndia4Logistics data not found at {self.data_path} (missing both district layers, "
+            f"{DISTRICT_LAYERS[0].as_posix()} and {REQUIRED_MARKER.as_posix()}). "
             f"The pip/wheel package does not ship the ~1 GB data directory. "
             f"Clone {REPO_URL} and set {ENV_VAR}=/path/to/gisindia4logistics/data"
         )
@@ -39,14 +41,15 @@ def _resolve(path=None) -> Path:
 
 
 def data_root_available(path=None) -> bool:
-    """True when ``(path or settings.DATA_PATH)/administrative/india_districts_lgd.geojson`` is a file."""
-    return (_resolve(path) / REQUIRED_MARKER).is_file()
+    """The server image ships only the Parquet twin. Older roots may have only GeoJSON."""
+    root = _resolve(path)
+    return any((root / layer).is_file() for layer in DISTRICT_LAYERS)
 
 
 def require_data_root(path=None) -> Path:
     """Return the data root, or raise DataNotFoundError if the marker file is missing."""
     root = _resolve(path)
-    if not (root / REQUIRED_MARKER).is_file():
+    if not data_root_available(root):
         try:
             shown = root.resolve()
         except OSError:

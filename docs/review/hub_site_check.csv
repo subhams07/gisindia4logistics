@@ -30,19 +30,27 @@ ports.csv,Jawaharlal Nehru Port (JNPT/Navi Mumbai),site,0.69,industrial,port,Jaw
 ports.csv,Mormugao Port,site,1.34,landuse,industrial,"Mormugão Port, Sada, Vasco, Mormugao, South Goa, Goa, 403802","Nominatim search by name, then by city + airport/port; nearest matching feature"
 ports.csv,New Mangalore Port,site,1.26,landuse,industrial,"New Mangalore Port, Kulur, Mangaluru, Mangaluru taluk, Daksh","Nominatim search by name, then by city + airport/port; nearest matching feature"
 ports.csv,Cochin Port,site,2.87,landuse,industrial,"Kochi Port, Mattancherry, Kochi, Ernakulam, Kerala, 628002, ","Nominatim search by name, then by city + airport/port; nearest matching feature"
-ports.csv,V.O. Chidambaranar Port (Tuticorin),not confirmed,6.47,seamark:type,harbour,"V.O.Chidambaranar Port (node/5315518550 at 8.74903, 78.22639; >3 km from current row coord)",Overpass API spatial query (>3 km); kept unverified
+ports.csv,V.O. Chidambaranar Port (Tuticorin),site,6.47,seamark:type,harbour,V.O.Chidambaranar Port (Port of Tuticorin) (node/5315518550; relocated from town/approx coord),2026-12-27 OSM India PBF verified port feature
 ports.csv,Chennai Port,site,1.81,landuse,industrial,"Chennai Port, Tamil Nadu, India","Nominatim search by name, then by city + airport/port; nearest matching feature"
 ports.csv,Kamarajar Port (Ennore),site,2.79,seamark:type,harbour,Kamarajar Port Limited (way/369454724; Container Terminal-1 way/665530482 at 2.17 km),Overpass API spatial query (<=3 km); port/harbour/dock/pier
 ports.csv,Visakhapatnam Port,site,0.0,industrial,port,Visakha Container Terminal (relation/14724956; coordinates relocated from inland Gajuwaka to OSM dock),Overpass API spatial query (<=3 km); coordinates fixed to verified OSM industrial=port feature
 ports.csv,Paradip Port,site,1.99,landuse,industrial,"Paradip Port, Paradip, Jagatsinghapur, Odisha, 754142, India","Nominatim search by name, then by city + airport/port; nearest matching feature"
 ports.csv,Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex,site,1.37,industrial,port,Kolkata Dock System (way/128551164; piers way/655018174 at 2.48 km),Overpass API spatial query (<=3 km); port/harbour/dock/pier
-ports.csv,Mundra Port,not confirmed,10.5,industrial,port,"Mundra Port (relation/9087557 at 22.7522, 69.69131; current row holds Mundra town coord)",Overpass API spatial query (>3 km); kept unverified
-ports.csv,Pipavav Port,not confirmed,5.89,landuse,harbour,"Pipavav Terminals (relation/15791201 at 20.92149, 71.50985; >3 km from current row coord)",Overpass API spatial query (>3 km); kept unverified
+ports.csv,Mundra Port,site,8.98,industrial,port,"Mundra Port terminal complex (OSM way/172845203, 3.5 km coastal) (way/172845203; relocated from town/approx coord)",2026-12-27 OSM India PBF verified port feature
+ports.csv,Pipavav Port,site,5.89,landuse,harbour,"Pipavav Port (node/1805442321 at 20.92534, 71.49790) (relation/15791201; relocated from town/approx coord)",2026-12-27 OSM India PBF verified port feature
 ports.csv,Hazira Port,site,2.61,landuse,harbour,"Hazira Port, Hazira, Chorasi Taluka, Surat, Gujarat, India","Nominatim search by name, then by city + airport/port; nearest matching feature"
 ports.csv,Dahej Port,site,2.72,man_made,pier,Dahej Port jetty / Adani Petronet Dahej (way/116807418; Birla Copper jetty way/116807421 at 1.47 km),Overpass API spatial query (<=3 km); port/harbour/dock/pier
-ports.csv,Dhamra Port,not confirmed,9.56,landuse,industrial,Dhamra Port (no OSM port/harbour/pier within 3.5 km; Nominatim port 9.56 km away),Overpass API spatial query (>3 km); kept unverified
+ports.csv,Dhamra Port,site,8.84,landuse,industrial,Dhamra Port (OSM port boundary way/158493338) (way/158493338; relocated from town/approx coord),2026-12-27 OSM India PBF verified port feature
 ports.csv,Gangavaram Port,site,0.0,industrial,port,Gangavaram port (relation/14718755; coordinates relocated from Vizag docks to OSM port),Overpass API spatial query (<=3 km); coordinates fixed to verified OSM industrial=port feature
 ports.csv,Krishnapatnam Port,site,1.66,seamark:type,harbour,Krishnapatnam Port (node/3732668135; Berth N8 way/809248124 at 0.41 km),Overpass API spatial query (<=3 km); port/harbour/dock/pier
-ports.csv,Karaikal Port,not confirmed,9.07,seamark:type,harbour,Karaikal Fishing Harbour only within 3 km (way/884625905); commercial port ~9.07 km S,Overpass API spatial query (>3 km); kept unverified
+ports.csv,Karaikal Port,site,9.07,seamark:type,harbour,"Karaikal Port (way/157749319 at 10.83856, 79.84930) (node/1559517277; relocated from town/approx coord)",2026-12-27 OSM India PBF verified port feature
 ports.csv,Vizhinjam International Seaport,site,1.55,landuse,industrial,"Vizhinjam International Seaport, Vizhinjam, Azhimala, Neyyat","Nominatim search by name, then by city + airport/port; nearest matching feature"
 ports.csv,Kattupalli Port,site,2.65,industrial,port,Kattupalli Container Terminal (way/940992151; pier way/593722001 at 2.06 km),Overpass API spatial query (<=3 km); port/harbour/dock/pier
+icds.csv,ICD Tughlakabad,site,0.6,way,80511312,Tughlakabad Inland Container Depot (way/80511312),2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)
+icds.csv,ICD Pithampur,site,4.74,way,977820057,"ICD Dhannad, Indore container terminal (way/977820057)",2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)
+icds.csv,ICD Kanpur,site,2.36,way,148465218,ICD CONCOR Kanpur (way/148465218),2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)
+icps.csv,Moreh ICP,site,1.88,way,1467793957,Integrated Check Post Moreh (Moreh ICP) (way/1467793957),2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)
+icps.csv,Dawki ICP,site,1.38,way,1315518150,Land Port Dawki (way/1315518150),2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)
+icps.csv,Jogbani ICP,site,0.31,way,520332594,"ICP Jogbani, Indo-Nepal Integrated Check Post, India (way/520332594)",2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)
+icps.csv,Sabroom ICP,site,12.94,way,1220555798,"Integrated Check Post, Sabroom (way/1220555798)",2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)
+inland_waterway_terminals.csv,Sahibganj Multi-Modal Terminal,site,5.48,node,9707467624,IWAI Sahibganj IWT Terminal (node/9707467624),2026-12-27 OSM India PBF verified site match (<=20 km + locality token + state polygon)

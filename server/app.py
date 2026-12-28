@@ -14,6 +14,7 @@ from server.dependencies import DataStore
 from server.error_handlers import install_error_handlers, safe_error_response
 from server.routers.admin import router as admin_router
 from server.routers.hubs import router as hubs_router
+from server.routers.insights import router as insights_router
 from server.routers.routing import router as routing_router, capture_request_store
 from server.routers.simulation import router as simulation_router
 from server.routers import mcp_http
@@ -98,6 +99,7 @@ install_error_handlers(app)
 # Mount API Routers
 app.include_router(admin_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(hubs_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
+app.include_router(insights_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(routing_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(simulation_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(mcp_http.router)

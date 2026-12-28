@@ -174,6 +174,16 @@ def test_data_root_helpers(tmp_path, monkeypatch):
     assert data_root_available() and require_data_root() == fake
 
 
+def test_parquet_only_server_image_has_a_data_root(tmp_path, monkeypatch):
+    layer = tmp_path / "administrative/india_districts_lgd.parquet"
+    layer.parent.mkdir()
+    layer.touch()
+    monkeypatch.setattr(settings, "DATA_PATH", tmp_path)
+    assert data_root_available()
+    assert require_data_root() == tmp_path
+    assert require_data_root(tmp_path) == tmp_path
+
+
 def test_real_data_present_and_injected_store_needs_no_data(tmp_path, monkeypatch):
     assert data_root_available(ROOT / "data")
     assert data_root_available()  # default settings point at the working tree

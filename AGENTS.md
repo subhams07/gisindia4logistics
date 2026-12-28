@@ -72,7 +72,14 @@ twin next to the GeoJSON, GeoPackage or CSV (`scripts/clean/export_geoparquet.py
   cannot be verified, blank it and write "coordinate pending".
 - `hub_code` is ours and is never renumbered; `add_hub_codes_precision.py` gives new rows the next number. UN/LOCODEs
   are external codes in their own column.
-- `coord_precision` only from evidence. `DSN` and `DHCA` are in Bangladesh on purpose.
+- Railway stations are reconciled, never replaced: a rebuild may move or recode a station but not drop one
+  (`build_osm_rail_stations.py` stops if it would). Read OSM nodes, ways and relations: Varanasi, Madurai and
+  Coimbatore are mapped as areas. A share of joined codes does not show which stations are missing.
+- `source_url` must be a document that names the facility. An agency's home page is not a source: keep the old link
+  and record the row in `docs/review/hub_source_check.csv`.
+- Industrial estates are kept by name, never by size: `landuse=industrial` also covers plants, dockyards and nuclear
+  sites. `DEFENCE_PATTERN` in `build_industrial_estates.py` applies to every hub file.
+- `coord_precision` only from evidence, `unverified` otherwise. `DSN` and `DHCA` are in Bangladesh on purpose.
 - Railway divisions cross state borders: a terminal's state is where it stands.
 
 ### Roads and the highway graph
@@ -82,7 +89,7 @@ twin next to the GeoJSON, GeoPackage or CSV (`scripts/clean/export_geoparquet.py
   to NH80.
 - OSM tags National Expressways `NE-4`; we write `NE4`. Unnamed motorway rows are labelled the same way everywhere.
 - Simplify roads only between shared OSM nodes (`fill_nh_gaps.keep_junctions`); the graph joins lines at shared vertices.
-- A district or hub connects to the nearest node of each separate network piece. An added road that dead-ends near one
+- A district or hub connects to its four nearest nodes of each separate network piece; the fastest total wins. An added road that dead-ends near one
   drags routes along it, and joining two pieces can make a district slower, so compare runs before publishing.
 - scipy's `dijkstra` returns one dense row per source: send sources in batches.
 - Junction bridges (up to 350 m) are chosen by projected distance; a geodesic threshold disconnects real junctions.
@@ -106,6 +113,8 @@ twin next to the GeoJSON, GeoPackage or CSV (`scripts/clean/export_geoparquet.py
 ### MCP server
 - `mcp_server.server` must start without pandas, geopandas, matplotlib, fastapi or the data. What the tool list needs is
   in `server/models/insight_vocabulary.py`, which imports only Pydantic.
+- A `place` location resolves only an exact name, alias, former name or code. Anything else is an error with candidates:
+  the closest match can be a different town.
 - Messages of `ToolInputError` and `PlaceNotFoundError` reach the client: say what to do, never repeat the input back.
 - A road distance over 3x the straight line and more than 100 km longer carries a `caveat`.
 - Keep answers under about 25,000 tokens (`eval_mcp_tools.py payloads`) and inline PNGs under 1 MB (`_inline_png`):
@@ -160,15 +169,13 @@ maintainer has accepted: regenerated data is committed, and history is not rewri
 
 ## Known gaps
 
-- Rail stations are a 2016 base; freight terminals are the 2023 list; ICD, ICP and FCI points are often city-level.
+- 693 rail stations that OSM lacks are 2016 DataMeet rows (some may be closed); freight terminals are the 2023 list; ICD, ICP and FCI points are often city-level.
 - Newer than our boundaries: Ladakh's 2025 districts, Delhi's 2025 reorganisation and a few others (see `catalog.yaml`).
 - Village access is straight-line. Routing covers National Highways plus selected links, not most state roads; long
   detours are listed with reasons in `docs/review/nh_long_detours.csv`.
-- No workflow runs the tests or the audit; run them locally.
+- `ci.yml` runs the tests and the fast audit on pull requests, if GitHub Actions is available to the account. The full
+  audit still runs locally.
 
 ## Ideas
 
-- Snap districts and hubs to several candidate nodes (feeder time plus network time) instead of the nearest one per
-  network piece.
-- REST and SDK routes for the MCP analysis tools; catchment maps.
-- GeoPackage bundles per state for QGIS users; official population projections; a Zenodo DOI.
+- Catchment maps; GeoPackage bundles per state for QGIS users; a Zenodo DOI.

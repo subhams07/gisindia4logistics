@@ -9,10 +9,24 @@ __all__ = [
     "get_district",
     "plan_highway_route",
     "calculate_freight_cost",
+    "calculate_od_freight_cost",
     "find_nearest",
     "simulate_port_catchment",
     "plot_villages",
-    "get_data_store"
+    "plot_district_map",
+    "search_places",
+    "locate_point",
+    "list_facilities",
+    "get_state_profile",
+    "rank_districts",
+    "compare_districts",
+    "get_port_options",
+    "get_facility_catchment",
+    "find_underserved_villages",
+    "route_toll_plazas",
+    "distance_matrix",
+    "get_dataset_info",
+    "get_data_store",
 ]
 
 

@@ -185,8 +185,8 @@ def test_village_map_helpers_receive_canonical_state(api, monkeypatch, endpoint)
     monkeypatch.setattr(plot_villages, "DATA_DIR", store.data_dir)
     geo = {"type": "FeatureCollection", "features": []}
 
-    def load(*, state, district):
-        assert (state, district) == ("Haryana", "Ambala")
+    def load(*, state, district, data_dir):
+        assert (state, district, data_dir) == ("Haryana", "Ambala", store.data_dir)
         return SimpleNamespace(__geo_interface__=geo)
 
     monkeypatch.setattr(plot_villages, "load_district_villages_gdf", load)

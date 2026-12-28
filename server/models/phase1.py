@@ -88,15 +88,29 @@ class HubLocation(BaseModel):
         return self
 
 
+class PlaceLocation(BaseModel):
+    """Free-text Indian place reference resolved via place search (industrial estate, hub, district, sub-district, station)."""
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["place"] = "place"
+    query: str = Field(..., min_length=1, max_length=200, description="Place name, estate, alias or code, e.g. 'Chakan MIDC', 'JNPT', 'Gurgaon'")
+    state: Optional[str] = Field(None, max_length=200, description="Optional state or UT to disambiguate")
+
+    @model_validator(mode="after")
+    def validate_query_nonblank(self) -> "PlaceLocation":
+        if not self.query.strip():
+            raise ValueError("'query' must not be blank")
+        return self
+
+
 LocationReference = Annotated[
-    Union[CoordinateLocation, DistrictLocation, HubLocation],
+    Union[CoordinateLocation, DistrictLocation, HubLocation, PlaceLocation],
     Field(discriminator="type")
 ]
 
 
 class ResolvedLocation(BaseModel):
     """Canonical resolved location with validated coordinates and administrative context."""
-    type: str = Field(..., description="'coordinate', 'district', or 'hub'")
+    type: str = Field(..., description="'coordinate', 'district', 'hub', or 'place'")
     canonical_name: str = Field(..., description="Standardized canonical name of the resolved entity")
     state: Optional[str] = Field(None, description="State or UT name if applicable")
     district: Optional[str] = Field(None, description="District name if applicable")
@@ -104,7 +118,7 @@ class ResolvedLocation(BaseModel):
     latitude: float = Field(..., ge=-90.0, le=90.0, description="Resolved latitude WGS 84")
     longitude: float = Field(..., ge=-180.0, le=180.0, description="Resolved longitude WGS 84")
     source_dataset: str = Field(..., description="Source dataset used for resolution")
-    match_method: Literal["exact_code", "exact_name", "alias_lookup", "coordinate"] = Field(
+    match_method: Literal["exact_code", "exact_name", "alias_lookup", "coordinate", "place_search"] = Field(
         ..., description="Method used to resolve the location"
     )
 
@@ -128,8 +142,27 @@ class HighwayRoutePlanRequest(BaseModel):
     destination: LocationReference
     # Field-local strictness leaves ordinary valid transport enum strings usable.
     vehicle_type: VehicleType = VehicleType.MAV_20T
-    include_route_geometry: bool = Field(True, strict=True)
-    geometry_detail: Literal["none", "full", "simplified"] = "none"
+    include_route_geometry: bool = Field(
+        True,
+        strict=True,
+        description="Set false to suppress geometry; passing true explicitly without geometry_detail enables 'simplified' geometry.",
+    )
+    geometry_detail: Literal["none", "full", "simplified"] = Field(
+        "none",
+        description="Route polyline detail: 'none' (default), 'simplified', or 'full'.",
+    )
+
+    @model_validator(mode="after")
+    def _reconcile_geometry_switch(self) -> "HighwayRoutePlanRequest":
+        # If a caller explicitly requests include_route_geometry=True and omits
+        # geometry_detail, upgrade to 'simplified' instead of silently returning null.
+        if (
+            "include_route_geometry" in self.model_fields_set
+            and self.include_route_geometry is True
+            and "geometry_detail" not in self.model_fields_set
+        ):
+            self.geometry_detail = "simplified"
+        return self
 
 
 class RoutePoint(BaseModel):

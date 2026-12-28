@@ -30,8 +30,8 @@ where things are, how far and how long, which district or port is better, and wh
 | Facilities near a point | `gis_find_nearest_facilities` |
 | A route, its time and its toll plazas | `gis_route_toll_plazas` (or `gis_plan_highway_route` for a quick estimate or the route line) |
 | Closest of several origins to several destinations | `gis_distance_matrix` |
-| Road vs rail vs DFC cost to a port | `gis_calculate_intermodal_freight_cost` |
-| Port hinterland shares under other assumptions | `gis_simulate_port_catchment` |
+| Road, rail and eligible DFC costs to any of the 22 commercial ports | `gis_calculate_intermodal_freight_cost` |
+| Hinterland shares for the 12 major ports under other assumptions | `gis_simulate_port_catchment` |
 | Sub-district figures | `gis_get_subdistrict_profile`, `gis_get_subdistrict_census` |
 | Rail loading, port throughput, road length by year | `gis_get_freight_statistics` |
 | Where a number comes from, its licence or vintage | `gis_get_dataset_info` |
@@ -48,10 +48,13 @@ Route tools take location objects, not strings:
 {"type": "district", "district_code": 490}
 {"type": "hub", "hub_type": "port", "name": "JNPT"}
 {"type": "hub", "hub_type": "port", "code": "INNSA"}
+{"type": "place", "query": "Chakan MIDC", "state": "Maharashtra"}
 {"type": "coordinate", "latitude": 18.52, "longitude": 73.86}
 ```
 `hub_type` is required for hubs (port, icd, mmlp, freight_terminal, rail_station, air_cargo, iw_terminal, icp,
 fci_depot, cold_chain, mandi).
+Use `place` for an industrial estate or a known name, alias or code. If the match is ambiguous, use
+`gis_search_places` to show the choices and confirm which one the user means.
 
 Toll plazas along a route, for a 20-tonne truck:
 ```json
@@ -73,7 +76,8 @@ Rank a state's districts (worst first):
 {"metric": "rail_village_share_10km", "state": "Bihar", "order": "worst", "limit": 10}
 ```
 
-Freight cost by mode:
+Freight cost by mode defaults to the commercial port with the shortest modelled drive time.
+Use `target_port` for a specific port.
 ```json
 {"origin_district": "Indore", "target_port": "Jawaharlal Nehru Port (JNPT/Navi Mumbai)", "payload_tons": 24.0,
  "road_linehaul_rate": 3.60}
@@ -87,6 +91,7 @@ Villages far from a railway station, and a village map:
 
 Facilities: `{"facility_type": "toll_plaza", "state": "Gujarat", "category": "48"}` lists plazas on NH48;
 `{"facility_type": "icd", "query": "Dadri"}` finds an ICD by name.
+Use `industrial_estate` to list or search for industrial parks and estates.
 
 ## When a call fails
 

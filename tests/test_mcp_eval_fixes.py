@@ -73,13 +73,19 @@ def test_unknown_village_map_district_is_not_found_with_a_hint(store):
     assert "gis_search_places" in result["content"][1]["text"]
 
 
-def test_freight_cost_takes_major_port_aliases_and_explains_others(store):
+def test_freight_cost_takes_every_commercial_port_and_explains_others(store):
+    default = payload(call("gis_calculate_intermodal_freight_cost",
+                           {"origin_district": "Balasore", "origin_state": "Odisha"}))
+    assert default["target_port"] == "Dhamra Port"  # fastest commercial port, outside the 12-port gravity baseline
     kandla = payload(call("gis_calculate_intermodal_freight_cost",
                           {"origin_district": "Ludhiana", "origin_state": "Punjab", "target_port": "Kandla"}))
     assert kandla["target_port"] == "Deendayal Port (Kandla)"
+    mundra = payload(call("gis_calculate_intermodal_freight_cost",
+                          {"origin_district": "Ludhiana", "origin_state": "Punjab", "target_port": "Mundra"}))
+    assert mundra["target_port"] == "Mundra Port"
     result = call("gis_calculate_intermodal_freight_cost",
-                  {"origin_district": "Ludhiana", "origin_state": "Punjab", "target_port": "Mundra"})
-    assert result["isError"] and "12 major ports" in result["content"][1]["text"]
+                  {"origin_district": "Ludhiana", "origin_state": "Punjab", "target_port": "Singapore"})
+    assert result["isError"] and "22 commercial ports" in result["content"][1]["text"]
 
 
 def test_port_gravity_takes_aliases_and_lists_baseline_capacities(store):

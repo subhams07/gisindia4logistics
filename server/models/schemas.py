@@ -15,6 +15,7 @@ class StateSummary(BaseModel):
     district_count: int
     village_count: int
     pop_2011_total: Optional[int] = None
+    pop_2026_projected_total: Optional[int] = None
 
 
 class DistrictSummary(BaseModel):
@@ -24,6 +25,7 @@ class DistrictSummary(BaseModel):
     district: Optional[str] = None
     district_code: Optional[int] = None
     pop_2011: Optional[int] = None
+    pop_2026_projected: Optional[int] = None
     area_sqkm: Optional[float] = None
     subdistrict_count: Optional[int] = None
 
@@ -34,6 +36,7 @@ class DistrictScorecard(BaseModel):
     district: Optional[str] = None
     district_code: Optional[int] = None
     pop_2011: Optional[int] = None
+    pop_2026_projected: Optional[int] = None
     is_island: bool = False
     
     # Proximity metrics
@@ -142,7 +145,7 @@ class FreightCostSimulationRequest(BaseModel):
     origin_district: Optional[str] = Field(None, description="Origin district name, e.g. 'Pune' or 'Indore'")
     origin_district_code: Optional[int] = Field(None, gt=0, description="LGD District Code, e.g. 490 (Pune)")
     origin_state: str | None = Field(None, description="State used to disambiguate the origin district")
-    target_port: Optional[str] = Field(None, description="Optional target port name; defaults to nearest major port")
+    target_port: Optional[str] = Field(None, description="Commercial port name, alias or code. Defaults to the fastest of the 22 ports by modelled road time.")
     payload_tons: Optional[float] = Field(20.0, gt=0, description="Shipment weight in metric tonnes")
     custom_parameters: Optional[CostParametersOverride] = None
 
@@ -177,7 +180,8 @@ class FreightCostSimulationResponse(BaseModel):
     modal_shift_savings_per_ton_inr: float
     modal_shift_savings_total_inr: float
     modal_shift_savings_pct: float
-    break_even_distance_km: float
+    break_even_distance_km: Optional[float] = Field(
+        ..., description="Shortest highway km at which rail or DFC costs no more than road: 0 = at any distance, null = never")
 
 
 class PortGravitySimulationRequest(BaseModel):

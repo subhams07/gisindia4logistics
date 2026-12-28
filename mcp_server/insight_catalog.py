@@ -82,7 +82,9 @@ ARGUMENT_MODELS: dict[str, type[BaseModel]] = {
 LOCATION_HELP = (
     "Locations are objects: {\"type\": \"district\", \"district\": \"Pune\", \"state\": \"Maharashtra\"} "
     "(or \"district_code\": 490), {\"type\": \"hub\", \"hub_type\": \"port\", \"name\": \"JNPT\"} (or \"code\": "
-    "\"INNSA\"), or {\"type\": \"coordinate\", \"latitude\": 18.52, \"longitude\": 73.86}."
+    "\"INNSA\"), {\"type\": \"coordinate\", \"latitude\": 18.52, \"longitude\": 73.86}, or {\"type\": \"place\", "
+    "\"query\": \"Chakan MIDC\"} for a named estate, hub, station or town (exact name; a shared name returns the "
+    "candidates to choose from)."
 )
 
 
@@ -194,8 +196,8 @@ def insight_tools() -> list[dict[str, Any]]:
         },
         {
             "name": "gis_get_port_options",
-            "description": "For one district: drive time and road distance to each of the 12 major ports, the "
-                           "nearest of all 22 ports, its gravity-model hinterland (primary and secondary port, "
+            "description": "For one district: drive time and road distance to each of the 22 commercial "
+                           "ports (the 12 major ports also listed apart), its gravity-model hinterland (primary and secondary port, "
                            "contestability) and the modelled road, rail and DFC freight cost to its target port.",
             "inputSchema": {"type": "object", "properties": {
                 "district": _text("District name or LGD code, e.g. 'Nagpur' or '484'", nullable=False),
@@ -204,16 +206,16 @@ def insight_tools() -> list[dict[str, Any]]:
         },
         {
             "name": "gis_get_facility_catchment",
-            "description": "Districts, and their population, within a drive time of a major port (from the "
+            "description": "Districts, and their population, within a drive time of a commercial port (from the "
                            "Stage 4 port matrix) or of an MMLP (from its 4, 8, 12 or 24 hour isochrone).",
             "inputSchema": {"type": "object", "properties": {
-                "facility": _text("One of the 12 major ports (name, alias or UN/LOCODE, e.g. 'JNPT', 'Kandla', 'INIXY') "
+                "facility": _text("One of the 22 commercial ports (name, alias or UN/LOCODE, e.g. 'JNPT', 'Mundra', 'INIXY') "
                                   "or an MMLP name",
                                   nullable=False),
                 "max_hours": {"type": "number", "exclusiveMinimum": 0, "maximum": 48,
                               "description": "Drive time in hours (MMLPs: 4, 8, 12 or 24)"},
                 "facility_type": {"type": "string", "enum": ["port", "mmlp"],
-                                  "description": "'port' (one of the 12 major ports, default) or 'mmlp'"},
+                                  "description": "'port' (one of the 22 commercial ports, default) or 'mmlp'"},
                 "limit": _int(1, 200, 50, "Districts to list (totals cover all)"),
             }, "required": ["facility", "max_hours"]},
         },

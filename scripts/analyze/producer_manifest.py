@@ -31,9 +31,11 @@ REQUIRED_ARTIFACTS = (
 )
 FIXED_INPUTS = (
     "administrative/india_districts_lgd.geojson",
+    "administrative/india_states_lgd.parquet",
     "demographic/district_population_estimates.csv",
     "rail/railway_stations.csv",
     "rail/freight_terminals.csv",
+    "rail/dfc_stations.csv",
     "logistics_hubs/ports.csv",
     "logistics_hubs/icds.csv",
     "logistics_hubs/mmlps.csv",
@@ -44,21 +46,26 @@ FIXED_INPUTS = (
 HIGHWAY_SOURCES = ("roads/india_nh_network.parquet", "roads/india_nh_network.geojson")
 RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 LIMITATIONS = (
-    "Strategic highway estimates, not navigation: no door-to-door routes, one-way rules or congestion.",
-    "Freight costs and tolls are modelled; they are not official tariffs, and no rail network is routed.",
-    "District populations are Census 2011 figures estimated for the current districts.",
-    "The gravity parameters alpha and beta are uncalibrated (the values used are under config).",
-    "Isochrones are approximate coverage: the convex hull of the highway nodes reached plus 8 km, on the piece of the "
+    "Strategic highway estimates, not navigation: multi-candidate snapping (up to 4 nodes/component) without one-way rules or congestion.",
+    "Freight costs and tolls are modelled; break-even distances are solved analytically; DFC needs a station within 150 km, whose truck leg is charged, and a port on the Western DFC or its feeders.",
+    "District Census 2011 populations are allocated to current districts (with official MoHFW 2026 state-scaled projections alongside).",
+    "The gravity parameters alpha and beta are uncalibrated (the values used are under config); all 22 commercial ports are in the travel matrix.",
+    "Isochrones are approximate coverage: land-clipped concave hull of the highway nodes reached plus 8 km, on the piece of the "
     f"network nearest the hub (within 150 km, at least {MIN_SUPPORTED_COMPONENT_NODES} nodes).",
     "Recomputing the outputs does not make their sources newer or change their licences.",
 )
 
 
 def input_paths(source_root) -> dict[str, Path]:
-    """The ten fixed inputs and the highway layer (Parquet if present, as in graph_builder), by logical path."""
+    """Every file read by the producers, including their selected Parquet layers."""
     root = Path(source_root)
     highway = next((name for name in HIGHWAY_SOURCES if (root / name).is_file()), HIGHWAY_SOURCES[0])
     paths = {name: root / name for name in (*FIXED_INPUTS, highway)}
+    # The travel matrix reads GeoJSON. DFC distances prefer its Parquet twin
+    # when available, so adding, changing or removing that file matters too.
+    districts = "administrative/india_districts_lgd.parquet"
+    if (root / districts).is_file():
+        paths[districts] = root / districts
     missing = [name for name, path in paths.items() if not path.is_file()]
     if missing:
         raise FileNotFoundError("Missing Stage 4 inputs: " + ", ".join(missing))

@@ -63,13 +63,13 @@ def test_import_provenance_reexports_defaults_and_constructor_shape():
 # transport round() bypassed. Not an oracle copied from the new core formula.
 @pytest.mark.parametrize("inputs,costs,times,winner,savings,pct,marker", [
     ((150., 3., 30., "Maharashtra"), (696.7307692307693, 919.5600000000001, 638.985),
-     (3., 18.48, 5.55), "Dedicated Freight Corridor (DFC)", 57.74576923076927, 8.288103781396638, 210.),
+     (3., 18.48, 5.55), "Dedicated Freight Corridor (DFC)", 57.74576923076927, 8.288103781396638, 126.3),
     ((1250., 20., None, "Gujarat"), (4741.923076923077, 3040.625, 2119.875),
-     (20., 66., 24.25), "Dedicated Freight Corridor (DFC)", 2622.048076923077, 55.295036093762675, 210.),
+     (20., 66., 24.25), "Dedicated Freight Corridor (DFC)", 2622.048076923077, 55.295036093762675, 162.8),
     ((450., 7., 150., "Tamil Nadu"), (1795.1923076923076, 1863.18, None),
-     (7., 31.44, None), "Road Trucking", 0., 0., 380.),
+     (7., 31.44, None), "Road Trucking", 0., 0., 489.1),
     ((0., 0., None, "Bihar"), (140., 640., 532.5),
-     (0., 12., 3.), "Road Trucking", 0., 0., 210.),
+     (0., 12., 3.), "Road Trucking", 0., 0., 162.4),
 ])
 def test_frozen_live_defaults(inputs, costs, times, winner, savings, pct, marker):
     result = core.calculate_unit_costs(*inputs)
@@ -211,17 +211,17 @@ def test_invalid_state_rejected(state):
 
 
 @pytest.mark.parametrize("state", ["Uttar Pradesh", "Haryana", "Rajasthan", "Gujarat", "Maharashtra",
-                                   "Punjab", "Bihar", "Jharkhand", "West Bengal"])
+                                   "Punjab", "Bihar"])
 def test_dfc_eligibility_and_markers(state):
     assert calculate(state=state).dfc_rail is not None
-    assert calculate(state=state).break_even_distance_km == 210.
+    assert calculate(state=state).break_even_distance_km == 126.3
 
 
 def test_unavailable_dfc_is_none_not_nan():
     result = calculate(state="Odisha")
     assert result.dfc_rail is None
     assert core.scale_shipment(result, 20.).dfc_rail is None
-    assert result.break_even_distance_km == 380.
+    assert result.break_even_distance_km == 294.1
 
 
 def test_exact_ties_and_zero_baseline():
@@ -340,3 +340,51 @@ def test_nonrepresentable_integer_sources_are_categorized(field):
 def test_invalid_override_mapping_values(field, value):
     with pytest.raises(core.ParameterValidationError):
         calculate(parameters={field: value})
+
+
+def test_kolkata_is_not_on_the_eastern_dfc():
+    """The EDFC ends at Sonnagar in Bihar, about 490 km from Kolkata."""
+    assert not any("Kolkata" in port for port in core.DFC_SERVED_PORTS)
+    assert not core.is_dfc_corridor_eligible(10., "Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex")
+    assert core.is_dfc_corridor_eligible(150., "Mundra Port") and not core.is_dfc_corridor_eligible(150.1, "Mundra Port")
+    assert calculate(state="West Bengal").dfc_rail is None and calculate(state="Jharkhand").dfc_rail is None
+
+
+def test_the_truck_leg_to_the_dfc_station_is_charged_in_full():
+    at_station, far = (calculate(dfc_eligible=True, dfc_station_km=km) for km in (0., 150.))
+    assert far.dfc_first_mile_km == pytest.approx(210.)
+    assert far.dfc_rail.cost_per_ton_inr - at_station.dfc_rail.cost_per_ton_inr == pytest.approx(210. * 4.2)
+    assert far.conventional_rail == at_station.conventional_rail
+
+
+def test_an_inland_destination_pays_a_last_mile_and_a_port_does_not():
+    port = calculate(dfc_eligible=True, dfc_station_km=20.)
+    inland = calculate(dfc_eligible=True, dfc_station_km=20., inland_destination=True, destination_terminal_km=30.,
+                       destination_dfc_station_km=50.)
+    assert port.last_mile_km == 0. and inland.last_mile_km == 30. and inland.dfc_last_mile_km == pytest.approx(70.)
+    assert inland.conventional_rail.cost_per_ton_inr - port.conventional_rail.cost_per_ton_inr == pytest.approx(30. * 4.2 + 120.)
+    assert inland.dfc_rail.cost_per_ton_inr - port.dfc_rail.cost_per_ton_inr == pytest.approx(70. * 4.2 + 120.)
+    assert inland.road == port.road
+    assert inland.break_even_distance_km > port.break_even_distance_km
+
+
+def test_break_even_tells_always_from_never():
+    never = calculate(state="Odisha", parameters={"road_linehaul_rate": 0., "toll_cost_per_plaza": 0., "inventory_holding_rate": 0.})
+    always = calculate(state="Odisha", parameters={"road_handling_cost": 5000.})
+    assert never.optimal_mode == "Road Trucking" and never.break_even_distance_km is None
+    assert always.optimal_mode == "Conventional Rail" and always.break_even_distance_km == 0.
+
+
+@pytest.mark.parametrize("terminal_km", [0., 30., 100.])
+@pytest.mark.parametrize("road_rate", [2., 3.3, 6.])
+def test_break_even_is_where_the_costs_cross(terminal_km, road_rate):
+    """Checked against the cost function itself, below and above the reported distance."""
+    def gap(km):
+        r = calculate(road_km=km, drive_hours=km / 50., terminal_km=terminal_km, state="Odisha", parameters={"road_linehaul_rate": road_rate})
+        return r.conventional_rail.cost_per_ton_inr - r.road.cost_per_ton_inr
+    found = calculate(road_km=500., drive_hours=10., terminal_km=terminal_km, state="Odisha",
+                      parameters={"road_linehaul_rate": road_rate}).break_even_distance_km
+    if found is None:
+        assert gap(5000.) > 0
+    else:
+        assert found > 0 and gap(found - 1.) > 0 and gap(found + 1.) < 0

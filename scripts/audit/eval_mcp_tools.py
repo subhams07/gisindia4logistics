@@ -56,7 +56,7 @@ CASES = [
          expect=["gis_plan_highway_route"],
          args={"origin": {"type": "district", "district": "Nagpur", "state": "Maharashtra"},
                "destination": {"type": "district", "district": "Hyderabad", "state": "Telangana"},
-               "include_route_geometry": True}),
+               "geometry_detail": "simplified"}),
     dict(id="matrix", query="We have warehouses in Pune, Nashik and Ahmednagar. Which is closest by road to Mundra and to JNPT?",
          expect=["gis_distance_matrix"],
          args={"origins": [{"type": "district", "district": d, "state": "Maharashtra"}

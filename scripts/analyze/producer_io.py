@@ -108,6 +108,82 @@ def district_population(districts, population):
     return pd.Series(result, index=districts.index, name="pop_2011", dtype=float)
 
 
+def district_dfc_station_km(districts, data_dir):
+    """WGS84 geodesic km from each district's representative point to the nearest DFC station.
+
+    Returns None when either rail/dfc_stations.csv or the LGD districts geometry layer is absent
+    (allowing minimal synthetic tests to fall back cleanly to state-level DFC membership).
+    """
+    if data_dir is None:
+        return None
+    root = Path(data_dir)
+    dfc_path = root / "rail" / "dfc_stations.csv"
+    if not dfc_path.is_file():
+        return None
+    dist_path = next(
+        (root / rel for rel in ("administrative/india_districts_lgd.parquet", "administrative/india_districts_lgd.geojson")
+         if (root / rel).is_file()),
+        None,
+    )
+    if dist_path is None:
+        return None
+    dfc = pd.read_csv(dfc_path)
+    if not {"latitude", "longitude"}.issubset(dfc.columns):
+        return None
+    dfc_lat = pd.to_numeric(dfc["latitude"], errors="coerce")
+    dfc_lon = pd.to_numeric(dfc["longitude"], errors="coerce")
+    valid_dfc = dfc_lat.notna() & dfc_lon.notna() & dfc_lat.between(-90, 90) & dfc_lon.between(-180, 180)
+    if not valid_dfc.any():
+        return None
+    dfc_lons = dfc_lon[valid_dfc].to_numpy(dtype=float)
+    dfc_lats = dfc_lat[valid_dfc].to_numpy(dtype=float)
+
+    import geopandas as gpd
+    import numpy as np
+    from pyproj import Geod
+
+    gdf = (gpd.read_parquet(dist_path, columns=["state", "district", "district_code", "geometry"])
+           if dist_path.suffix == ".parquet" else gpd.read_file(dist_path))
+    if not {"state", "district", "district_code", "geometry"}.issubset(gdf.columns):
+        return None
+    proj = gdf.to_crs(7755)
+    valid_geom = proj.geometry.notna() & ~proj.geometry.is_empty & proj.geometry.is_valid
+    by_code, by_pair = {}, {}
+    if valid_geom.any():
+        pts = proj.loc[valid_geom].geometry.representative_point().to_crs(4326)
+        for idx, pt in zip(gdf.index[valid_geom], pts):
+            row = gdf.loc[idx]
+            code = _code(row["district_code"])
+            pair = _pair(row)
+            xy = (float(pt.x), float(pt.y))
+            if code is not None:
+                by_code[(pair[0], code)] = xy
+            by_pair[pair] = xy
+
+    geod = Geod(ellps="WGS84")
+    out = np.full(len(districts), np.nan, dtype=float)
+    for pos, row in enumerate(districts.to_dict("records")):
+        code = _code(row.get("district_code"))
+        try:
+            pair = _pair(row)
+        except ValueError:
+            continue
+        xy = by_code.get((pair[0], code)) if code is not None else by_pair.get(pair)
+        if xy is None:
+            xy = by_pair.get(pair)
+        if xy is None:
+            continue
+        lon_d, lat_d = xy
+        _, _, metres = geod.inv(
+            np.full(len(dfc_lons), lon_d, dtype=float),
+            np.full(len(dfc_lats), lat_d, dtype=float),
+            dfc_lons,
+            dfc_lats,
+        )
+        out[pos] = float(np.min(metres)) / 1000.0
+    return pd.Series(out, index=districts.index, name="dfc_station_km", dtype=float)
+
+
 def _atomic_frame(frame, path, method, **kwargs):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -122,7 +198,7 @@ def _atomic_frame(frame, path, method, **kwargs):
 
 
 def atomic_write_csv(frame, path):
-    _atomic_frame(frame, path, "to_csv", index=False)
+    _atomic_frame(frame, path, "to_csv", index=False, lineterminator="\n")
 
 
 def atomic_write_parquet(frame, path):
@@ -130,12 +206,18 @@ def atomic_write_parquet(frame, path):
 
 
 def atomic_write_geojson(frame, path):
+    import geopandas as gpd
+
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Drivers may refuse an already-existing zero-byte file.
     with tempfile.TemporaryDirectory(dir=path.parent, prefix="." + path.name + ".") as directory:
         temporary = Path(directory) / path.name
         frame.to_file(temporary, driver="GeoJSON")
+        saved = gpd.read_file(temporary).geometry
+        if (saved.isna().tolist() != frame.geometry.isna().tolist()
+                or not saved.dropna().is_valid.all() or saved.is_empty.any()):
+            raise ValueError(f"Invalid or missing geometry after writing {path.name}")
         os.replace(temporary, path)
 
 
