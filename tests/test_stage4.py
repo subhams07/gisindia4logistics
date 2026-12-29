@@ -48,6 +48,8 @@ def test_a_run_writes_the_seven_outputs_and_a_manifest_that_matches_them(world):
     assert manifest == pm.read_manifest(analysis / pm.MANIFEST_FILENAME)
     assert issues(root / "data", analysis) == []
     assert manifest["run_id"] == RUN and manifest["config"]["alpha"] == 0.85 and manifest["config"]["beta"] == 1.65
+    assert manifest["config"]["gravity_scope"] == "commercial"
+    assert len(manifest["config"]["capacities"]) == 22
     assert manifest["graph"]["selected_source"] == "roads/india_nh_network.parquet" and manifest["graph"]["node_count"] > 0
     assert set(manifest["inputs"]) == {*pm.FIXED_INPUTS, "roads/india_nh_network.parquet"}
     assert str(root) not in json.dumps(manifest)  # Logical paths only: the manifest is published.
@@ -252,6 +254,7 @@ WRONG_VALUES = {
     "faster port ignored": (MATRIX, put(0, drive_hours_to_mumbai=0.2, road_km_to_mumbai=15.0), "summary: no major port is faster"),
     "port row not from the matrix": (SUMMARY, put(0, port_road_distance_km=30.0), "summary: a nearest major port repeats the matrix"),
     "freight cost": (FREIGHT, put(0, road_cost_per_ton_inr=251.3), "freight: costs recomputed"),
+    "freight co2": (FREIGHT, put(0, road_co2_kg_per_ton=99.99), "freight: costs recomputed"),
     "cheapest mode": (FREIGHT, put(0, optimal_mode="Conventional Rail"), "freight: costs recomputed"),
     "port share": (HINTERLAND, put(0, primary_port_probability=17.5), "hinterland: gravity shares recomputed"),
     "hub without its catchments": (ISO, lambda f: f[f.hub_name != "M2"], "isochrones_mmlp: every source hub and threshold"),

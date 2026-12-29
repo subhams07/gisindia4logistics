@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import LineString, Point
 
-from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA
+from scripts.analyze.port_hinterland_model import NON_MAJOR_PORT_DATA, PORT_MATRIX_DATA
 
 
 def write_source(root):
@@ -41,11 +41,18 @@ def write_source(root):
     near, middle, east, nowhere = ({"longitude": p.x, "latitude": p.y} for p in
                                    gpd.GeoSeries([road[3], road[1], far[0], unreachable], crs=7755).to_crs(4326))
     broken = {"longitude": 73., "latitude": np.nan}
-    keys = [column.replace("drive_hours_to_", "", 1) for column in PORT_MATRIX_DATA]
-    places = [near] * 10 + [nowhere, broken]
+    major_keys = [column.replace("drive_hours_to_", "", 1) for column in PORT_MATRIX_DATA]
+    major_places = [near] * 10 + [nowhere, broken]
+    minor_keys = [column.replace("drive_hours_to_", "", 1) for column in NON_MAJOR_PORT_DATA]
+    minor_places = [near] * len(minor_keys)
+    port_rows = (
+        [{"name": "Port of " + key.replace("_", " ") + " Port", "hub_type": "major_port", **place}
+         for key, place in zip(major_keys, major_places)]
+        + [{"name": "Port of " + key.replace("_", " ") + " Port", "hub_type": "minor_port", **place}
+           for key, place in zip(minor_keys, minor_places)]
+    )
     tables = {
-        "logistics_hubs/ports.csv": [{"name": "Port of " + key.replace("_", " ") + " Port", "hub_type": "major_port", **place}
-                                     for key, place in zip(keys, places)],
+        "logistics_hubs/ports.csv": port_rows,
         "rail/freight_terminals.csv": [{"name": "Terminal", **middle}, {"name": "Tie", **middle}, {"name": "Invalid", **broken}],
         "rail/railway_stations.csv": [{"station_name": "RailA", **near}, {"station_name": "RailB", **middle}],
         "rail/dfc_stations.csv": [{"station_name": "New Synthetic DFC", "corridor": "WDFC", "state": "Maharashtra", **near}],

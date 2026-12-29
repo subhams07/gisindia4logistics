@@ -40,26 +40,39 @@ PORT_MATRIX_DATA = {
     "drive_hours_to_mormugao": ("Mormugao Port", 20.50),
 }
 
-# Non-major commercial ports included in nh_district_port_matrix.csv (routing, freight cost,
-# port options, catchments); gravity baseline remains the 12 IPA major ports unless a caller
-# supplies explicit custom capacities.
-NON_MAJOR_PORT_COLUMNS = {
-    "drive_hours_to_mundra": "Mundra Port",
-    "drive_hours_to_pipavav": "Pipavav Port",
-    "drive_hours_to_hazira": "Hazira Port",
-    "drive_hours_to_dahej": "Dahej Port",
-    "drive_hours_to_dhamra": "Dhamra Port",
-    "drive_hours_to_gangavaram": "Gangavaram Port",
-    "drive_hours_to_krishnapatnam": "Krishnapatnam Port",
-    "drive_hours_to_karaikal": "Karaikal Port",
-    "drive_hours_to_vizhinjam_international_seaport": "Vizhinjam International Seaport",
-    "drive_hours_to_kattupalli": "Kattupalli Port",
+# Non-major commercial ports included in nh_district_port_matrix.csv and the default
+# 22-port commercial gravity model (FY24/FY25 official/capacity baselines, MMT).
+NON_MAJOR_PORT_DATA = {
+    "drive_hours_to_mundra": ("Mundra Port", 180.0),                         # APSEZ FY24 official (FY25: 200.7 MMT)
+    "drive_hours_to_krishnapatnam": ("Krishnapatnam Port", 59.0),            # APSEZ FY24 official (FY25: 55.0 MMT)
+    "drive_hours_to_dhamra": ("Dhamra Port", 43.0),                          # APSEZ FY24 official (FY25: 46.0 MMT)
+    "drive_hours_to_gangavaram": ("Gangavaram Port", 37.0),                  # APSEZ FY24 official
+    "drive_hours_to_hazira": ("Hazira Port", 26.0),                          # APSEZ FY24 official (FY25: 27.4 MMT)
+    "drive_hours_to_pipavav": ("Pipavav Port", 12.5),                        # GPPL FY24: 808,464 TEU * 10.5 t/TEU (~8.49) + 2.71 dry + 1.29 liquid bulk
+    "drive_hours_to_karaikal": ("Karaikal Port", 12.0),                      # APSEZ FY24 official (FY25: 12.9 MMT)
+    "drive_hours_to_kattupalli": ("Kattupalli Port", 12.0),                  # APSEZ FY24 official (FY25: 14.1 MMT)
+    "drive_hours_to_dahej": ("Dahej Port", 10.3),                            # APSEZ FY24 official
+    "drive_hours_to_vizhinjam_international_seaport": ("Vizhinjam International Seaport", 10.5),  # Phase 1 designed eq. (1.0 M TEU * 10.5 t/TEU)
 }
 
+COMMERCIAL_PORT_MATRIX_DATA = {**PORT_MATRIX_DATA, **NON_MAJOR_PORT_DATA}
+
+NON_MAJOR_PORT_COLUMNS = {col: name for col, (name, _) in NON_MAJOR_PORT_DATA.items()}
+
 ALL_COMMERCIAL_PORT_COLUMNS = {
-    **{col: name for col, (name, _) in PORT_MATRIX_DATA.items()},
-    **NON_MAJOR_PORT_COLUMNS,
+    col: name for col, (name, _) in COMMERCIAL_PORT_MATRIX_DATA.items()
 }
+
+VALID_GRAVITY_SCOPES = ("commercial", "major")
+
+
+def port_matrix_for_scope(scope: str = "commercial") -> dict:
+    """Return baseline port capacity mapping for ``scope`` ('commercial' = 22 ports, 'major' = 12 IPA ports)."""
+    if scope == "commercial":
+        return COMMERCIAL_PORT_MATRIX_DATA
+    if scope == "major":
+        return PORT_MATRIX_DATA
+    raise ValueError(f"Invalid gravity scope {scope!r}: expected one of {VALID_GRAVITY_SCOPES}")
 
 
 def canonical_port_capacities(capacities: dict) -> dict:
@@ -97,8 +110,9 @@ def _power(base, exponent):
     return value
 
 
-def _capacities(overrides):
-    capacities = {key: cap for key, (_, cap) in PORT_MATRIX_DATA.items()}
+def _capacities(overrides, scope="commercial"):
+    base = port_matrix_for_scope(scope)
+    capacities = {key: cap for key, (_, cap) in base.items()}
     if overrides is not None:
         if not isinstance(overrides, dict):
             raise ValueError("Port capacities must be a mapping")
@@ -109,19 +123,23 @@ def _capacities(overrides):
     return capacities
 
 
-def build_port_hinterland(df_matrix, population, port_data=None, alpha=0.85, beta=1.65):
+def build_port_hinterland(df_matrix, population, port_data=None, alpha=0.85, beta=1.65, scope="commercial"):
     """Pure allocation; port_data is {matrix_time_column: positive_capacity}.
 
-    Partial capacity overrides retain all twelve ports and fixed source order.
-    All twelve time/km pairs are required. Paired nulls are valid unreachability;
-    partial nulls and malformed/negative/nonfinite/bool numbers are corruption.
-    Zero times are excluded, matching live gravity; zero distances remain valid.
-    Population enrichment uses the primary matrix identities through W0.
+    ``scope`` selects the port universe: ``'commercial'`` (default, 22 ports:
+    12 IPA major + 10 non-major) or ``'major'`` (12 IPA major ports only).
+    Partial capacity overrides retain all ports in the active scope and fixed
+    source order. All time/km pairs in the active scope are required. Paired
+    nulls are valid unreachability; partial nulls and malformed/negative/
+    nonfinite/bool numbers are corruption. Zero times are excluded, matching
+    live gravity; zero distances remain valid. Population enrichment uses the
+    primary matrix identities through W0.
     """
+    base_ports = port_matrix_for_scope(scope)
     alpha, beta = _number(alpha, "alpha"), _number(beta, "beta")
-    capacities = _capacities(port_data)
+    capacities = _capacities(port_data, scope=scope)
     required = {"state", "district", "district_code"}
-    for col in PORT_MATRIX_DATA:
+    for col in base_ports:
         required.update((col, col.replace("drive_hours_to_", "road_km_to_", 1)))
     if not required.issubset(df_matrix.columns):
         raise ValueError("Missing required matrix identity or paired time/km columns")
@@ -130,7 +148,7 @@ def build_port_hinterland(df_matrix, population, port_data=None, alpha=0.85, bet
     results = []
     for row, pop in zip(df_matrix.to_dict("records"), populations):
         utilities, times = {}, {}
-        for col, (name, _) in PORT_MATRIX_DATA.items():
+        for col, (name, _) in base_ports.items():
             hours, km = row[col], row[col.replace("drive_hours_to_", "road_km_to_", 1)]
             missing_hours, missing_km = _missing(hours), _missing(km)
             if missing_hours != missing_km:
@@ -175,12 +193,15 @@ def build_port_hinterland(df_matrix, population, port_data=None, alpha=0.85, bet
 
 
 def run_port_gravity_model(alpha=0.85, beta=1.65, custom_capacities=None, output_csv=None,
-                           *, data_dir=None, matrix_csv=None, population_csv=None):
+                           *, data_dir=None, matrix_csv=None, population_csv=None, scope="commercial"):
     """Preserve positional calls and display-name custom-capacity compatibility.
 
-    Keyword root/staged overrides never fall back to repository data. Publication
-    occurs only after validating/calculating every row. Return the built frame.
+    ``scope`` selects ``'commercial'`` (default, 22 ports) or ``'major'`` (12
+    IPA major ports). Keyword root/staged overrides never fall back to
+    repository data. Publication occurs only after validating/calculating every
+    row. Return the built frame.
     """
+    base_ports = port_matrix_for_scope(scope)
     root = Path(data_dir) if data_dir is not None else Path(os.environ.get("GIS4LOGISTICS_DATA_PATH", DATA_DIR))
     matrix_path = Path(matrix_csv) if matrix_csv is not None else root / "analysis/nh_district_port_matrix.csv"
     population_path = Path(population_csv) if population_csv is not None else root / "demographic/district_population_estimates.csv"
@@ -188,12 +209,14 @@ def run_port_gravity_model(alpha=0.85, beta=1.65, custom_capacities=None, output
     if custom_capacities is not None:
         if not isinstance(custom_capacities, dict):
             raise ValueError("Port capacities must be a mapping")
-        names = {name: col for col, (name, _) in PORT_MATRIX_DATA.items()}
+        names = {name: col for col, (name, _) in base_ports.items()}
         custom_capacities = canonical_port_capacities(custom_capacities)
         if set(custom_capacities) - set(names):
             raise ValueError("Unknown custom port capacity key")
         overrides = {names[name]: value for name, value in custom_capacities.items()}
-    frame = build_port_hinterland(pd.read_csv(matrix_path), pd.read_csv(population_path), overrides, alpha, beta)
+    frame = build_port_hinterland(
+        pd.read_csv(matrix_path), pd.read_csv(population_path), overrides, alpha, beta, scope=scope
+    )
     path = Path(output_csv) if output_csv is not None else root / "analysis/district_port_hinterland_catchment.csv"
     producer_io.atomic_write_csv(frame, path)
     return frame
@@ -203,7 +226,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--alpha", type=float, default=0.85)
     parser.add_argument("--beta", type=float, default=1.65)
-    parser.add_argument("--config", type=Path, help="JSON with alpha, beta and port_capacities")
+    parser.add_argument("--scope", choices=VALID_GRAVITY_SCOPES, default="commercial")
+    parser.add_argument("--config", type=Path, help="JSON with alpha, beta, scope and port_capacities")
     parser.add_argument("--output-csv", type=Path)
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--matrix-csv", type=Path)
@@ -217,7 +241,8 @@ def main(argv=None):
                   / (args.output_csv.name if args.output_csv else "district_port_hinterland_catchment.csv"))
     return run_port_gravity_model(cfg.get("alpha", args.alpha), cfg.get("beta", args.beta),
         cfg.get("port_capacities"), output_csv, data_dir=args.data_dir,
-        matrix_csv=args.matrix_csv, population_csv=args.population_csv)
+        matrix_csv=args.matrix_csv, population_csv=args.population_csv,
+        scope=cfg.get("scope", args.scope))
 
 
 if __name__ == "__main__":

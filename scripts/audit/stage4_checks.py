@@ -23,7 +23,7 @@ from scripts.analyze import freight_cost_core as freight
 from scripts.analyze import generate_isochrones as iso_producer
 from scripts.analyze import highway_pair_kernel as kernel
 from scripts.analyze.nh_travel_matrix import ACCESS_SPEED, HUB_FILES, KINDS, SUMMARY_COLUMNS
-from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA, build_port_hinterland
+from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA, build_port_hinterland, port_matrix_for_scope
 from scripts.analyze.producer_io import (
     MANIFEST_FILENAME, district_dfc_station_km, district_population, is_island_state,
 )
@@ -39,7 +39,9 @@ COLUMNS = {
     "summary": SUMMARY_COLUMNS,
     "freight": IDENTITY + ["pop_2011", "is_island", "target_port", "road_distance_km", "road_drive_time_hours",
                            "road_cost_per_ton_inr", "rail_cost_per_ton_inr", "dfc_cost_per_ton_inr", "optimal_mode",
-                           "modal_shift_savings_inr", "modal_shift_savings_pct", "break_even_distance_km"],
+                           "modal_shift_savings_inr", "modal_shift_savings_pct", "break_even_distance_km",
+                           "road_co2_kg_per_ton", "rail_co2_kg_per_ton", "dfc_co2_kg_per_ton",
+                           "co2_savings_kg_per_ton", "co2_savings_pct"],
     "hinterland": IDENTITY + ["pop_2011", "is_island", "primary_port", "primary_port_probability", "primary_port_drive_hours",
                               "secondary_port", "secondary_port_probability", "secondary_port_drive_hours",
                               "hinterland_category", "contestability_index"],
@@ -119,7 +121,12 @@ def freight_costs(summary, parameters, source_root=None) -> pd.DataFrame:
                        dfc_cost_per_ton_inr=round(unit.dfc_rail.cost_per_ton_inr, 1) if unit.dfc_rail else None,
                        optimal_mode=unit.optimal_mode, modal_shift_savings_inr=round(unit.modal_shift_savings_per_ton_inr, 1),
                        modal_shift_savings_pct=round(unit.modal_shift_savings_pct, 1),
-                       break_even_distance_km=unit.break_even_distance_km)
+                       break_even_distance_km=unit.break_even_distance_km,
+                       road_co2_kg_per_ton=round(unit.road.co2_kg_per_ton, 2),
+                       rail_co2_kg_per_ton=round(unit.conventional_rail.co2_kg_per_ton, 2),
+                       dfc_co2_kg_per_ton=round(unit.dfc_rail.co2_kg_per_ton, 2) if unit.dfc_rail else None,
+                       co2_savings_kg_per_ton=round(unit.co2_savings_kg_per_ton, 2),
+                       co2_savings_pct=round(unit.co2_savings_pct, 1))
         rows.append(out)
     return as_read(pd.DataFrame(rows))
 
@@ -141,6 +148,11 @@ def table_checks(check, source_root, tables, parquet, config) -> bool:
     all_port_hours = list(hours_to)
     all_port_km = [km_column(c) for c in all_port_hours]
     columns = {**COLUMNS, "matrix": IDENTITY + [c for hours in all_port_hours for c in (hours, km_column(hours))]}
+    gravity_scope = config.get("gravity_scope", "major")
+    gravity_ports = port_matrix_for_scope(gravity_scope)
+    if gravity_scope == "commercial":
+        check("matrix", "ports.csv and the gravity model list the same commercial ports", "FAIL",
+              set(hours_to) == set(gravity_ports))
     check("matrix", "ports.csv and the gravity model list the same major ports", "FAIL", set(major_hours_to) == set(PORT_HOURS))
     wrong = {name for name, frame in tables.items() if list(frame) != columns[name]}
     for name, frame in tables.items():
@@ -189,11 +201,11 @@ def table_checks(check, source_root, tables, parquet, config) -> bool:
     rule("summary", "a nearest major port repeats the matrix values", ~in_set | matching_rows(summary, in_matrix))
 
     rule("freight", "costs recomputed from the summary", matching_rows(tables["freight"], freight_costs(summary, config["freight_parameters"], source_root)))
-    capacities = {column: config["capacities"][name] for column, (name, _) in PORT_MATRIX_DATA.items()}
+    capacities = {column: config["capacities"][name] for column, (name, _) in gravity_ports.items()}
     name = "gravity shares recomputed from the matrix"
     try:
         expected = build_port_hinterland(matrix, pd.read_csv(source_root / "demographic/district_population_estimates.csv"),
-                                         port_data=capacities, alpha=config["alpha"], beta=config["beta"])
+                                         port_data=capacities, alpha=config["alpha"], beta=config["beta"], scope=gravity_scope)
         rule("hinterland", name, matching_rows(tables["hinterland"], as_read(expected)))
     except ValueError as error:  # The gravity model refuses a malformed matrix.
         check("hinterland", name, "FAIL", False, str(error))

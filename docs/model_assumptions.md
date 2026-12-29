@@ -47,11 +47,51 @@ Main assumptions include:
 - all 22 commercial ports use the district-to-port highway matrix for distance and time. Omitting the destination selects the port with the shortest modelled drive time.
 - rail route length is approximated from road distance rather than a complete rail-network path.
 
+### Freight CO2 emissions
+
+The freight cost engine also computes per-tonne and total-shipment CO2 emissions (kg CO2) using configurable emission factors derived from **NITI Aayog & Rocky Mountain Institute (RMI), *Fast Tracking Freight in India* (June 2021)**:
+
+| Parameter | Default (g CO2 / tonne-km) | Basis |
+|---|---|---|
+| `road_co2_g_per_tkm` | **101.0** | Road HDV diesel freight (NITI Aayog & RMI 2021) |
+| `rail_co2_g_per_tkm` | **11.5** | Conventional Indian Railways freight (NITI Aayog & RMI 2021) |
+| `dfc_co2_g_per_tkm` | **9.5** | Electrified heavy-haul double-stack DFC (model assumption) |
+
+Feeder truck legs (first-mile and, for inland-to-inland trips, last-mile) are charged at `road_co2_g_per_tkm`:
+
+- Road: `road_km × road_co2_g_per_tkm / 1000` kg CO2/tonne
+- Conventional rail: `(rail_km × rail_co2_g_per_tkm + (first_mile_km + last_mile_km) × road_co2_g_per_tkm) / 1000` kg CO2/tonne
+- DFC: `(dfc_km × dfc_co2_g_per_tkm + (dfc_first_mile_km + dfc_last_mile_km) × road_co2_g_per_tkm) / 1000` kg CO2/tonne
+
+`co2_savings_kg_per_ton` and `co2_savings_pct` compare Road Trucking minus the cost-optimal mode (and equal `0.0` when road is optimal or road CO2 is `0`). Defaults are scenario parameters, not audited corporate carbon accounting factors; override them with carrier- or corridor-specific factors for reporting.
+
 Defaults are scenario parameters, not market quotations. Users should override them with dated, cited commercial assumptions and run sensitivity analysis.
 
 ## 4. Port hinterland model
 
 The current Huff/Reilly-inspired endpoint computes utility from port throughput capacity and drive-time friction. It then assigns each district to the port with the highest utility.
+
+Two port universes are supported via `scope`:
+
+- **`scope="commercial"` (default):** all **22 commercial ports** — the 12 IPA major ports (FY24 MMT from `data/freight/port_throughput_annual.csv`) plus the 10 non-major commercial ports listed below.
+- **`scope="major"`:** the **12 IPA major ports** only (legacy baseline).
+
+### Non-major commercial port capacity baselines (`NON_MAJOR_PORT_DATA`)
+
+| Port | Matrix Column | Baseline (MMT) | Source / Notes |
+|---|---|---|---|
+| Mundra Port | `drive_hours_to_mundra` | **180.0** | APSEZ FY24 official cargo volume (FY25: 200.7 MMT) |
+| Krishnapatnam Port | `drive_hours_to_krishnapatnam` | **59.0** | APSEZ FY24 official (FY25: 55.0 MMT) |
+| Dhamra Port | `drive_hours_to_dhamra` | **43.0** | APSEZ FY24 official (FY25: 46.0 MMT) |
+| Gangavaram Port | `drive_hours_to_gangavaram` | **37.0** | APSEZ FY24 official |
+| Hazira Port | `drive_hours_to_hazira` | **26.0** | APSEZ FY24 official (FY25: 27.4 MMT) |
+| Pipavav Port | `drive_hours_to_pipavav` | **12.5** | GPPL FY24 official: 808,464 TEUs × **10.5 t/TEU** (~8.49 MMT) + 2.71 MMT dry bulk + 1.29 MMT liquid bulk |
+| Karaikal Port | `drive_hours_to_karaikal` | **12.0** | APSEZ FY24 official (FY25: 12.9 MMT) |
+| Kattupalli Port | `drive_hours_to_kattupalli` | **12.0** | APSEZ FY24 official (FY25: 14.1 MMT) |
+| Dahej Port | `drive_hours_to_dahej` | **10.3** | APSEZ FY24 official |
+| Vizhinjam International Seaport | `drive_hours_to_vizhinjam_international_seaport` | **10.5** | Phase 1 designed capacity equivalent (1.0 M TEU × **10.5 t/TEU**; commercial ops began Dec 2024; FY26 full year 1.296 M TEU) |
+
+Container-to-tonnage conversions use **10.5 metric tonnes per TEU**. In `simulate_port_gravity`, passing `custom_port_capacities` for non-major ports remains accepted in `scope="major"` for backwards compatibility.
 
 The parameters (α 0.85 on capacity, β 1.65 on drive time) are **uncalibrated**: the repository has no observed district-to-port cargo flows, and fitting them to port throughput would be circular. The ranking depends almost entirely on the ratio α/β. This table (measured on the pre-PR #8 781-district table; current layer has 780 districts) counts districts whose primary port differs from the 0.85/1.65 result:
 

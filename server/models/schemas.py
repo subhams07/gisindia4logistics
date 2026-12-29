@@ -4,7 +4,7 @@ Pydantic data validation schemas for GIS4Logistics API.
 """
 
 import math
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Literal, Optional, Union
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
 
@@ -139,6 +139,10 @@ class CostParametersOverride(BaseModel):
     
     inventory_holding_rate: Optional[float] = Field(7.50, ge=0, description="Working capital delay cost INR/tonne-hour")
 
+    road_co2_g_per_tkm: Optional[float] = Field(101.0, ge=0, description="Road CO2 emission factor g/tonne-km (NITI Aayog & RMI 2021)")
+    rail_co2_g_per_tkm: Optional[float] = Field(11.5, ge=0, description="Conventional rail CO2 emission factor g/tonne-km (NITI Aayog & RMI 2021)")
+    dfc_co2_g_per_tkm: Optional[float] = Field(9.5, ge=0, description="DFC CO2 emission factor g/tonne-km (electrified heavy-haul double-stack assumption)")
+
 
 class FreightCostSimulationRequest(BaseModel):
     model_config = ConfigDict(validate_assignment=True, allow_inf_nan=False)
@@ -165,6 +169,8 @@ class ModalCostBreakdown(BaseModel):
     cost_per_ton_inr: float
     total_shipment_cost_inr: float
     transit_time_hours: float
+    co2_kg_per_ton: float = 0.0
+    total_co2_kg: float = 0.0
 
 
 class FreightCostSimulationResponse(BaseModel):
@@ -180,6 +186,9 @@ class FreightCostSimulationResponse(BaseModel):
     modal_shift_savings_per_ton_inr: float
     modal_shift_savings_total_inr: float
     modal_shift_savings_pct: float
+    co2_savings_kg_per_ton: float = 0.0
+    co2_savings_total_kg: float = 0.0
+    co2_savings_pct: float = 0.0
     break_even_distance_km: Optional[float] = Field(
         ..., description="Shortest highway km at which rail or DFC costs no more than road: 0 = at any distance, null = never")
 
@@ -187,6 +196,10 @@ class FreightCostSimulationResponse(BaseModel):
 class PortGravitySimulationRequest(BaseModel):
     alpha: Optional[float] = Field(0.85, ge=0, le=10, description="Port capacity sensitivity exponent")
     beta: Optional[float] = Field(1.65, ge=0, le=10, description="Distance decay friction exponent")
+    scope: Literal["commercial", "major"] = Field(
+        "commercial",
+        description="Port universe: 'commercial' (22 ports: 12 IPA major + 10 non-major) or 'major' (12 IPA major ports only)",
+    )
     custom_port_capacities: Optional[Dict[str, float]] = Field(None, description="Custom capacity in MT for specific ports")
 
     @field_validator("custom_port_capacities")

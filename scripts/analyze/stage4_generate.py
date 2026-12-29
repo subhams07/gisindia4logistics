@@ -64,19 +64,19 @@ def generate_stage4(*, source_root, stage_root, cache_root, run_id, alpha=0.85, 
     del nh, values
 
     parameters = FreightCostParameters()
-    capacities = {name: capacity for name, capacity in gravity.PORT_MATRIX_DATA.values()}
+    capacities = {name: capacity for name, capacity in gravity.COMMERCIAL_PORT_MATRIX_DATA.values()}
     summary, port_matrix, _ = matrix.build_travel_outputs(data_dir=source, cache_dir=cache)
     matrix.write_travel_outputs(summary, port_matrix, summary_csv=analysis / SUMMARY, summary_parquet=analysis / PARQUET,
                                 port_matrix_csv=analysis / MATRIX)
     freight.compute_modal_costs(parameters, output_csv=analysis / FREIGHT, data_dir=source,
                                 travel_csv=analysis / SUMMARY)
     gravity.run_port_gravity_model(alpha=alpha, beta=beta, custom_capacities=capacities, output_csv=analysis / HINTERLAND,
-                                   data_dir=source, matrix_csv=analysis / MATRIX)
+                                   data_dir=source, matrix_csv=analysis / MATRIX, scope="commercial")
     isochrones.generate_isochrones(data_dir=source, cache_dir=cache, output_dir=analysis,
                                    thresholds_ports=THRESHOLDS["major_port"], thresholds_mmlps=THRESHOLDS["mmlp"])
     if _freeze(source) != (inputs, code):
         raise ValueError("An input or producer file changed during generation")
-    config = {"alpha": alpha, "beta": beta, "capacities": capacities, "freight_parameters": asdict(parameters),
+    config = {"alpha": alpha, "beta": beta, "gravity_scope": "commercial", "capacities": capacities, "freight_parameters": asdict(parameters),
               "speeds": {**builder.SPEEDS, "default": builder.DEFAULT_SPEED}, "feeder_speed_kmh": matrix.ACCESS_SPEED,
               "snap_limit_km": MAX_FEEDER_DISTANCE_M / 1000, "candidate_k": CANDIDATE_K,
               "candidate_min_sep_m": CANDIDATE_MIN_SEP_M, "candidate_window_extra_m": CANDIDATE_WINDOW_EXTRA_M,
