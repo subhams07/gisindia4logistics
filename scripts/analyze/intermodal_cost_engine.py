@@ -55,6 +55,7 @@ def compute_modal_costs(
     print(f"  - Rail: Base Rate INR {params.rail_base_class_rate:.2f}/t-km | Speed: {params.rail_commercial_speed_kmh:.0f} km/h | Yard Delay: {params.rail_yard_detention_hours:.0f} hrs")
     print(f"  - DFC : Linehaul INR {params.dfc_linehaul_rate:.2f}/t-km | Speed: {params.dfc_commercial_speed_kmh:.0f} km/h | Transfer: {params.dfc_yard_transfer_hours:.0f} hrs")
     print(f"  - Time: Inventory Holding Cost INR {params.inventory_holding_rate:.2f}/t-hour")
+    print(f"  - CO2 : Road {params.road_co2_g_per_tkm:.1f} | Rail {params.rail_co2_g_per_tkm:.1f} | DFC {params.dfc_co2_g_per_tkm:.1f} g/t-km")
 
     p_travel = Path(travel_csv) if travel_csv is not None else root / "analysis" / "nh_district_travel_time_summary.csv"
     try:
@@ -83,7 +84,9 @@ def compute_modal_costs(
     columns = ["state", "district", "district_code", "pop_2011", "is_island", "target_port",
                "road_distance_km", "road_drive_time_hours", "road_cost_per_ton_inr",
                "rail_cost_per_ton_inr", "dfc_cost_per_ton_inr", "optimal_mode",
-               "modal_shift_savings_inr", "modal_shift_savings_pct", "break_even_distance_km"]
+               "modal_shift_savings_inr", "modal_shift_savings_pct", "break_even_distance_km",
+               "road_co2_kg_per_ton", "rail_co2_kg_per_ton", "dfc_co2_kg_per_ton",
+               "co2_savings_kg_per_ton", "co2_savings_pct"]
     results = []
     for row_idx, row in df_travel.iterrows():
         state = row.get("state")
@@ -123,6 +126,11 @@ def compute_modal_costs(
                 "modal_shift_savings_inr": round(unit.modal_shift_savings_per_ton_inr, 1),
                 "modal_shift_savings_pct": round(unit.modal_shift_savings_pct, 1),
                 "break_even_distance_km": unit.break_even_distance_km,
+                "road_co2_kg_per_ton": round(unit.road.co2_kg_per_ton, 2),
+                "rail_co2_kg_per_ton": round(unit.conventional_rail.co2_kg_per_ton, 2),
+                "dfc_co2_kg_per_ton": round(unit.dfc_rail.co2_kg_per_ton, 2) if unit.dfc_rail is not None else np.nan,
+                "co2_savings_kg_per_ton": round(unit.co2_savings_kg_per_ton, 2),
+                "co2_savings_pct": round(unit.co2_savings_pct, 1),
             })
         results.append(result)
 
@@ -148,6 +156,7 @@ def compute_modal_costs(
         pct = (count / len(valid)) * 100
         print(f"  - {mode:36s}: {count:3d} districts ({pct:5.1f}%)")
     print(f"Mean Modal Shift Cost Savings: {valid.modal_shift_savings_pct.mean():.1f}% (INR {valid.modal_shift_savings_inr.mean():.0f}/tonne)")
+    print(f"Mean Modal Shift CO2 Savings : {valid.co2_savings_pct.mean():.1f}% ({valid.co2_savings_kg_per_ton.mean():.2f} kg CO2/tonne)")
     return out_df
 
 
@@ -184,6 +193,11 @@ def main():
     # Working Capital / Time Value
     parser.add_argument("--inventory-holding-rate", type=float, default=7.50, help="Working capital & time delay cost INR/tonne-hour (default: 7.50)")
 
+    # CO2 Emission Factors
+    parser.add_argument("--road-co2-g-per-tkm", type=float, default=101.0, help="Road CO2 emission factor g/tonne-km (default: 101.0)")
+    parser.add_argument("--rail-co2-g-per-tkm", type=float, default=11.5, help="Conventional rail CO2 emission factor g/tonne-km (default: 11.5)")
+    parser.add_argument("--dfc-co2-g-per-tkm", type=float, default=9.5, help="DFC CO2 emission factor g/tonne-km (default: 9.5)")
+
     args = parser.parse_args()
 
     # If config file provided, load and override
@@ -209,7 +223,10 @@ def main():
             dfc_handling_cost=args.dfc_handling,
             dfc_commercial_speed_kmh=args.dfc_speed_kmh,
             dfc_yard_transfer_hours=args.dfc_yard_transfer_hours,
-            inventory_holding_rate=args.inventory_holding_rate
+            inventory_holding_rate=args.inventory_holding_rate,
+            road_co2_g_per_tkm=args.road_co2_g_per_tkm,
+            rail_co2_g_per_tkm=args.rail_co2_g_per_tkm,
+            dfc_co2_g_per_tkm=args.dfc_co2_g_per_tkm,
         )
 
     out_p = Path(args.output_csv) if args.output_csv else None

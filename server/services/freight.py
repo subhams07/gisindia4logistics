@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from scripts.analyze import freight_cost_core as freight_core
 from scripts.analyze import producer_io
 from scripts.analyze.port_hinterland_model import (
-    ALL_COMMERCIAL_PORT_COLUMNS, NON_MAJOR_PORT_COLUMNS, canonical_port_capacities,
+    ALL_COMMERCIAL_PORT_COLUMNS, NON_MAJOR_PORT_COLUMNS, NON_MAJOR_PORT_DATA, canonical_port_capacities,
 )
 from scripts.clean.standardize import canonical_port_label, clean_state_name
 from server.models.schemas import (
@@ -35,6 +35,8 @@ PORT_MATRIX_DATA = {
     "drive_hours_to_cochin": ("Cochin Port", 36.50),
     "drive_hours_to_mormugao": ("Mormugao Port", 20.50),
 }
+
+COMMERCIAL_PORT_MATRIX_DATA = {**PORT_MATRIX_DATA, **NON_MAJOR_PORT_DATA}
 
 
 PORT_CODE_ALIASES = {
@@ -297,11 +299,13 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
         # Keep freight's existing overflow compatibility, not routing's policy.
         raise InvalidRequestError("Freight calculation exceeds numerical range.") from None
 
-    def breakdown(mode, total):
+    def breakdown(mode, total, total_co2):
         return ModalCostBreakdown(
             cost_per_ton_inr=round(mode.cost_per_ton_inr, 1),
             total_shipment_cost_inr=round(total, 1),
             transit_time_hours=round(mode.transit_time_hours, 1),
+            co2_kg_per_ton=round(mode.co2_kg_per_ton, 2),
+            total_co2_kg=round(total_co2, 2),
         )
 
     try:
@@ -310,13 +314,16 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
             "state": st_name,
             "target_port": target_port,
             "road_distance_km": round(unit.road.distance_km, 1),
-            "road": breakdown(unit.road, shipment.road),
-            "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail),
-            "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail),
+            "road": breakdown(unit.road, shipment.road, shipment.road_co2_kg),
+            "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
+            "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
             "optimal_mode": unit.optimal_mode,
             "modal_shift_savings_per_ton_inr": round(unit.modal_shift_savings_per_ton_inr, 1),
             "modal_shift_savings_total_inr": round(shipment.modal_shift_savings_total_inr, 1),
             "modal_shift_savings_pct": round(unit.modal_shift_savings_pct, 1),
+            "co2_savings_kg_per_ton": round(unit.co2_savings_kg_per_ton, 2),
+            "co2_savings_total_kg": round(shipment.co2_savings_total_kg, 2),
+            "co2_savings_pct": round(unit.co2_savings_pct, 1),
             "break_even_distance_km": unit.break_even_distance_km,
         }
         FreightCostSimulationResponse.model_validate(response)
@@ -349,12 +356,17 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store) -> list[dict
     except ValueError:
         raise DataUnavailableError("District population data not loaded or invalid") from None
 
-    port_data = PORT_MATRIX_DATA.copy()
+    scope = req.scope if req.scope is not None else "commercial"
+    if scope not in ("commercial", "major"):
+        raise InvalidRequestError("scope must be 'commercial' or 'major'")
+    port_data = (COMMERCIAL_PORT_MATRIX_DATA if scope == "commercial" else PORT_MATRIX_DATA).copy()
+    custom: dict[str, float] = {}
 
     if req.custom_port_capacities:
-        major_names = {name for name, _ in port_data.values()}
+        base_names = {name for name, _ in port_data.values()}
         non_major_by_name = {name: col for col, name in NON_MAJOR_PORT_COLUMNS.items()}
-        supported = major_names | set(non_major_by_name)
+        # In scope='major', retain compatibility for explicit custom capacities on non-major ports.
+        supported = base_names | set(non_major_by_name)
         aliased = {}
         for raw_key, cap in req.custom_port_capacities.items():
             resolved_key = _resolve_port_alias(raw_key)
@@ -370,12 +382,13 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store) -> list[dict
         for k, (p_name, _) in list(port_data.items()):
             if p_name in custom:
                 port_data[k] = (p_name, float(custom[p_name]))
-        for p_name, cap in custom.items():
-            if p_name in non_major_by_name:
-                col = non_major_by_name[p_name]
-                if col not in df_matrix.columns:
-                    raise DataUnavailableError(f"Port matrix lacks column for '{p_name}'")
-                port_data[col] = (p_name, float(cap))
+        if scope == "major":
+            for p_name, cap in custom.items():
+                if p_name in non_major_by_name:
+                    col = non_major_by_name[p_name]
+                    if col not in df_matrix.columns:
+                        raise DataUnavailableError(f"Port matrix lacks column for '{p_name}'")
+                    port_data[col] = (p_name, float(cap))
 
     capacity_utilities = {
         name: _positive_power(cap, alpha, error=InvalidRequestError)
@@ -402,7 +415,7 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store) -> list[dict
                     continue
                 denominator = _positive_power(drive_hrs / 5.0, beta, error=DataUnavailableError)
                 u = capacity_utilities[clean_name] / denominator
-                custom_port = req.custom_port_capacities and clean_name in req.custom_port_capacities
+                custom_port = clean_name in custom
                 error = InvalidRequestError if custom_port else DataUnavailableError
                 if not math.isfinite(u) or u <= 0:
                     raise error("Gravity input exceeds numerical range")
@@ -497,11 +510,13 @@ def simulate_od_freight_cost(
     except freight_core.CalculationError:
         raise InvalidRequestError("Freight calculation exceeds numerical range.") from None
 
-    def breakdown(mode, total):
+    def breakdown(mode, total, total_co2):
         return {
             "cost_per_ton_inr": round(mode.cost_per_ton_inr, 1),
             "total_shipment_cost_inr": round(total, 1),
             "transit_time_hours": round(mode.transit_time_hours, 1),
+            "co2_kg_per_ton": round(mode.co2_kg_per_ton, 2),
+            "total_co2_kg": round(total_co2, 2),
         }
 
     return {
@@ -510,13 +525,16 @@ def simulate_od_freight_cost(
         "origin_state": canonical_orig_state,
         "destination_state": canonical_dest_state,
         "road_distance_km": round(unit.road.distance_km, 1),
-        "road": breakdown(unit.road, shipment.road),
-        "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail),
-        "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail),
+        "road": breakdown(unit.road, shipment.road, shipment.road_co2_kg),
+        "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
+        "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
         "optimal_mode": unit.optimal_mode,
         "modal_shift_savings_per_ton_inr": round(unit.modal_shift_savings_per_ton_inr, 1),
         "modal_shift_savings_total_inr": round(shipment.modal_shift_savings_total_inr, 1),
         "modal_shift_savings_pct": round(unit.modal_shift_savings_pct, 1),
+        "co2_savings_kg_per_ton": round(unit.co2_savings_kg_per_ton, 2),
+        "co2_savings_total_kg": round(shipment.co2_savings_total_kg, 2),
+        "co2_savings_pct": round(unit.co2_savings_pct, 1),
         "break_even_distance_km": unit.break_even_distance_km,
         "truck_legs_km": {
             "rail": round(unit.first_mile_km + unit.last_mile_km, 1),

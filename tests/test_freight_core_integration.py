@@ -29,7 +29,9 @@ ROUTE = ["port_road_distance_km", "port_drive_time_hours"]
 COLUMNS = ["state", "district", "district_code", "pop_2011", "is_island", "target_port",
            "road_distance_km", "road_drive_time_hours", "road_cost_per_ton_inr",
            "rail_cost_per_ton_inr", "dfc_cost_per_ton_inr", "optimal_mode",
-           "modal_shift_savings_inr", "modal_shift_savings_pct", "break_even_distance_km"]
+           "modal_shift_savings_inr", "modal_shift_savings_pct", "break_even_distance_km",
+           "road_co2_kg_per_ton", "rail_co2_kg_per_ton", "dfc_co2_kg_per_ton",
+           "co2_savings_kg_per_ton", "co2_savings_pct"]
 
 
 @pytest.fixture
@@ -69,17 +71,22 @@ def live(frame, **kwargs):
 
 
 def expected(unit, shipment, state, payload):
-    def breakdown(mode, total):
+    def breakdown(mode, total, total_co2):
         return freight.ModalCostBreakdown(cost_per_ton_inr=round(mode.cost_per_ton_inr, 1),
-            total_shipment_cost_inr=round(total, 1), transit_time_hours=round(mode.transit_time_hours, 1))
+            total_shipment_cost_inr=round(total, 1), transit_time_hours=round(mode.transit_time_hours, 1),
+            co2_kg_per_ton=round(mode.co2_kg_per_ton, 2), total_co2_kg=round(total_co2, 2))
     return dict(origin_district="Synthetic", state=state, target_port="Synthetic Port",
-        road_distance_km=round(unit.road.distance_km, 1), road=breakdown(unit.road, shipment.road),
-        conventional_rail=breakdown(unit.conventional_rail, shipment.conventional_rail),
-        dfc_rail=None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail),
+        road_distance_km=round(unit.road.distance_km, 1),
+        road=breakdown(unit.road, shipment.road, shipment.road_co2_kg),
+        conventional_rail=breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
+        dfc_rail=None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
         optimal_mode=unit.optimal_mode,
         modal_shift_savings_per_ton_inr=round(unit.modal_shift_savings_per_ton_inr, 1),
         modal_shift_savings_total_inr=round(shipment.modal_shift_savings_total_inr, 1),
         modal_shift_savings_pct=round(unit.modal_shift_savings_pct, 1),
+        co2_savings_kg_per_ton=round(unit.co2_savings_kg_per_ton, 2),
+        co2_savings_total_kg=round(shipment.co2_savings_total_kg, 2),
+        co2_savings_pct=round(unit.co2_savings_pct, 1),
         break_even_distance_km=unit.break_even_distance_km)
 
 
@@ -125,9 +132,19 @@ def test_displayed_financial_parity_fallback_state_quantity(batch, terminal, sta
             assert result[column] == response[name].cost_per_ton_inr
             assert response[name].total_shipment_cost_inr == round(getattr(shipment, name), 1)
             assert abs(response[name].cost_per_ton_inr - getattr(unit, name).cost_per_ton_inr) <= .05
+    for column, name, ship_attr in [("road_co2_kg_per_ton", "road", "road_co2_kg"),
+                                    ("rail_co2_kg_per_ton", "conventional_rail", "conventional_rail_co2_kg"),
+                                    ("dfc_co2_kg_per_ton", "dfc_rail", "dfc_rail_co2_kg")]:
+        if getattr(unit, name) is None:
+            assert pd.isna(result[column]) and response[name] is None
+        else:
+            assert result[column] == response[name].co2_kg_per_ton
+            assert response[name].total_co2_kg == round(getattr(shipment, ship_attr), 2)
     assert result.optimal_mode == response["optimal_mode"]
     assert result.modal_shift_savings_inr == response["modal_shift_savings_per_ton_inr"]
     assert result.modal_shift_savings_pct == response["modal_shift_savings_pct"]
+    assert result.co2_savings_kg_per_ton == response["co2_savings_kg_per_ton"]
+    assert result.co2_savings_pct == response["co2_savings_pct"]
     assert result.break_even_distance_km == response["break_even_distance_km"]
 
 
