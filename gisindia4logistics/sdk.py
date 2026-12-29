@@ -121,9 +121,13 @@ def calculate_freight_cost(
     dfc_handling_cost: float | None = None,
     dfc_commercial_speed_kmh: float | None = None,
     dfc_yard_transfer_hours: float | None = None,
+    road_co2_g_per_tkm: float | None = None,
+    rail_co2_g_per_tkm: float | None = None,
+    dfc_co2_g_per_tkm: float | None = None,
 ) -> Dict[str, Any]:
     """
-    Simulate and optimize generalized freight cost (INR/tonne) and transit hours
+    Simulate and optimize generalized freight cost (INR/tonne), CO2 emissions
+    (kg/tonne and shipment totals, NITI Aayog & RMI June 2021 factors) and transit hours
     across Road Trucking, Conventional Indian Railways, and Dedicated Freight Corridor (DFC).
     Shipment weight scales totals continuously; only truck_payload_tons changes
     vehicle capacity used to allocate toll cost per tonne.
@@ -157,6 +161,9 @@ def calculate_freight_cost(
         "dfc_handling_cost": dfc_handling_cost,
         "dfc_commercial_speed_kmh": dfc_commercial_speed_kmh,
         "dfc_yard_transfer_hours": dfc_yard_transfer_hours,
+        "road_co2_g_per_tkm": road_co2_g_per_tkm,
+        "rail_co2_g_per_tkm": rail_co2_g_per_tkm,
+        "dfc_co2_g_per_tkm": dfc_co2_g_per_tkm,
     }
     override_kwargs.update({key: value for key, value in additional_overrides.items() if value is not None})
 
@@ -198,16 +205,27 @@ def simulate_port_catchment(
     alpha: float = 0.85,
     beta: float = 1.65,
     custom_port_capacities: Optional[Dict[str, float]] = None,
+    *,
+    scope: str = "commercial",
 ) -> List[Dict[str, Any]]:
     """
-    Simulate national port hinterland market share and captured population across
-    all 12 Major Commercial Ports using the Huff/Reilly gravity model.
+    Simulate national port hinterland market share and captured population using
+    the Huff/Reilly gravity model.
 
     Args:
+        alpha: port throughput capacity sensitivity exponent (default: 0.85)
+        beta: drive-time decay friction exponent (default: 1.65)
         custom_port_capacities: optional capacity overrides in MT keyed by port name,
-            e.g. {"Paradip Port": 160.0}, as on the REST endpoint
+            alias or UN/LOCODE, e.g. {"Paradip Port": 160.0}, as on the REST endpoint
+        scope: 'commercial' (all 22 commercial ports: 12 IPA major + 10 non-major, default)
+            or 'major' (12 IPA major ports only)
     """
-    req = PortGravitySimulationRequest(alpha=alpha, beta=beta, custom_port_capacities=custom_port_capacities)
+    req = PortGravitySimulationRequest(
+        alpha=alpha,
+        beta=beta,
+        scope=scope,
+        custom_port_capacities=custom_port_capacities,
+    )
     store = get_data_store()
     return simulate_port_gravity(req, store)
 
@@ -430,7 +448,11 @@ def calculate_od_freight_cost(
     payload_tons: float = 20.0,
     custom_parameters: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Compare Road vs Conventional Rail vs DFC freight cost between any two routable Indian locations."""
+    """Compare Road vs Conventional Rail vs DFC freight cost and CO2 emissions between any two routable Indian locations.
+
+    ``custom_parameters`` accepts any ``CostParametersOverride`` field including
+    ``road_co2_g_per_tkm``, ``rail_co2_g_per_tkm``, and ``dfc_co2_g_per_tkm``.
+    """
     from server.services.freight import simulate_od_freight_cost
     params = CostParametersOverride(**custom_parameters).model_dump(mode="python") if custom_parameters else None
     return simulate_od_freight_cost(
@@ -440,3 +462,100 @@ def calculate_od_freight_cost(
         custom_parameters=params,
         store=get_data_store(),
     )
+
+
+def optimize_hub_locations(
+    num_hubs: int = 3,
+    *,
+    candidate_pools: Optional[List[str]] = None,
+    custom_candidates: Optional[List[Dict[str, Any]]] = None,
+    objective: str = "p_median",
+    target_hours: float = 12.0,
+    weight_by: str = "pop_2026_projected",
+    demand_states: Optional[List[str]] = None,
+    candidate_states: Optional[List[str]] = None,
+    fixed_hubs: Optional[List[str]] = None,
+    include_assignments: bool = False,
+) -> Dict[str, Any]:
+    """Select optimal multi-hub warehouse/DC sites over India's National Highway network.
+
+    Uses deterministic greedy initialization (seeded with ``fixed_hubs``) followed
+    by Teitz-Bart 1-swap local search.
+    """
+    from server.services.hub_optimizer import optimize_hub_locations as _optimize
+    return _optimize(
+        get_data_store(),
+        num_hubs=num_hubs,
+        candidate_pools=candidate_pools,
+        custom_candidates=custom_candidates,
+        objective=objective,
+        target_hours=target_hours,
+        weight_by=weight_by,
+        demand_states=demand_states,
+        candidate_states=candidate_states,
+        fixed_hubs=fixed_hubs,
+        include_assignments=include_assignments,
+    )
+
+
+def plot_route_map(
+    origin: Tuple[float, float] | dict[str, Any] | LocationReference,
+    destination: Tuple[float, float] | dict[str, Any] | LocationReference,
+    *,
+    include_tolls: bool = True,
+    include_dfc: bool = True,
+    output_path: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Render a static PNG highway route map with optional OSM toll plaza and DFC overlays."""
+    from scripts.analyze.plot_logistics_maps import render_route_map
+    return render_route_map(
+        get_data_store(),
+        origin=_location(origin),
+        destination=_location(destination),
+        include_tolls=include_tolls,
+        include_dfc=include_dfc,
+        output_dir=settings.OUTPUT_PATH / "maps",
+        output_path=Path(output_path) if output_path is not None else None,
+    )
+
+
+def plot_catchment_map(
+    mode: str = "isochrone",
+    *,
+    hub_name: Optional[str] = None,
+    hub_kind: str = "auto",
+    scope: str = "commercial",
+    alpha: float = 0.85,
+    beta: float = 1.65,
+    custom_port_capacities: Optional[Dict[str, float]] = None,
+    state: Optional[str] = None,
+    output_path: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Render a static PNG drive-time isochrone map (port/MMLP) or live Huff port hinterland catchment map."""
+    from scripts.analyze.plot_logistics_maps import render_isochrone_map, render_port_catchment_map
+    from server.services.freight import resolve_port_capacity_aliases
+    out_dir = settings.OUTPUT_PATH / "maps"
+    out_path = Path(output_path) if output_path is not None else None
+    if mode == "isochrone":
+        if not hub_name or not str(hub_name).strip():
+            raise ValueError("hub_name is required when mode='isochrone'")
+        return render_isochrone_map(
+            get_data_store(),
+            hub_name=hub_name,
+            hub_kind=hub_kind,
+            output_dir=out_dir,
+            output_path=out_path,
+        )
+    if mode == "hinterland":
+        capacities = resolve_port_capacity_aliases(custom_port_capacities)
+        return render_port_catchment_map(
+            get_data_store(),
+            scope=scope,
+            alpha=alpha,
+            beta=beta,
+            custom_port_capacities=capacities,
+            state=state,
+            output_dir=out_dir,
+            output_path=out_path,
+        )
+    raise ValueError("mode must be 'isochrone' or 'hinterland'")

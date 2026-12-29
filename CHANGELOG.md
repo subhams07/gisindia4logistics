@@ -4,6 +4,13 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
+### Added
+- **22-port commercial gravity model** (`scope="commercial"` default across Stage 4, REST, SDK, and MCP; `scope="major"` retains the 12 IPA major ports legacy universe). Stage 4 run `win-2026-12-30-run23`.
+- **Freight CO2 emissions** (NITI Aayog & RMI June 2021 factors: `road_co2_g_per_tkm=101.0`, `rail_co2_g_per_tkm=11.5`, `dfc_co2_g_per_tkm=9.5`): 5 new columns in `district_freight_modal_split.csv`, live emission outputs & overrides on REST, SDK (`calculate_freight_cost`, `calculate_od_freight_cost`), and MCP (`gis_calculate_intermodal_freight_cost`).
+- **Multi-hub warehouse / DC optimizer** (`server/services/hub_optimizer.py`, deterministic greedy + Teitz-Bart 1-swap over the Stage 4 NH graph): REST `POST /api/v1/simulate/hub-locations`, SDK `optimize_hub_locations`, CLI `optimize-hubs`, MCP `gis_optimize_hub_locations` (compact payload, `include_assignments=False`).
+- **Static cartographic PNG renderers** (`scripts/analyze/plot_logistics_maps.py`): route map (with OSM toll plazas and DFC overlays + SoI India inset), port/MMLP drive-time isochrone map, live Huff port hinterland catchment map, and hub-network assignment map. Wired as REST `POST /api/v1/insights/maps/route` and `POST /api/v1/insights/maps/catchment`, SDK `plot_route_map` / `plot_catchment_map`, CLI `plot-route` / `plot-catchment`, and MCP `gis_plot_route_map` / `gis_plot_catchment_map` (25 MCP tools total, inline PNG `< 1 MB`).
+- Excluded `docs/explorer/` from the server Docker build context via `.dockerignore`.
+
 ## [3.1.0] - 2026-12-29
 
 Platform upgrade release (PR #50): reconciled railway station register, 22 commercial ports in routing and freight cost, OSM industrial estates, official MoHFW population projections, `place` routing locations, OD freight cost, and REST parity for MCP analyses.

@@ -10,7 +10,7 @@ server/services/logistics_insights.py.
 
 from __future__ import annotations
 
-from typing import Any, List
+from typing import Any, List, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +18,7 @@ from server.models.insight_vocabulary import (
     FACILITY_TYPES, NEAREST_FACILITY_GROUPS, PLACE_TYPES, VILLAGE_FACILITIES, metric_registry,
 )
 from server.models.phase1 import DistrictComparisonRequest, LocationReference, VehicleType
+from server.models.schemas import CatchmentMapRequest, CustomHubCandidate, RouteMapRequest
 
 TOOL_TITLES = {
     "gis_get_district_scorecard": "District logistics scorecard",
@@ -42,6 +43,9 @@ TOOL_TITLES = {
     "gis_distance_matrix": "Drive-time matrix",
     "gis_plot_district_map": "District map of a metric",
     "gis_get_dataset_info": "Dataset sources and licences",
+    "gis_optimize_hub_locations": "Optimize logistics hub locations",
+    "gis_plot_route_map": "Highway route map (PNG)",
+    "gis_plot_catchment_map": "Isochrone or port catchment map (PNG)",
 }
 
 # Tools whose arguments are validated by a Pydantic model instead of the scalar checker.
@@ -73,10 +77,48 @@ class DistanceMatrixArgs(BaseModel):
     vehicle_type: VehicleType = Field(VehicleType.MAV_20T, description="Modelled vehicle class")
 
 
+class OptimizeHubLocationsArgs(BaseModel):
+    """gis_optimize_hub_locations arguments (always compact: include_assignments=False)."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    num_hubs: int = Field(3, ge=1, le=10, description="Number of hubs to select (1-10)")
+    candidate_pools: list[Literal["mmlps", "icds", "ports", "industrial_estates", "industrial_nodes"]] | None = Field(
+        None,
+        min_length=1,
+        description="Candidate facility pools (default: ['mmlps', 'icds'])",
+    )
+    custom_candidates: list[CustomHubCandidate] | None = Field(
+        None,
+        description="Optional additional custom candidate coordinates ({name, latitude, longitude, state?})",
+    )
+    objective: Literal["p_median", "max_coverage"] = Field(
+        "p_median",
+        description="'p_median' (minimize weighted drive hours, default) or 'max_coverage' (maximize demand within target_hours)",
+    )
+    target_hours: float = Field(12.0, gt=0.0, le=100.0, description="Drive-time coverage threshold in hours (default: 12)")
+    weight_by: Literal["pop_2026_projected", "pop_2011", "uniform"] = Field(
+        "pop_2026_projected",
+        description="'pop_2026_projected' (default), 'pop_2011', or 'uniform'",
+    )
+    demand_states: list[str] | None = Field(None, description="Restrict demand districts to these states/UTs")
+    candidate_states: list[str] | None = Field(None, description="Restrict candidate hubs to these states/UTs")
+    fixed_hubs: list[str] | None = Field(None, description="Candidate hub names locked into the solution")
+
+
+class RouteMapArgs(RouteMapRequest):
+    """gis_plot_route_map arguments."""
+
+
+class CatchmentMapArgs(CatchmentMapRequest):
+    """gis_plot_catchment_map arguments."""
+
+
 ARGUMENT_MODELS: dict[str, type[BaseModel]] = {
     "gis_compare_districts": CompareDistrictsArgs,
     "gis_route_toll_plazas": RouteTollPlazasArgs,
     "gis_distance_matrix": DistanceMatrixArgs,
+    "gis_optimize_hub_locations": OptimizeHubLocationsArgs,
+    "gis_plot_route_map": RouteMapArgs,
+    "gis_plot_catchment_map": CatchmentMapArgs,
 }
 
 LOCATION_HELP = (
@@ -267,7 +309,66 @@ def insight_tools() -> list[dict[str, Any]]:
                 "limit": _int(1, 50, 20, "Entries to return"),
             }},
         },
+        {
+            "name": "gis_optimize_hub_locations",
+            "description": "Select 1 to 10 optimal warehouse or distribution-centre hub locations across India's "
+                           "National Highway network using deterministic greedy initialization and Teitz-Bart "
+                           "1-swap local search. Choose candidate_pools ('mmlps', 'icds', 'ports', "
+                           "'industrial_estates', 'industrial_nodes') and/or custom_candidates, objective "
+                           "('p_median' or 'max_coverage'), weight_by ('pop_2026_projected', 'pop_2011', "
+                           "'uniform'), optional state filters, and fixed_hubs. Returns selected hubs, "
+                           "network summary metrics, and marginal gain curve (compact: omits per-district rows; "
+                           "use REST POST /api/v1/simulate/hub-locations with include_assignments=true for all rows).",
+            "inputSchema": _optimize_schema(),
+        },
+        {
+            "name": "gis_plot_route_map",
+            "description": "Render a static PNG National Highway route map between two locations with optional "
+                           "OpenStreetMap toll plaza (<=1 km) and Dedicated Freight Corridor (DFC) overlays plus "
+                           "a Survey of India indicative-boundary context inset. Returns summary metadata and "
+                           "an inline PNG image (<1 MB). " + LOCATION_HELP,
+            "inputSchema": RouteMapArgs.model_json_schema(),
+        },
+        {
+            "name": "gis_plot_catchment_map",
+            "description": "Render a static PNG catchment map on Survey of India indicative boundaries: either "
+                           "mode='isochrone' (nested 4/8/12/24 h drive-time bands for any of the 22 commercial "
+                           "ports or 20 MMLPs, areas in ESRI:102028) or mode='hinterland' (live Huff gravity "
+                           "port-catchment & contestability map for 22 commercial or 12 major ports, optionally "
+                           "zoomed to a state). Returns summary metadata and an inline PNG image (<1 MB).",
+            "inputSchema": CatchmentMapArgs.model_json_schema(),
+        },
     ]
+
+
+def _optimize_schema() -> dict[str, Any]:
+    schema = OptimizeHubLocationsArgs.model_json_schema()
+    schema["properties"]["candidate_pools"] = {
+        "anyOf": [
+            {
+                "type": "array",
+                "items": {"type": "string", "enum": ["mmlps", "icds", "ports", "industrial_estates", "industrial_nodes"]},
+                "minItems": 1,
+                "uniqueItems": True,
+            },
+            {"type": "null"},
+        ],
+        "default": None,
+        "description": "Candidate facility pools (default: ['mmlps', 'icds'])",
+    }
+    schema["properties"]["objective"] = {
+        "type": "string",
+        "enum": ["p_median", "max_coverage"],
+        "default": "p_median",
+        "description": "'p_median' (minimize weighted drive hours, default) or 'max_coverage' (maximize demand within target_hours)",
+    }
+    schema["properties"]["weight_by"] = {
+        "type": "string",
+        "enum": ["pop_2026_projected", "pop_2011", "uniform"],
+        "default": "pop_2026_projected",
+        "description": "'pop_2026_projected' (default), 'pop_2011', or 'uniform'",
+    }
+    return schema
 
 
 INSIGHT_HANDLERS = {
@@ -284,6 +385,9 @@ INSIGHT_HANDLERS = {
     "gis_distance_matrix": "tool_distance_matrix",
     "gis_plot_district_map": "tool_plot_district_map",
     "gis_get_dataset_info": "tool_get_dataset_info",
+    "gis_optimize_hub_locations": "tool_optimize_hub_locations",
+    "gis_plot_route_map": "tool_plot_route_map",
+    "gis_plot_catchment_map": "tool_plot_catchment_map",
 }
 
 NEAREST_FACILITY_TYPES_SCHEMA = {

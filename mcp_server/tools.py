@@ -122,17 +122,22 @@ def tool_calculate_intermodal_freight_cost(
     dfc_handling_cost: float | None = None,
     dfc_commercial_speed_kmh: float | None = None,
     dfc_yard_transfer_hours: float | None = None,
+    road_co2_g_per_tkm: float | None = None,
+    rail_co2_g_per_tkm: float | None = None,
+    dfc_co2_g_per_tkm: float | None = None,
 ) -> dict[str, Any]:
     """
-    Simulates and compares end-to-end generalized freight costs across:
+    Simulates and compares end-to-end generalized freight costs and CO2 emissions across:
     1. Road Trucking (Multi-Axle Vehicle on National Highways)
     2. Conventional Indian Railways Freight (Telescopic Tariff)
     3. Dedicated Freight Corridor (DFC Heavy-Haul Rail)
     
     Shipment quantity scales totals, not vehicle capacity. Only
     truck_payload_tons changes capacity used for per-tonne toll allocation.
-    Returns cost per tonne, total shipment outlay, transit hours, optimal mode,
-    financial savings, and break-even distance.
+    Returns cost per tonne, total shipment outlay, CO2 kg/tonne and totals,
+    co2_savings_* vs road (NITI Aayog & RMI June 2021 factors; overridable via
+    road_co2_g_per_tkm, rail_co2_g_per_tkm, dfc_co2_g_per_tkm), transit hours,
+    optimal mode, financial savings, and break-even distance.
     """
     arguments = locals()
     overrides = {name: arguments[name] for name in CostParametersOverride.model_fields
@@ -227,21 +232,27 @@ def _cap_route_geometry(result: dict[str, Any]) -> dict[str, Any]:
 
 
 def tool_simulate_port_catchment(alpha: float = 0.85, beta: float = 1.65,
-                                 custom_port_capacities: dict[str, float] | None = None) -> list[dict[str, Any]]:
+                                 custom_port_capacities: dict[str, float] | None = None,
+                                 scope: str = "commercial") -> list[dict[str, Any]]:
     """
-    Simulates national port hinterland market share and captured population across
-    all 12 Major Commercial Ports using the Huff/Reilly gravity model; optional
-    per-port capacity overrides (MT), as on the REST endpoint.
+    Simulates national port hinterland market share and captured population using
+    the Huff/Reilly gravity model. Defaults to scope="commercial" (all 22 commercial
+    ports: 12 IPA major + 10 non-major); set scope="major" for the 12 IPA major ports only.
     """
-    if custom_port_capacities:  # names, aliases or UN/LOCODEs ('Paradip', 'JNPT', 'INIXY')
+    if custom_port_capacities:  # names, aliases or UN/LOCODEs ('Paradip', 'Mundra', 'JNPT', 'INIXY')
         resolved: dict[str, float] = {}
         for port, capacity in custom_port_capacities.items():
-            name = _major_port_name(port)
+            name = _commercial_port_name(port)
             if name in resolved:
                 raise ValueError("custom_port_capacities names the same port twice")
             resolved[name] = capacity
         custom_port_capacities = resolved
-    req = PortGravitySimulationRequest(alpha=alpha, beta=beta, custom_port_capacities=custom_port_capacities)
+    req = PortGravitySimulationRequest(
+        alpha=alpha,
+        beta=beta,
+        scope=scope,
+        custom_port_capacities=custom_port_capacities,
+    )
     res = simulate_port_gravity(req=req, store=_get_store())
     return serialize_tool_result(res)
 
@@ -581,3 +592,118 @@ def tool_plot_district_map(metric: str, state: str | None = None, output_dir=Non
 def tool_get_dataset_info(query: str | None = None, category: str | None = None, limit: int = 20) -> dict[str, Any]:
     """Catalogue entries (source, licence, vintage, quality) for the datasets behind the answers."""
     return serialize_result(_insights().dataset_info(_get_store(), query, category, limit))
+
+
+def tool_optimize_hub_locations(
+    num_hubs: int = 3,
+    candidate_pools: list[str] | None = None,
+    custom_candidates: list[dict[str, Any]] | None = None,
+    objective: str = "p_median",
+    target_hours: float = 12.0,
+    weight_by: str = "pop_2026_projected",
+    demand_states: list[str] | None = None,
+    candidate_states: list[str] | None = None,
+    fixed_hubs: list[str] | None = None,
+) -> dict[str, Any]:
+    """Select optimal logistics hub locations across India's NH network (compact payload)."""
+    from server.services.hub_optimizer import optimize_hub_locations
+    return serialize_result(
+        optimize_hub_locations(
+            _get_store(),
+            num_hubs=num_hubs,
+            candidate_pools=candidate_pools,
+            custom_candidates=custom_candidates,
+            objective=objective,
+            target_hours=target_hours,
+            weight_by=weight_by,
+            demand_states=demand_states,
+            candidate_states=candidate_states,
+            fixed_hubs=fixed_hubs,
+            include_assignments=False,
+        )
+    )
+
+
+def tool_plot_route_map(
+    origin: dict[str, Any],
+    destination: dict[str, Any],
+    include_tolls: bool = True,
+    include_dfc: bool = True,
+    output_dir=None,
+) -> dict[str, Any]:
+    """Render a static PNG highway route map with optional toll plazas and DFC overlays."""
+    from scripts.analyze.plot_logistics_maps import render_route_map
+    from server.models.insight_vocabulary import ToolInputError
+    from server.services.exceptions import DataUnavailableError, GISIndia4LogisticsError
+
+    output_dir = settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir)
+    try:
+        res = render_route_map(
+            _get_store(),
+            origin=_canonical_location(origin),
+            destination=_canonical_location(destination),
+            include_tolls=include_tolls,
+            include_dfc=include_dfc,
+            output_dir=output_dir,
+        )
+    except GISIndia4LogisticsError:
+        raise
+    except FileNotFoundError:
+        raise DataUnavailableError("Required map boundary layer is unavailable.") from None
+    except ValueError as exc:
+        raise ToolInputError(str(exc)) from None
+    out_path = res.pop("output_path")
+    res["outputs"] = {"png_map_path": out_path}
+    return serialize_result(res)
+
+
+def tool_plot_catchment_map(
+    mode: str = "isochrone",
+    hub_name: str | None = None,
+    hub_kind: str = "auto",
+    scope: str = "commercial",
+    alpha: float = 0.85,
+    beta: float = 1.65,
+    custom_port_capacities: dict[str, float] | None = None,
+    state: str | None = None,
+    output_dir=None,
+) -> dict[str, Any]:
+    """Render a static PNG drive-time isochrone or Huff port hinterland catchment map."""
+    from scripts.analyze.plot_logistics_maps import render_isochrone_map, render_port_catchment_map
+    from server.models.insight_vocabulary import ToolInputError
+    from server.services.exceptions import DataUnavailableError, GISIndia4LogisticsError
+    from server.services.freight import resolve_port_capacity_aliases
+
+    output_dir = settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir)
+    try:
+        if mode == "isochrone":
+            if not hub_name or not str(hub_name).strip():
+                raise ToolInputError("hub_name is required when mode='isochrone'.")
+            res = render_isochrone_map(
+                _get_store(),
+                hub_name=hub_name,
+                hub_kind=hub_kind,
+                output_dir=output_dir,
+            )
+        elif mode == "hinterland":
+            capacities = resolve_port_capacity_aliases(custom_port_capacities)
+            res = render_port_catchment_map(
+                _get_store(),
+                scope=scope,
+                alpha=alpha,
+                beta=beta,
+                custom_port_capacities=capacities,
+                state=state,
+                output_dir=output_dir,
+            )
+        else:
+            raise ToolInputError("mode must be 'isochrone' or 'hinterland'.")
+    except (GISIndia4LogisticsError, ToolInputError):
+        raise
+    except FileNotFoundError:
+        raise DataUnavailableError("Required catchment or boundary layer is unavailable.") from None
+    except ValueError as exc:
+        raise ToolInputError(str(exc)) from None
+    out_path = res.pop("output_path")
+    res["outputs"] = {"png_map_path": out_path}
+    return serialize_result(res)

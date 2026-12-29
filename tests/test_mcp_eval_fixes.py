@@ -91,13 +91,16 @@ def test_freight_cost_takes_every_commercial_port_and_explains_others(store):
 def test_port_gravity_takes_aliases_and_lists_baseline_capacities(store):
     import re
 
-    from scripts.analyze.port_hinterland_model import PORT_MATRIX_DATA
+    from scripts.analyze.port_hinterland_model import COMMERCIAL_PORT_MATRIX_DATA
     tools = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
     description = next(t["description"] for t in tools if t["name"] == "gis_simulate_port_catchment")
     listed = [float(v) for v in re.findall(r"(\d+(?:\.\d+)?)(?=,|\.$)", description.split("(MT):")[1])]
-    assert listed == [capacity for _, capacity in PORT_MATRIX_DATA.values()]  # same values, same order
+    assert listed == [capacity for _, capacity in COMMERCIAL_PORT_MATRIX_DATA.values()]  # same values, same order
 
     base = {r["port_name"]: r for r in payload(call("gis_simulate_port_catchment", {}))}
+    assert len(base) == 22
+    major = {r["port_name"]: r for r in payload(call("gis_simulate_port_catchment", {"scope": "major"}))}
+    assert len(major) == 12
     doubled = {r["port_name"]: r for r in payload(call("gis_simulate_port_catchment",
                                                         {"custom_port_capacities": {"Paradip": 290.76}}))}
     by_label = {r["port_name"]: r for r in payload(call("gis_simulate_port_catchment",

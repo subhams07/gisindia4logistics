@@ -227,8 +227,71 @@ def cmd_tolls(args):
                      ensure_ascii=False, indent=2, allow_nan=False))
 
 
+def _csv_list(text):
+    if not text:
+        return None
+    items = [part.strip() for part in text.split(",") if part.strip()]
+    return items or None
+
+
+def cmd_optimize_hubs(args):
+    """Select optimal multi-hub logistics sites across India's NH network."""
+    import json
+    from gisindia4logistics.sdk import optimize_hub_locations
+    result = optimize_hub_locations(
+        num_hubs=args.num_hubs,
+        candidate_pools=_csv_list(args.pools),
+        objective=args.objective,
+        target_hours=args.target_hours,
+        weight_by=args.weight_by,
+        demand_states=_csv_list(args.demand_states),
+        candidate_states=_csv_list(args.candidate_states),
+        fixed_hubs=_csv_list(args.fixed_hubs),
+        include_assignments=args.include_assignments,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_plot_route(args):
+    """Render a static PNG highway route map."""
+    import json
+    from gisindia4logistics.sdk import plot_route_map
+    result = plot_route_map(
+        _route_end(args.origin),
+        _route_end(args.dest),
+        include_tolls=not args.no_tolls,
+        include_dfc=not args.no_dfc,
+        output_path=args.output,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_plot_catchment(args):
+    """Render a static PNG isochrone or port hinterland catchment map."""
+    import json
+    from gisindia4logistics.sdk import plot_catchment_map
+    custom_caps = None
+    if args.custom_capacities:
+        def _reject(val):
+            raise ValueError("Non-finite JSON input")
+        custom_caps = json.loads(args.custom_capacities, parse_constant=_reject)
+    result = plot_catchment_map(
+        mode=args.mode,
+        hub_name=args.hub,
+        hub_kind=args.hub_kind,
+        scope=args.scope,
+        alpha=args.alpha,
+        beta=args.beta,
+        custom_port_capacities=custom_caps,
+        state=args.state,
+        output_path=args.output,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+
+
 def _dispatch(args):
-    if args.command in {"route", "cost", "district", "search", "locate", "rank", "ports", "tolls"}:
+    if args.command in {"route", "cost", "district", "search", "locate", "rank", "ports", "tolls",
+                        "optimize-hubs", "plot-route", "plot-catchment"}:
         from server.models.insight_vocabulary import ToolInputError
         from server.services.error_contract import route_error_contract
         from server.services.exceptions import ServiceError
@@ -348,6 +411,41 @@ def main():
     p_plot.add_argument("--format", type=str, choices=["html", "png", "both"], default="html", help="Map format")
     p_plot.add_argument("--output", type=str, help="Custom output path")
     p_plot.set_defaults(func=cmd_plot_villages)
+
+    # optimize-hubs
+    p_opt = subparsers.add_parser("optimize-hubs", help="Optimize multi-hub warehouse/DC locations over the NH graph")
+    p_opt.add_argument("--num-hubs", "-k", type=int, default=3, help="Number of hubs to select (1-10, default: 3)")
+    p_opt.add_argument("--pools", type=str, default=None, help="Comma-separated candidate pools (default: mmlps,icds)")
+    p_opt.add_argument("--objective", choices=["p_median", "max_coverage"], default="p_median", help="Objective (default: p_median)")
+    p_opt.add_argument("--target-hours", type=float, default=12.0, help="Coverage threshold in hours (default: 12.0)")
+    p_opt.add_argument("--weight-by", choices=["pop_2026_projected", "pop_2011", "uniform"], default="pop_2026_projected", help="Demand weight (default: pop_2026_projected)")
+    p_opt.add_argument("--demand-states", type=str, default=None, help="Comma-separated demand state filter")
+    p_opt.add_argument("--candidate-states", type=str, default=None, help="Comma-separated candidate state filter")
+    p_opt.add_argument("--fixed-hubs", type=str, default=None, help="Comma-separated hub names to lock in")
+    p_opt.add_argument("--include-assignments", action="store_true", help="Include per-district hub assignments")
+    p_opt.set_defaults(func=cmd_optimize_hubs)
+
+    # plot-route
+    p_proute = subparsers.add_parser("plot-route", help="Render a static PNG highway route map with tolls and DFC")
+    p_proute.add_argument("--origin", required=True, help=end)
+    p_proute.add_argument("--dest", required=True, help=end)
+    p_proute.add_argument("--no-tolls", action="store_true", help="Hide OSM toll plaza overlay")
+    p_proute.add_argument("--no-dfc", action="store_true", help="Hide DFC rail corridor overlay")
+    p_proute.add_argument("--output", type=str, default=None, help="Custom PNG output path")
+    p_proute.set_defaults(func=cmd_plot_route)
+
+    # plot-catchment
+    p_pcatch = subparsers.add_parser("plot-catchment", help="Render a PNG drive-time isochrone or port hinterland catchment map")
+    p_pcatch.add_argument("--mode", choices=["isochrone", "hinterland"], default="isochrone", help="Map mode (default: isochrone)")
+    p_pcatch.add_argument("--hub", type=str, default=None, help="Port or MMLP name/alias/code (required for isochrone mode)")
+    p_pcatch.add_argument("--hub-kind", choices=["auto", "port", "mmlp"], default="auto", help="Hub kind filter (default: auto)")
+    p_pcatch.add_argument("--scope", choices=["commercial", "major"], default="commercial", help="Port universe for hinterland mode (default: commercial)")
+    p_pcatch.add_argument("--alpha", type=float, default=0.85, help="Capacity sensitivity exponent (default: 0.85)")
+    p_pcatch.add_argument("--beta", type=float, default=1.65, help="Distance decay exponent (default: 1.65)")
+    p_pcatch.add_argument("--custom-capacities", type=str, default=None, help="JSON map of port name/alias/code to capacity MT")
+    p_pcatch.add_argument("--state", type=str, default=None, help="Optional state/UT filter for hinterland mode")
+    p_pcatch.add_argument("--output", type=str, default=None, help="Custom PNG output path")
+    p_pcatch.set_defaults(func=cmd_plot_catchment)
 
     # audit
     p_audit = subparsers.add_parser("audit", help="Run the full 652-check national spatial data integrity audit (use --fast to skip geometry/recomputation)")
