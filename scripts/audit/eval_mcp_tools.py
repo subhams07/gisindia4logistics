@@ -1,6 +1,6 @@
 """eval_mcp_tools.py — Does an assistant pick the right MCP tool, and are the answers a sensible size?
 
-One question per tool (22) plus six whose tool repeats, written the way a user would ask
+One question per tool (25) plus six whose tool repeats, written the way a user would ask
 them, each with the tool(s) that answer it and a canonical call. Supports both the
 ``tuning`` split and a deterministic ``heldout`` split sampled from the national tables
 with entities disjoint from the tuning set. Three steps:
@@ -115,6 +115,14 @@ CASES = [
                "destination": {"type": "district", "district": "Nagpur", "state": "Maharashtra"}}),
     dict(id="stations", query="List the NSG-2 railway stations in Bihar.",
          expect=["gis_list_facilities"], args={"facility_type": "rail_station", "state": "Bihar", "category": "NSG2"}),
+    dict(id="optimize_hubs", query="Pick the best 3 MMLP or ICD locations to serve India's 2026 population by highway.",
+         expect=["gis_optimize_hub_locations"], args={"num_hubs": 3, "candidate_pools": ["mmlps", "icds"], "objective": "p_median"}),
+    dict(id="route_map", query="Draw a map of the highway route from Pune to JNPT with toll plazas and DFC lines.",
+         expect=["gis_plot_route_map"],
+         args={"origin": {"type": "district", "district": "Pune", "state": "Maharashtra"},
+               "destination": {"type": "hub", "hub_type": "port", "name": "JNPT"}}),
+    dict(id="catchment_map", query="Show me a drive-time isochrone map for Mundra port.",
+         expect=["gis_plot_catchment_map"], args={"mode": "isochrone", "hub_name": "Mundra"}),
 ]
 
 DEFAULT_HELDOUT_SEED = 202612
@@ -325,6 +333,20 @@ def build_heldout_cases(seed: int = DEFAULT_HELDOUT_SEED) -> list[dict]:
              expect=["gis_calculate_intermodal_freight_cost"],
              args={"origin_district": str(d_cost["district"]), "origin_state": str(d_cost["state"]),
                    "target_port": str(port_cost["name"]), "payload_tons": 300}),
+        dict(id="heldout_optimize_hubs",
+             query=f"Pick the 2 best MMLPs or ICDs to serve {state_pick} by highway drive time.",
+             expect=["gis_optimize_hub_locations"],
+             args={"num_hubs": 2, "demand_states": [state_pick], "candidate_pools": ["mmlps", "icds"],
+                   "objective": "max_coverage", "target_hours": 12.0}),
+        dict(id="heldout_route_map",
+             query=f"Render a route map from {d_o1['district']} ({d_o1['state']}) to {port_catch['name']} showing toll plazas.",
+             expect=["gis_plot_route_map"],
+             args={"origin": {"type": "district", "district": str(d_o1["district"]), "state": str(d_o1["state"])},
+                   "destination": {"type": "hub", "hub_type": "port", "code": str(port_catch["unlocode"])}}),
+        dict(id="heldout_catchment_map",
+             query=f"Plot the drive-time isochrone catchment map for {port_cost['name']}.",
+             expect=["gis_plot_catchment_map"],
+             args={"mode": "isochrone", "hub_name": str(port_cost["unlocode"])}),
     ]
 
 # The widest calls the schemas allow, for the payload ceiling.

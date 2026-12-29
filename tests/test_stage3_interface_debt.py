@@ -46,10 +46,10 @@ def interfaces(monkeypatch):
         yield store, client
 
 
-def assert_gravity_response(data):
+def assert_gravity_response(data, expected_count: int = 22):
     TypeAdapter(list[PortMarketShareItem]).validate_python(data)
     json.dumps(data, allow_nan=False)
-    assert len(data) == 12
+    assert len(data) == expected_count
     for item in data:
         assert all(math.isfinite(item[key]) for key in (
             "market_share_districts_pct", "captured_population_cr"))
@@ -61,15 +61,19 @@ def test_gravity_ordinary_zero_defaults_and_full_mcp_parity(interfaces, alpha, b
     response = client.post("/simulate/port-gravity", json={"alpha": alpha, "beta": beta})
     assert response.status_code == 200, response.text
     result = response.json()
-    assert_gravity_response(result)
+    assert_gravity_response(result, expected_count=22)
     assert tools.tool_simulate_port_catchment(alpha=alpha, beta=beta) == result
+    major_res = client.post("/simulate/port-gravity", json={"alpha": alpha, "beta": beta, "scope": "major"})
+    assert major_res.status_code == 200, major_res.text
+    assert_gravity_response(major_res.json(), expected_count=12)
+    assert tools.tool_simulate_port_catchment(alpha=alpha, beta=beta, scope="major") == major_res.json()
     a = 0.85 if alpha is None else alpha
     b = 1.65 if beta is None else beta
-    counts = dict.fromkeys((name for name, _ in freight.PORT_MATRIX_DATA.values()), 0)
+    counts = dict.fromkeys((name for name, _ in freight.COMMERCIAL_PORT_MATRIX_DATA.values()), 0)
     populations = dict.fromkeys(counts, 0)
     for _, row in store.port_matrix_df.iterrows():
         utility = {name: cap ** a / ((row[col] / 5) ** b)
-                   for col, (name, cap) in freight.PORT_MATRIX_DATA.items()
+                   for col, (name, cap) in freight.COMMERCIAL_PORT_MATRIX_DATA.items()
                    if col in row and pd.notna(row[col]) and row[col] > 0}
         if utility:
             winner = max(utility, key=utility.get)
@@ -280,11 +284,11 @@ def test_committed_gravity_winner_counts_and_population_unchanged(interfaces, al
     for r in store.districts_df.itertuples():
         population[(r.state, r.district_code) if pd.notna(r.district_code) else (r.state, r.district)] = r.pop_2011
     assert sum(isinstance(k, str) for _, k in population) == 4  # Nazul, Shahdara, Mirpur, Muzaffarabad are counted
-    counts = dict.fromkeys((name for name, _ in freight.PORT_MATRIX_DATA.values()), 0)
+    counts = dict.fromkeys((name for name, _ in freight.COMMERCIAL_PORT_MATRIX_DATA.values()), 0)
     populations = dict.fromkeys(counts, 0)
     for _, row in store.port_matrix_df.iterrows():
         utility = {name: cap ** alpha / ((float(row[col]) / 5) ** beta)
-                   for col, (name, cap) in freight.PORT_MATRIX_DATA.items()
+                   for col, (name, cap) in freight.COMMERCIAL_PORT_MATRIX_DATA.items()
                    if col in row and pd.notna(row[col]) and float(row[col]) > 0}
         if utility:
             winner = max(utility, key=utility.get)
@@ -294,11 +298,14 @@ def test_committed_gravity_winner_counts_and_population_unchanged(interfaces, al
     response = client.post("/simulate/port-gravity", json={"alpha": alpha, "beta": beta})
     assert response.status_code == 200, response.text
     result = response.json()
-    assert_gravity_response(result)
+    assert_gravity_response(result, expected_count=22)
     assert tools.tool_simulate_port_catchment(alpha=alpha, beta=beta) == result
     assert {x["port_name"]: x["captured_districts_count"] for x in result} == counts
     assert {x["port_name"]: x["captured_population_cr"] for x in result} == {
         name: round(pop / 1e7, 2) for name, pop in populations.items()}
+    major_resp = client.post("/simulate/port-gravity", json={"alpha": alpha, "beta": beta, "scope": "major"})
+    assert major_resp.status_code == 200, major_resp.text
+    assert_gravity_response(major_resp.json(), expected_count=12)
 
 
 @pytest.mark.parametrize("columns", [

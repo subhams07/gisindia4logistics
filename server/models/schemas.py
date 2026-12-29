@@ -7,6 +7,8 @@ import math
 from typing import Any, Dict, Literal, Optional, Union
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
+from server.models.phase1 import LocationReference
+
 
 # --- Administrative Schemas ---
 class StateSummary(BaseModel):
@@ -215,3 +217,97 @@ class PortMarketShareItem(BaseModel):
     captured_districts_count: int
     market_share_districts_pct: float
     captured_population_cr: float
+
+
+class CustomHubCandidate(BaseModel):
+    """User-supplied warehouse/hub candidate site for the hub-location optimizer."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    name: str = Field(..., min_length=1, max_length=200, description="Display name for the custom candidate site")
+    latitude: float = Field(..., ge=-90.0, le=90.0, description="WGS84 latitude")
+    longitude: float = Field(..., ge=-180.0, le=180.0, description="WGS84 longitude")
+    state: Optional[str] = Field(None, max_length=200, description="Optional Indian state/UT name")
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("name must not be blank")
+        return stripped
+
+
+class HubOptimizationRequest(BaseModel):
+    """Request body for multi-hub logistics site selection (greedy + Teitz-Bart)."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    num_hubs: int = Field(3, ge=1, le=10, description="Number of hubs to select (1-10)")
+    candidate_pools: Optional[list[Literal["mmlps", "icds", "ports", "industrial_estates", "industrial_nodes"]]] = Field(
+        None,
+        description="Candidate facility pools (default: ['mmlps', 'icds'])",
+    )
+    custom_candidates: Optional[list[CustomHubCandidate]] = Field(
+        None,
+        description="Optional additional custom candidate coordinates",
+    )
+    objective: Literal["p_median", "max_coverage"] = Field(
+        "p_median",
+        description="Optimization objective: 'p_median' (minimize weighted drive hours) or 'max_coverage' (maximize demand within target_hours)",
+    )
+    target_hours: float = Field(12.0, gt=0.0, le=100.0, description="Drive-time coverage threshold in hours")
+    weight_by: Literal["pop_2026_projected", "pop_2011", "uniform"] = Field(
+        "pop_2026_projected",
+        description="District demand weighting scheme",
+    )
+    demand_states: Optional[list[str]] = Field(None, description="Restrict demand districts to these states/UTs")
+    candidate_states: Optional[list[str]] = Field(None, description="Restrict candidate hubs to these states/UTs")
+    fixed_hubs: Optional[list[str]] = Field(None, description="Candidate hub names locked into the solution")
+    include_assignments: bool = Field(False, description="Include per-district hub assignments in the response")
+
+
+class RouteMapRequest(BaseModel):
+    """Request body for rendering a static highway route PNG map."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    origin: LocationReference
+    destination: LocationReference
+    include_tolls: bool = Field(True, description="Overlay OSM toll plazas within 1 km of the route")
+    include_dfc: bool = Field(True, description="Overlay nearby Dedicated Freight Corridor alignments")
+
+
+class CatchmentMapRequest(BaseModel):
+    """Request body for rendering either a hub drive-time isochrone or a port hinterland gravity map."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    mode: Literal["isochrone", "hinterland"] = Field(
+        "isochrone",
+        description="'isochrone' (nested drive-time bands for one port/MMLP) or 'hinterland' (live Huff gravity catchment map)",
+    )
+    hub_name: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="Required when mode='isochrone': name, alias, hub_code, or UN/LOCODE of one of the 22 ports or 20 MMLPs",
+    )
+    hub_kind: Literal["auto", "port", "mmlp"] = Field("auto", description="Filter isochrone lookup to 'port', 'mmlp', or 'auto'")
+    scope: Literal["commercial", "major"] = Field(
+        "commercial",
+        description="Port universe for mode='hinterland': 'commercial' (22 ports) or 'major' (12 IPA major ports)",
+    )
+    alpha: float = Field(0.85, ge=0.0, le=10.0, description="Port capacity sensitivity exponent (mode='hinterland')")
+    beta: float = Field(1.65, ge=0.0, le=10.0, description="Distance decay friction exponent (mode='hinterland')")
+    custom_port_capacities: Optional[Dict[str, float]] = Field(
+        None,
+        description="Optional capacity overrides in MT keyed by port name, alias, or UN/LOCODE (mode='hinterland')",
+    )
+    state: Optional[str] = Field(None, max_length=200, description="Optional state/UT zoom filter (mode='hinterland')")
+
+    @field_validator("custom_port_capacities")
+    @classmethod
+    def validate_capacities(cls, value: Optional[Dict[str, float]]) -> Optional[Dict[str, float]]:
+        if value is not None and any(not math.isfinite(capacity) or capacity <= 0 for capacity in value.values()):
+            raise ValueError("custom port capacities must be finite and greater than zero")
+        return value
+
+    @model_validator(mode="after")
+    def require_hub_for_isochrone(self) -> "CatchmentMapRequest":
+        if self.mode == "isochrone" and not (self.hub_name and self.hub_name.strip()):
+            raise ValueError("hub_name is required when mode='isochrone'")
+        if self.hub_name is not None and not self.hub_name.strip():
+            raise ValueError("hub_name must not be blank")
+        return self

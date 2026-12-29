@@ -180,6 +180,7 @@ print(f"Savings vs Road: {result['modal_shift_savings_pct']:.1f}%")
 - The DFC is priced only if a corridor station lies within 150 km of the origin and the port is JNPT, Mumbai, Kandla, Mundra, Pipavav, Hazira or Dahej. The model estimates the truck leg to the station at 1.4 times the straight-line distance. The Eastern DFC does not reach Kolkata, so no DFC cost is given there.
 - `break_even_distance_km` is the first distance where rail costs no more than road. A value of `0` means rail already meets this condition at the origin. A value of `null` means rail never does.
 - Between two inland places (`POST /simulate/freight-cost/od`), rail and DFC also pay the truck leg at the destination; `truck_legs_km` lists them.
+- **CO2 emissions**: Both freight-cost endpoints, SDK functions (`calculate_freight_cost`, `calculate_od_freight_cost`) and `gis_calculate_intermodal_freight_cost` report per-tonne and total CO2 (`co2_kg_per_ton`, `total_co2_kg`, `co2_savings_kg_per_ton`, `co2_savings_total_kg`, `co2_savings_pct`) using NITI Aayog & RMI (June 2021) defaults (`road_co2_g_per_tkm=101.0`, `rail_co2_g_per_tkm=11.5`, `dfc_co2_g_per_tkm=9.5`). Override them via `custom_parameters` or the corresponding SDK/MCP keyword arguments.
 
 ---
 
@@ -209,13 +210,27 @@ There is one route operation in each interface, and all of them call the same se
 ---
 
 ### 4.3 Port Hinterland Gravity & Catchment Model
-Models market capture probability $P_{ij}$ and contestability across India's 12 Major Commercial Ports using the Huff/Reilly gravity formulation:
+Models market capture probability $P_{ij}$ and contestability across all 22 commercial ports by default (`scope="commercial"`: 12 IPA major + 10 non-major; pass `scope="major"` for the legacy 12 IPA major ports only) using the Huff/Reilly gravity formulation:
 $$P_{ij} = \frac{S_j^\alpha \cdot T_{ij}^{-\beta}}{\sum_{k} S_k^\alpha \cdot T_{ik}^{-\beta}}$$
 
 ```bash
 # Run simulation with custom sensitivity exponents
-python scripts/analyze/port_hinterland_model.py --alpha 0.90 --beta 1.70
+python scripts/analyze/port_hinterland_model.py --alpha 0.90 --beta 1.70 --scope commercial
 ```
+
+### 4.3b Multi-Hub Warehouse / DC Site Selection
+Optimizes 1–10 logistics hub locations over India's National Highway graph using deterministic greedy initialization and Teitz-Bart 1-swap local search (`p_median` or `max_coverage`, weighted by `pop_2026_projected`, `pop_2011`, or `uniform`):
+- **REST:** `POST /api/v1/simulate/hub-locations` (supports `include_assignments=true` for per-district rows)
+- **SDK:** `gis.optimize_hub_locations(num_hubs=3, candidate_pools=["mmlps", "icds"], objective="p_median")`
+- **CLI:** `gisindia4logistics optimize-hubs --num-hubs 3 --pools mmlps,icds --objective p_median`
+- **MCP:** `gis_optimize_hub_locations` (always compact: omits per-district assignments)
+
+### 4.3c Route, Isochrone and Port Catchment PNG Maps
+Static cartographic PNG maps on Survey of India indicative boundaries (areas measured in `ESRI:102028`, capped under 1 MB for inline MCP delivery):
+- **Route map** (NH route with optional OSM toll plaza and DFC overlays + India inset):
+  - REST `POST /api/v1/insights/maps/route`, SDK `gis.plot_route_map(...)`, CLI `gisindia4logistics plot-route`, MCP `gis_plot_route_map`
+- **Catchment map** (`mode="isochrone"` for any of 22 ports or 20 MMLPs, or `mode="hinterland"` for live 22/12-port Huff gravity maps with optional state filter):
+  - REST `POST /api/v1/insights/maps/catchment`, SDK `gis.plot_catchment_map(...)`, CLI `gisindia4logistics plot-catchment`, MCP `gis_plot_catchment_map`
 
 ---
 

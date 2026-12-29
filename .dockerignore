@@ -15,6 +15,7 @@ build
 outputs
 examples
 tests
+docs/explorer/
 data/raw
 data/roads/india_nh_network.geojson
 data/roads/pune_sample_roads.geojson

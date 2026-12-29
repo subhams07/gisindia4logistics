@@ -77,6 +77,19 @@ def _resolve_port_alias(value: str) -> str:
     return canonical_port_label(value)
 
 
+def resolve_port_capacity_aliases(custom_port_capacities: dict[str, float] | None) -> dict[str, float] | None:
+    """Resolve port names, aliases, and UN/LOCODEs in capacity overrides to canonical names."""
+    if not custom_port_capacities:
+        return custom_port_capacities
+    resolved: dict[str, float] = {}
+    for raw_key, capacity in custom_port_capacities.items():
+        canon = _resolve_port_alias(raw_key)
+        if canon in resolved:
+            raise InvalidRequestError("Duplicate custom port capacity key")
+        resolved[canon] = capacity
+    return resolved
+
+
 def _finite_nonnegative(value, name: str, *, error: type[Exception] = InvalidRequestError) -> float:
     """Reject invalid model inputs/results before JSON can turn them into null."""
     try:

@@ -56,7 +56,7 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_calculate_intermodal_freight_cost",
-        "description": "Compare road, conventional rail and Dedicated Freight Corridor (DFC) costs in INR per tonne and per shipment from a district to any of the 22 commercial ports. Specify a name, alias or UN/LOCODE such as JNPT or Mundra, or omit the port for the shortest modelled drive time. Rates can be overridden. DFC pricing requires a nearby corridor station and a Western DFC destination. break_even_distance_km is the first distance where rail costs no more than road, or null if none.",
+        "description": "Compare road, conventional rail and Dedicated Freight Corridor (DFC) costs (INR per tonne and per shipment) and CO2 emissions (co2_kg_per_ton, total_co2_kg, co2_savings_kg_per_ton, co2_savings_total_kg, co2_savings_pct; NITI Aayog & RMI June 2021 factors) from a district to any of the 22 commercial ports. Specify a name, alias or UN/LOCODE such as JNPT or Mundra, or omit the port for the shortest modelled drive time. Cost rates and emission factors (road_co2_g_per_tkm, rail_co2_g_per_tkm, dfc_co2_g_per_tkm) can be overridden. DFC pricing requires a nearby corridor station and a Western DFC destination. break_even_distance_km is the first distance where rail costs no more than road, or null if none.",
         "inputSchema": {}
     },
     {
@@ -74,16 +74,21 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_simulate_port_catchment",
-        "description": "Simulates national port hinterland market share and captured population across all 12 Major Commercial Ports using the Huff/Reilly gravity model. Baseline capacities (MT): Paradip 145.38, Deendayal (Kandla) 132.5, JNPT 86, Visakhapatnam 81, Kolkata incl. Haldia 66, Mumbai 65, Chennai 54.5, Kamarajar (Ennore) 48, New Mangalore 46, V.O. Chidambaranar (Tuticorin) 41.5, Cochin 36.5, Mormugao 20.5.",
+        "description": "Simulates national port hinterland market share and captured population using the Huff/Reilly gravity model. Defaults to scope='commercial' (all 22 commercial ports: 12 IPA major + 10 non-major); set scope='major' for the 12 IPA major ports only. Baseline capacities (MT): Paradip 145.38, Deendayal (Kandla) 132.5, JNPT 86, Visakhapatnam 81, Kolkata incl. Haldia 66, Mumbai 65, Chennai 54.5, Kamarajar (Ennore) 48, New Mangalore 46, V.O. Chidambaranar (Tuticorin) 41.5, Cochin 36.5, Mormugao 20.5, Mundra 180, Krishnapatnam 59, Dhamra 43, Gangavaram 37, Hazira 26, Pipavav 12.5, Karaikal 12, Kattupalli 12, Dahej 10.3, Vizhinjam 10.5.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "alpha": {"type": "number", "description": "Port throughput capacity sensitivity exponent (default: 0.85)"},
                 "beta": {"type": "number", "description": "Highway drive-time distance decay friction exponent (default: 1.65)"},
+                "scope": {
+                    "type": "string",
+                    "enum": ["commercial", "major"],
+                    "description": "Port universe: 'commercial' (all 22 commercial ports: 12 IPA major + 10 non-major, default) or 'major' (12 IPA major ports only)"
+                },
                 "custom_port_capacities": {
                     "type": "object",
                     "additionalProperties": {"type": "number", "exclusiveMinimum": 0},
-                    "description": "Optional capacity overrides in MT keyed by major port name, alias or UN/LOCODE, e.g. {\"Paradip\": 290, \"JNPT\": 120}; baselines are in the tool description"
+                    "description": "Optional capacity overrides in MT keyed by port name, alias or UN/LOCODE, e.g. {\"Paradip\": 290, \"Mundra\": 220, \"JNPT\": 120}; baselines are in the tool description"
                 }
             }
         }
@@ -182,7 +187,12 @@ TOOLS_METADATA.extend([
 
 
 TOOLS_METADATA.extend(insight_tools())
-PLOT_TOOLS = frozenset({"gis_plot_villages_map", "gis_plot_district_map"})
+PLOT_TOOLS = frozenset({
+    "gis_plot_villages_map",
+    "gis_plot_district_map",
+    "gis_plot_route_map",
+    "gis_plot_catchment_map",
+})
 
 
 def _freight_input_schema() -> dict[str, Any]:

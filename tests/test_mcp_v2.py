@@ -49,12 +49,17 @@ def test_initialize_advertises_resources_prompts_and_instructions():
 
 def test_every_tool_has_a_title_and_matching_annotations():
     tools = rpc("tools/list")["result"]["tools"]
-    assert len(tools) == 22
+    assert len(tools) == 25
     for tool in tools:
         assert tool["title"] and tool["annotations"]["title"] == tool["title"]
         assert tool["inputSchema"]["additionalProperties"] is False
     plots = {t["name"] for t in tools if not t["annotations"]["readOnlyHint"]}
-    assert plots == {"gis_plot_villages_map", "gis_plot_district_map"}
+    assert plots == {
+        "gis_plot_villages_map",
+        "gis_plot_district_map",
+        "gis_plot_route_map",
+        "gis_plot_catchment_map",
+    }
 
 
 def test_schema_enums_follow_the_vocabulary():

@@ -43,7 +43,7 @@ Headline figures computed from the committed national outputs:
 | Median district drive time to the nearest Gati Shakti cargo terminal | **2.4 h** |
 | Median district drive time to the nearest ICD / CFS | **2.8 h** |
 | Median district drive time to the nearest major port | **10.4 h** |
-| Districts captive to a single major port (gravity model) | **22 of 780** (688 are contested between ports) |
+| Districts captive to a single major port (gravity model) | **11 of 780** (733 are contested between ports) |
 
 Village figures are geodesic straight-line distances over all 658,248 villages. Drive times run over the National Highway network for the 776 mainland districts, with geodesic edge lengths. The gravity model uses uncalibrated parameters (α = 0.85, β = 1.65).
 
@@ -54,9 +54,10 @@ Village figures are geodesic straight-line distances over all 658,248 villages. 
 | Domain | Example question | Capability |
 |---|---|---|
 | 🛣️ **Highway transit** | *"What is the highway distance and free-flow drive time from Pune to JNPT for a 20-tonne truck?"* | **Strategic highway router.** Speed-weighted, component-aware shortest paths on 141,382 NH segments plus routing links, with route-quality warnings. Tolls are modelled estimates, not FASTag/NHAI tariffs. |
-| 🚂 **Modal choice** | *"For 24 tonnes from Ludhiana, is rail or DFC cheaper than road, and by how much?"* | **Intermodal cost engine.** Linehaul, first/last-mile, terminal handling and inventory cost for road, conventional rail and (from districts near a corridor station to ports in Gujarat and Maharashtra) DFC, with your own rate overrides. |
-| 🚢 **Port hinterlands** | *"Which districts are captive to Paradip, and which are contested between ports?"* | **Huff gravity model.** Market-share probabilities and contestability for the 776 mainland districts (4 island districts flagged) across the 12 major ports, with α/β you can tune. |
-| 🏭 **Site screening** | *"How far does an 8-hour drive reach from JNPT or the Nagpur MMLP?"* | **Isochrones.** Land-clipped concave-hull catchments at 4, 8, 12 and 24 h around all 22 commercial ports and at 4, 8 and 12 h around 20 MMLPs. |
+| 🚂 **Modal choice** | *"For 24 tonnes from Ludhiana, is rail or DFC cheaper than road, and how much CO2 does it save?"* | **Intermodal cost & CO2 engine.** Linehaul, first/last-mile, terminal handling, inventory cost and CO2 emissions (NITI Aayog & RMI 2021 factors) for road, conventional rail and eligible DFC, with custom rate and emission overrides. |
+| 🚢 **Port hinterlands** | *"Which districts are captive to Paradip or Mundra, and which are contested between ports?"* | **Huff gravity model.** Market-share probabilities and contestability for the 776 mainland districts (4 island districts flagged) across all 22 commercial ports (`scope="major"` for 12 IPA major ports), with α/β you can tune. |
+| 🏭 **Site screening & hub optimization** | *"Which 3 MMLPs or ICDs best serve India's 2026 population by highway?"* | **Isochrones & hub optimizer.** Land-clipped catchments at 4, 8, 12 and 24 h around 22 commercial ports and 20 MMLPs, plus greedy + Teitz-Bart multi-hub site selection (`p_median` or `max_coverage`). |
+| 🗺️ **Cartographic maps & explorer** | *"Draw a route map from Pune to JNPT with toll plazas, or explore everything in the browser."* | **Static PNG maps & standalone web explorer.** Route, isochrone, port-hinterland, district and village maps rendered via Python/REST/CLI/MCP, plus a standalone interactive web map in `docs/explorer/`. |
 | 🌾 **Rural reach** | *"What share of villages in a district are within 10 km of a railway station?"* | **Village access engine.** Nearest NH, expressway, station, terminal, port, ICD, ICP, air cargo, MMLP, waterway terminal, FCI depot and toll plaza for every settlement. |
 | 📋 **District scorecards** | *"How does Pune compare on highway, rail and port access?"* | **District profiles.** Access, drive times, nearest hubs and population for all 780 LGD districts. |
 
@@ -270,7 +271,7 @@ claude mcp add --transport http gisindia4logistics http://localhost:8080/mcp --h
 
 Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes the server refuse to start instead, and `GIS4LOGISTICS_MCP_ONLY=true` hides the REST API. Over HTTP, village maps come back as inline PNG images only (no files are kept). `scripts/audit/smoke_mcp_http.py <url>` checks a running server end to end. Settings: [`.env.example`](.env.example) and the [User Manual](docs/USER_MANUAL.md).
 
-22 tools, each with a title and annotations (all read-only except the two map tools, which write image files on a local install). Bad input comes back with the fixed error contract plus a `Hint:` block naming what to fix.
+25 tools, each with a title and annotations (all read-only except the four map tools, which write image files on a local install). Bad input comes back with the fixed error contract plus a `Hint:` block naming what to fix.
 
 | Tool | What it does |
 |---|---|
@@ -290,14 +291,17 @@ Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes 
 | **Ports, freight and villages** | |
 | `gis_get_port_options` | All 22 commercial ports by drive time from a district, its hinterland and freight mode |
 | `gis_get_facility_catchment` | Districts and population within a drive time of a major port or an MMLP |
-| `gis_simulate_port_catchment` | Gravity-based port contestability |
-| `gis_calculate_intermodal_freight_cost` | Road vs rail vs DFC comparison |
+| `gis_simulate_port_catchment` | Gravity-based port contestability across 22 commercial ports (`scope="major"` for 12 IPA major ports) |
+| `gis_calculate_intermodal_freight_cost` | Road vs rail vs DFC cost & CO2 emissions comparison |
+| `gis_optimize_hub_locations` | Optimal 1–10 hub locations over the NH graph (`p_median` or `max_coverage`, compact summary) |
+| `gis_plot_catchment_map` | PNG drive-time isochrone (port/MMLP) or live Huff port hinterland catchment map (inline image) |
 | `gis_find_underserved_villages` | A district's villages farthest from a facility type |
 | `gis_plot_villages_map` | Leaflet HTML or 300 DPI PNG accessibility map (returned inline as a reduced PNG) |
 | `gis_get_freight_statistics` | Reconciled annual rail loading, port throughput, and MoRTH road length series (142 records) |
 | **Routes** | |
 | `gis_plan_highway_route` | Route between coordinates, districts or hubs, with a distance-based toll estimate and quality warnings |
 | `gis_route_toll_plazas` | Route plus the OpenStreetMap toll plazas along it, at modelled rates |
+| `gis_plot_route_map` | PNG highway route map with OSM toll plaza and DFC overlays (inline image) |
 | `gis_distance_matrix` | Drive time and road distance for up to 10 x 10 origin-destination pairs |
 | **Sources** | |
 | `gis_get_dataset_info` | Source, licence, vintage and quality of each dataset |
