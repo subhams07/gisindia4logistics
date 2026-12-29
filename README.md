@@ -27,7 +27,7 @@ Logistics analysis in India usually starts with weeks of data plumbing: fragment
 - **One join key for everything.** States, districts, sub-districts and villages carry [Local Government Directory (LGD)](https://lgdirectory.gov.in) codes, so every layer joins cleanly. Coordinates are in EPSG:4326; distances and lengths are geodesic on the WGS84 ellipsoid (EPSG:7755 is used only for indexing and snapping).
 - **National coverage.** 780 current districts and 658,248 Survey of India village polygons in all 36 States/UTs, each with a precomputed accessibility profile. The 9 border/NE States/UTs that SoI's village portal does not publish come from SoI's own files on the National Water Data Portal.
 - **Models, not just maps.** Highway routing and drive times, road vs rail vs DFC freight cost, port hinterland gravity, and drive-time isochrones.
-- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 675-check data audit with 0 failures.
+- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 676-check data audit with 0 failures.
 - **Honest about its limits.** Known limitations and licensing conditions are published, not buried; see [Known Limitations](#known-limitations).
 
 ---
@@ -43,7 +43,7 @@ Headline figures computed from the committed national outputs:
 | Median district drive time to the nearest Gati Shakti cargo terminal | **2.4 h** |
 | Median district drive time to the nearest ICD / CFS | **2.8 h** |
 | Median district drive time to the nearest major port | **10.4 h** |
-| Districts captive to a single major port (gravity model) | **11 of 780** (733 are contested between ports) |
+| Districts captive to a single commercial port (gravity model) | **11 of 780** (733 are contested between ports) |
 
 Village figures are geodesic straight-line distances over all 658,248 villages. Drive times run over the National Highway network for the 776 mainland districts, with geodesic edge lengths. The gravity model uses uncalibrated parameters (α = 0.85, β = 1.65).
 
@@ -85,7 +85,7 @@ flowchart LR
     C --> E["CLI"]
     C --> F["REST API"]
     C --> G["MCP tools for AI agents"]
-    H["Data audit<br/>675 checks"] -.verifies.-> A
+    H["Data audit<br/>676 checks"] -.verifies.-> A
     H -.verifies.-> C
 ```
 
@@ -160,7 +160,7 @@ With the API running, maps are also available at `http://localhost:8000/api/v1/a
 
 ## 🛡️ Quality You Can Check
 
-**Current verification.** The audit (`python scripts/audit/audit_all.py`, 3 to 8 minutes) runs **675 checks**: **0 FAIL** and **13 WARN**. The test suite has **more than 2,300 tests**, all passing. Latest report: [`docs/audit_report.md`](docs/audit_report.md).
+**Current verification.** The audit (`python scripts/audit/audit_all.py`, 3 to 8 minutes) runs **676 checks**: **0 FAIL** and **13 WARN**. The test suite has **more than 2,300 tests**, all passing. Latest report: [`docs/audit_report.md`](docs/audit_report.md).
 
 **What the audit checks:**
 - ✅ **Boundaries.** 36 states and 780 districts, official political-map reference points, valid geometries on re-read, all 36 village files, and LGD joins across layers.

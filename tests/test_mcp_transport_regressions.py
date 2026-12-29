@@ -34,6 +34,9 @@ TOOL_NAMES = {
     "gis_route_toll_plazas",
     "gis_distance_matrix",
     "gis_plot_district_map",
+    "gis_plot_route_map",
+    "gis_plot_catchment_map",
+    "gis_optimize_hub_locations",
     "gis_get_dataset_info",
 }
 
@@ -113,7 +116,7 @@ def test_real_stdio_successful_committed_data_calls(tmp_path):
     assert route["distance_km"] > 0
     assert route["drive_time_hours"] > 0
     assert route["toll_estimate"]["cost_inr"] > 0
-    assert len(shares) == 12
+    assert len(shares) == 22
     assert sum(share["captured_districts_count"] for share in shares) > 0
     assert 99 <= sum(share["market_share_districts_pct"] for share in shares) <= 101
     assert district["district"].lower() == "pune"

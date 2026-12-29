@@ -66,7 +66,7 @@ def test_major_port_drive_time(mainland):
 
 def test_port_hinterland_counts():
     category = pd.read_csv(ANALYSIS / "district_port_hinterland_catchment.csv")["hinterland_category"]
-    assert glance("Districts captive to a single major port") == [
+    assert glance("Districts captive to a single commercial port") == [
         (category == "Captive Hinterland").sum(), len(category),
         (category == "Highly Contested / Split Hinterland").sum()]
 

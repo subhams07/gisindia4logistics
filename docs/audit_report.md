@@ -1,6 +1,6 @@
 # Data Audit Report
 
-Checks: 675 — PASS 662 / WARN 13 / FAIL 0
+Checks: 676 — PASS 663 / WARN 13 / FAIL 0
 
 Stage: full geometry/recomputation
 
@@ -196,6 +196,7 @@ Stage: full geometry/recomputation
 | toll_plazas | source_url = https://www.openstreetmap.org/(node\|way)/<osm_node_id> | PASS | FAIL |  |
 | toll_plazas | coords in India bbox | PASS | FAIL |  |
 | stage4 | manifest matches the outputs, inputs and code | PASS | FAIL |  |
+| matrix | ports.csv and the gravity model list the same commercial ports | PASS | FAIL |  |
 | matrix | ports.csv and the gravity model list the same major ports | PASS | FAIL |  |
 | summary | expected columns | PASS | FAIL |  |
 | matrix | expected columns | PASS | FAIL |  |
