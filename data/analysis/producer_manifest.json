@@ -1,7 +1,7 @@
 {
   "artifacts": {
     "district_freight_modal_split.csv": {
-      "bytes": 109534,
+      "bytes": 128407,
       "columns": [
         "state",
         "district",
@@ -17,13 +17,18 @@
         "optimal_mode",
         "modal_shift_savings_inr",
         "modal_shift_savings_pct",
-        "break_even_distance_km"
+        "break_even_distance_km",
+        "road_co2_kg_per_ton",
+        "rail_co2_kg_per_ton",
+        "dfc_co2_kg_per_ton",
+        "co2_savings_kg_per_ton",
+        "co2_savings_pct"
       ],
       "rows": 780,
-      "sha256": "a2ef9cd1c1930fc2bbde5a5bd6a9a648d332bb8b416b637cf512fae71c394150"
+      "sha256": "e2afc1a5466263cc7d8bd64750e4d1ffd754348784cc9bf1114de111e95636cc"
     },
     "district_port_hinterland_catchment.csv": {
-      "bytes": 127577,
+      "bytes": 121798,
       "columns": [
         "state",
         "district",
@@ -40,7 +45,7 @@
         "contestability_index"
       ],
       "rows": 780,
-      "sha256": "f584a517207bc2b63d1e106465669a6a858ccd9d96f58423610091c4b5f80847"
+      "sha256": "eca43ed988e1e0040a9f8d15895af47a170ee57987012986171f3df8f7b5e1ea"
     },
     "major_ports_isochrones.geojson": {
       "bytes": 1186857,
@@ -166,7 +171,7 @@
       "sha256": "5203c2aacbb5b6b4b843b4a1b68d33e6c56d8c3e8fef8beaf8324cfc841fddb1"
     },
     "nh_district_travel_time_summary.parquet": {
-      "bytes": 212794,
+      "bytes": 212951,
       "columns": [
         "state",
         "district",
@@ -222,19 +227,19 @@
         "expressway_drive_time_min"
       ],
       "rows": 780,
-      "sha256": "0ee09b963fcf665dc434dc8ecb401d94f26665a7179da423a6b614e1afb1637c"
+      "sha256": "9578c974581af58bed89d6ded20ddb46de042003455085c6978c9a0529e040e7"
     }
   },
   "code_hashes": {
-    "scripts/analyze/freight_cost_core.py": "25fb714b0e70ef9e6f95203b7079937a8324d8c5006c564a03ee1c29b065495c",
+    "scripts/analyze/freight_cost_core.py": "c4e40c19b53d112cc50e6539dcdf2c9f1223b46a957e3d966a958567071ab87a",
     "scripts/analyze/generate_isochrones.py": "95cfffdecd74d878a478670f511d733f6560b964abe36babbc4906a1a47d92db",
     "scripts/analyze/highway_pair_kernel.py": "abc64aae438542f15fea101f784aad14925598101b79a660148d28ec9c03ab8c",
-    "scripts/analyze/intermodal_cost_engine.py": "d5e272da647f9a12953240c675ca878dc9869d30ca2d724a3c1ab206f84c6d09",
+    "scripts/analyze/intermodal_cost_engine.py": "e7ca3190cdd0ddc4eb2ba44e8a09a5f6b3fa55ff5f5edb6dff0a8cba3e6293d8",
     "scripts/analyze/nh_travel_matrix.py": "cfa0dfe3d9fc852cd68ee8e4301d3a342b760d6b480528c92bba6fccfcf170a0",
-    "scripts/analyze/port_hinterland_model.py": "0273a34ee1d509ac6125fa68e67696ddd9bf38632082b8d9ea7b81eb5d87b7c4",
+    "scripts/analyze/port_hinterland_model.py": "b855277b9938ab9a6fde7d185e64533f868ddd27b3b7028d94045ceabf2c91af",
     "scripts/analyze/producer_io.py": "1ca526852806d24bdbe390e4b433d99719972d3a56baf1f4165af243367c15ff",
     "scripts/analyze/producer_manifest.py": "3fe3daa166e0d1fefb626625ad4c81d83c7f18ba5c907c41d1caf32c24c01db2",
-    "scripts/analyze/stage4_generate.py": "99b8813def66f8a4a78e02079a4cf68c9e5f9efbdbbb102ec58aa33178503dbf",
+    "scripts/analyze/stage4_generate.py": "b2b9dc7b08edfdffc28d06934abb16573939ae84de3200f87e12c6bf9a7679dc",
     "scripts/clean/graph_builder.py": "c599cd347607c4d69ab50998832e3b70ba93e7935e86f4cfc808a0c377e81d44",
     "scripts/clean/standardize.py": "62bfd63d5b96a21a512b544a092614b09157365bb69c08125b16b20d6a065500",
     "scripts/errors.py": "61a3509a2e59065d9cdea08b2fd2936f1eb794398d2c10f8c1002ad3b1477e03"
@@ -249,21 +254,32 @@
     "capacities": {
       "Chennai Port": 54.5,
       "Cochin Port": 36.5,
+      "Dahej Port": 10.3,
       "Deendayal Port (Kandla)": 132.5,
+      "Dhamra Port": 43.0,
+      "Gangavaram Port": 37.0,
+      "Hazira Port": 26.0,
       "Jawaharlal Nehru Port (JNPT/Navi Mumbai)": 86.0,
       "Kamarajar Port (Ennore)": 48.0,
+      "Karaikal Port": 12.0,
+      "Kattupalli Port": 12.0,
       "Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex": 66.0,
+      "Krishnapatnam Port": 59.0,
       "Mormugao Port": 20.5,
       "Mumbai Port": 65.0,
+      "Mundra Port": 180.0,
       "New Mangalore Port": 46.0,
       "Paradip Port": 145.38,
+      "Pipavav Port": 12.5,
       "V.O. Chidambaranar Port (Tuticorin)": 41.5,
-      "Visakhapatnam Port": 81.0
+      "Visakhapatnam Port": 81.0,
+      "Vizhinjam International Seaport": 10.5
     },
     "concave_hull_ratio": 0.25,
     "feeder_speed_kmh": 35.0,
     "freight_parameters": {
       "dfc_circuity_factor": 1.02,
+      "dfc_co2_g_per_tkm": 9.5,
       "dfc_commercial_speed_kmh": 60.0,
       "dfc_handling_cost": 180.0,
       "dfc_linehaul_rate": 1.12,
@@ -271,17 +287,20 @@
       "inventory_holding_rate": 7.5,
       "rail_base_class_rate": 1.55,
       "rail_circuity_factor": 1.08,
+      "rail_co2_g_per_tkm": 11.5,
       "rail_commercial_speed_kmh": 25.0,
       "rail_first_mile_handling": 120.0,
       "rail_first_mile_rate": 4.2,
       "rail_handling_and_siding": 220.0,
       "rail_yard_detention_hours": 12.0,
+      "road_co2_g_per_tkm": 101.0,
       "road_handling_cost": 140.0,
       "road_linehaul_rate": 3.3,
       "toll_cost_per_plaza": 340.0,
       "toll_spacing_km": 65.0,
       "truck_payload_tons": 20.0
     },
+    "gravity_scope": "commercial",
     "simplify_m": 500.0,
     "snap_limit_km": 150.0,
     "speeds": {
@@ -306,7 +325,7 @@
       ]
     }
   },
-  "elapsed_seconds": 758.0,
+  "elapsed_seconds": 504.2,
   "graph": {
     "edge_count": 1588088,
     "fingerprint": {
@@ -333,18 +352,18 @@
     "logistics_hubs/icps.csv": "6d53b1bdc887319b912353f912b7dbdd79764a1bd0ec1253a11a76dd7004081d",
     "logistics_hubs/mmlps.csv": "a6945f1300cf68e4f12582c7f72e97a1afa9ba7c0d0523fea2edeffe17ca6c2f",
     "logistics_hubs/ports.csv": "89a9242efcf76306be542b1af4f3a004d87309851ea748457d786911ffa48ea6",
-    "rail/dfc_stations.csv": "e7c873dfd07364f5a7c51b99ab4186cd95d2e1b6e91621ed296134b518379834",
+    "rail/dfc_stations.csv": "44a374ce93e2a2bce7c8407d36287263ca107e7784c444c4d5e35a71f8cce940",
     "rail/freight_terminals.csv": "21940ff123351a0d199858555401d26c06175e0beea4d5876c6de4d8ddf2d88f",
     "rail/railway_stations.csv": "266cc27d436fa1c989eda3ed7e455df1aad6589c99b2fdf453e78999f1a2d0d2",
     "roads/india_nh_network.parquet": "9597d2f271361b99276a279847ac5321325bf95114d0c85ed8d166a40cbad497",
     "roads/toll_plazas.csv": "40d2a495a221d86c562b6970b7c2d35c9e83c34d7a9e0b7dcb6e194b235bd3ac"
   },
   "library_versions": {
-    "geopandas": "1.2.1",
-    "numpy": "2.4.6",
-    "pandas": "3.1.2",
-    "pyproj": "3.7.2",
-    "scipy": "1.17.1",
+    "geopandas": "1.2.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "pyproj": "3.8.0",
+    "scipy": "1.18.1",
     "shapely": "2.2.0"
   },
   "limitations": [
@@ -355,6 +374,6 @@
     "Isochrones are approximate coverage: land-clipped concave hull of the highway nodes reached plus 8 km, on the piece of the network nearest the hub (within 150 km, at least 1000 nodes).",
     "Recomputing the outputs does not make their sources newer or change their licences."
   ],
-  "run_id": "win-2026-12-29-run22",
+  "run_id": "win-2026-12-30-run23",
   "schema_version": 2
 }
