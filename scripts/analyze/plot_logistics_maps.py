@@ -134,13 +134,14 @@ def _norm_key(value: Any) -> str:
 
 
 def _district_key(state: Any, code: Any, name: Any) -> tuple:
-    """(state, LGD code), or (state, NAME) for the few uncoded districts. Never name alone."""
+    """(state, LGD code), or (state, name) for the few uncoded districts. Never name alone."""
+    state_norm = str(state or "").strip().casefold()
     try:
-        if code is not None and not pd.isna(code):
-            return (str(state), int(float(code)))
+        if code is not None and not isinstance(code, bool) and not pd.isna(code):
+            return (state_norm, int(float(code)))
     except (TypeError, ValueError):
         pass
-    return (str(state), str(name).strip().upper())
+    return (state_norm, str(name or "").strip().casefold())
 
 
 def _load_admin_layer(data_dir: Path, stem: str, columns: list[str] | None = None) -> gpd.GeoDataFrame:
@@ -1317,12 +1318,15 @@ def render_hub_network_map(
             if r_idx is None:
                 continue
             h_idx: int | None = None
-            if "hub_index" in rec and rec["hub_index"] is not None:
-                cand = int(rec["hub_index"])
+            raw_idx = rec.get("assigned_hub_index")
+            if raw_idx is None:
+                raw_idx = rec.get("hub_index")
+            if raw_idx is not None:
+                cand = int(raw_idx)
                 if 0 <= cand < len(hubs):
                     h_idx = cand
-            else:
-                for ref_col in ("assigned_hub", "hub_id", "hub_name", "hub"):
+            if h_idx is None:
+                for ref_col in ("assigned_hub_name", "assigned_hub", "hub_id", "hub_name", "hub"):
                     val = rec.get(ref_col)
                     if val is not None and _norm_key(val) in hub_lookup:
                         h_idx = hub_lookup[_norm_key(val)]

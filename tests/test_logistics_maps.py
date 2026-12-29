@@ -272,3 +272,44 @@ def test_render_hub_network_map_with_and_without_assignments(store: DataStore, t
     with pytest.raises(ValueError, match="selected_hubs"):
         plm.render_hub_network_map(store, {}, output_dir=tmp_path)
     _assert_lock_released()
+
+
+def test_render_hub_network_map_hub_optimizer_assignment_schema(store: DataStore, tmp_path: Path) -> None:
+    """Verify exact hub_optimizer.optimize_hub_locations assignment keys (incl. index 0 & name fallback)."""
+    hubs = [
+        {"name": "Nagpur", "state": "Maharashtra", "latitude": 21.1458, "longitude": 79.0882},
+        {"name": "Delhi NCR", "state": "Delhi", "latitude": 28.6139, "longitude": 77.2090},
+        {"name": "Bengaluru", "state": "Karnataka", "latitude": 12.9716, "longitude": 77.5946},
+    ]
+    dist_df = pd.read_parquet(
+        Path(store.data_dir) / "administrative" / "india_districts_lgd.parquet",
+        columns=["state", "district", "district_code"],
+    )
+    assignments = []
+    for idx, row in dist_df.iterrows():
+        target = int(idx) % len(hubs)
+        rec = {
+            "state": str(row["state"]).upper(),  # exercise casefolded _district_key matching
+            "district": row["district"],
+            "district_code": None if pd.isna(row["district_code"]) else int(row["district_code"]),
+        }
+        if idx % 2 == 0:
+            rec["assigned_hub_index"] = target  # explicitly includes 0
+            rec["assigned_hub_name"] = hubs[target]["name"]
+        else:
+            rec["assigned_hub_name"] = hubs[target]["name"]  # name-only fallback
+        assignments.append(rec)
+
+    res = plm.render_hub_network_map(
+        store,
+        {"title": "Optimizer Schema Test", "selected_hubs": hubs, "assignments": assignments},
+        output_dir=tmp_path,
+        output_path=tmp_path / "hubs_optimizer_schema.png",
+    )
+    assert res["status"] == "success"
+    assert res["num_hubs"] == 3
+    counts = [h["assigned_districts"] for h in res["hubs_plotted"]]
+    assert all(c > 200 for c in counts), f"Expected all hubs populated (incl. index 0), got {counts}"
+    assert sum(counts) == len(dist_df)
+    _assert_valid_png(res["output_path"], res["bytes"])
+    _assert_lock_released()
