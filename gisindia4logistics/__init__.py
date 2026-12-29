@@ -3,7 +3,7 @@ GISIndia4Logistics — Open Geospatial & Multimodal Freight Intelligence Platfor
 """
 
 # The only place the version is written: pyproject.toml, the API, MCP and the citation read it from here.
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 
 __all__ = [
     "get_district",

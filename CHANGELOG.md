@@ -4,7 +4,11 @@ All notable code, API, data-schema, and documentation changes will be recorded h
 
 ## [Unreleased]
 
-Stage 4 run `win-2026-12-29-run22`. Every price, drive time and catchment that depends on the items below was recomputed.
+## [3.1.0] - 2026-12-29
+
+Platform upgrade release (PR #50): reconciled railway station register, 22 commercial ports in routing and freight cost, OSM industrial estates, official MoHFW population projections, `place` routing locations, OD freight cost, and REST parity for MCP analyses.
+
+Stage 4 run `win-2026-12-29-run22`. Every price, drive time and catchment that depends on the items below was recomputed. Native Linux Docker image build and smoke validation remain pending (no Docker, Podman, or WSL on the Windows release host).
 
 ### Added
 - 318 industrial estates, parks and SEZs from OpenStreetMap (`data/logistics_hubs/industrial_estates.csv` and `.parquet`), in place search, facility lists and nearest facilities. Single plants, unidentifiable names, and defence, space and nuclear sites are left out.
