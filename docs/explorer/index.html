@@ -1,362 +1,85 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GISIndia4Logistics — Interactive Map Explorer</title>
+  <title>GISIndia4Logistics atlas</title>
+  <meta name="description" content="Freight and logistics access in the districts of India: compare districts, screen industrial estates, explore port choice.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231e5468'/%3E%3Cpath d='M3 12 7 4l3 5 3-4' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Header Bar -->
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22">
-            <path d="M12 2L4 7v10l8 5 8-5V7l-8-5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-            <circle cx="12" cy="12" r="2.6" fill="currentColor"/>
-            <path d="M12 2v7.4M20 7l-5.7 3.7M4 7l5.7 3.7M12 14.6V22" stroke="currentColor" stroke-width="1.4"/>
-          </svg>
-        </span>
-        <div>
-          <h1>GISIndia4Logistics</h1>
-          <p class="subtitle">Indicative Freight &amp; Multimodal Explorer</p>
-        </div>
-      </div>
+  <a class="skip" href="#list-title" data-do="skip">Skip to the list</a>
 
-      <nav class="mode-tabs" role="tablist" aria-label="Explorer modes">
-        <button class="tab-btn active" data-mode="scorecard" role="tab" aria-selected="true">Districts &amp; Scorecard</button>
-        <button class="tab-btn" data-mode="gravity" role="tab" aria-selected="false">Live Port Gravity</button>
-        <button class="tab-btn" data-mode="isochrones" role="tab" aria-selected="false">Isochrones &amp; Hubs</button>
-        <button class="tab-btn" data-mode="optimizer" role="tab" aria-selected="false">Hub Optimizer</button>
-        <button class="tab-btn" id="btn-provenance" data-mode="provenance" type="button">Provenance &amp; Limits</button>
-      </nav>
-
-      <div class="topbar-actions">
-        <span class="run-badge" id="run-badge" title="Stage 4 producer run">Loading…</span>
-        <button class="icon-btn" id="btn-theme" type="button" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">
-          <span class="theme-label">Dark</span>
-        </button>
-        <button class="icon-btn mobile-only" id="btn-panel-toggle" type="button" title="Toggle panel" aria-label="Toggle control panel">
-          Panel
-        </button>
-      </div>
-    </header>
-
-    <!-- Main Workspace -->
-    <div class="workspace">
-      <!-- Collapsible Left Control Panel -->
-      <aside class="control-panel" id="control-panel">
-        <div class="panel-collapse-bar">
-          <span class="panel-title" id="panel-title">Districts &amp; Scorecard</span>
-          <button class="panel-hide-btn" id="btn-collapse-panel" type="button" title="Collapse panel" aria-label="Collapse panel">‹</button>
-        </div>
-
-        <div class="panel-scroll">
-          <!-- Mode 1: Districts & Scorecard -->
-          <section class="mode-pane active" id="pane-scorecard">
-            <div class="field-group">
-              <label for="district-search">Find district (supports aliases)</label>
-              <div class="search-wrap">
-                <input id="district-search" type="search" placeholder="e.g. Kutch, Trichy, Vizag, Koraput…" autocomplete="off">
-                <div class="search-results hidden" id="search-results" role="listbox"></div>
-              </div>
-            </div>
-
-            <div class="field-group">
-              <label for="metric-select">Choropleth indicator</label>
-              <select id="metric-select">
-                <optgroup label="Highway Drive Time (Stage 4)">
-                  <option value="port_h">Nearest commercial port (hours)</option>
-                  <option value="gct_h">Nearest freight terminal / GCT (hours)</option>
-                  <option value="icd_h">Nearest ICD / dry port (hours)</option>
-                  <option value="mmlp_h">Nearest MMLP (hours)</option>
-                </optgroup>
-                <optgroup label="Village Access (Straight-Line)">
-                  <option value="rail_10pct">Villages within 10 km of rail (%)</option>
-                  <option value="nh_10pct">Villages within 10 km of NH (%)</option>
-                </optgroup>
-                <optgroup label="Modal Shift &amp; Emissions">
-                  <option value="opt_mode">Optimal freight mode</option>
-                  <option value="cost_save_pct">Modal shift cost savings (%)</option>
-                  <option value="co2_save_pct">Modal shift CO₂ savings (%)</option>
-                </optgroup>
-                <optgroup label="Port Hinterland (Baseline 22 Ports)">
-                  <option value="prim_port">Primary port hinterland</option>
-                  <option value="contest">Hinterland contestability index</option>
-                </optgroup>
-                <optgroup label="Demographics">
-                  <option value="pop26">Projected 2026 population</option>
-                </optgroup>
-              </select>
-            </div>
-
-            <div class="kpi-strip" id="scorecard-kpis"></div>
-
-            <div class="legend-card" id="scorecard-legend"></div>
-
-            <div class="hint-card">
-              Click any district on the map to inspect its full logistics scorecard, modal cost &amp; CO₂ bars, and top port probabilities. Search understands former/common names such as <em>Kutch</em>, <em>Trichy</em>, <em>Vizag</em>, and <em>Bombay</em>.
-            </div>
-          </section>
-
-          <!-- Mode 2: Live Port Gravity -->
-          <section class="mode-pane" id="pane-gravity">
-            <div class="scope-row">
-              <div class="segmented" role="group" aria-label="Port universe">
-                <button class="seg-btn active" data-scope="commercial" type="button">Commercial (22)</button>
-                <button class="seg-btn" data-scope="major" type="button">Major (12)</button>
-              </div>
-              <button class="text-btn" id="btn-gravity-reset" type="button">Reset</button>
-            </div>
-
-            <div class="field-group inline-row">
-              <label for="gravity-display">Map fill</label>
-              <select id="gravity-display">
-                <option value="primary">Primary port catchment</option>
-                <option value="contest">Contestability index</option>
-                <option value="prob">Primary port share (%)</option>
-              </select>
-            </div>
-
-            <div class="slider-card">
-              <div class="slider-head">
-                <label for="slider-alpha">Attractiveness exponent (α)</label>
-                <span class="mono-val" id="val-alpha">0.85</span>
-              </div>
-              <input id="slider-alpha" type="range" min="0" max="2" step="0.05" value="0.85">
-              <p class="micro-note">Higher α favours larger-capacity ports (0 = distance only).</p>
-
-              <div class="slider-head mt-sm">
-                <label for="slider-beta">Distance decay exponent (β)</label>
-                <span class="mono-val" id="val-beta">1.65</span>
-              </div>
-              <input id="slider-beta" type="range" min="0.5" max="4" step="0.05" value="1.65">
-              <p class="micro-note">Higher β sharpens local captive hinterlands.</p>
-            </div>
-
-            <div class="cap-section">
-              <div class="cap-header">
-                <h3>Port Capacity Overrides (MMT)</h3>
-                <span class="perf-pill" id="gravity-perf">— ms</span>
-              </div>
-              <p class="micro-note mb-xs">Simulate capacity expansion or greenfield commissioning in real time.</p>
-              <div id="key-port-sliders"></div>
-              <details class="extra-ports">
-                <summary>All other ports</summary>
-                <div id="other-port-sliders"></div>
-              </details>
-            </div>
-
-            <div class="chart-card">
-              <div class="chart-head">
-                <h3>Captured Population (2026 est.)</h3>
-                <span class="micro-note" id="gravity-total-label"></span>
-              </div>
-              <div id="gravity-bars" class="bar-list"></div>
-            </div>
-
-            <div class="disclaimer-pill">
-              Uncalibrated Huff gravity parameters (α/β defaults from Stage 4). Capacities are FY24/FY25 baselines.
-            </div>
-          </section>
-
-          <!-- Mode 3: Isochrones & Hubs -->
-          <section class="mode-pane" id="pane-isochrones">
-            <div class="segmented mb-sm" role="group" aria-label="Isochrone hub type">
-              <button class="seg-btn active" data-isotype="port" type="button">Ports (22)</button>
-              <button class="seg-btn" data-isotype="mmlp" type="button">MMLPs (20)</button>
-            </div>
-
-            <div class="field-group">
-              <label for="iso-hub-select">Show drive-time bands for</label>
-              <select id="iso-hub-select"></select>
-            </div>
-
-            <label class="check-row mb-sm">
-              <input type="checkbox" id="chk-all-4h">
-              <span>Overlay all 4 h catchments (active hub type)</span>
-            </label>
-
-            <div class="legend-card mb-sm" id="iso-legend">
-              <div class="legend-title">Drive-Time Band Legend</div>
-              <div class="swatch-row">
-                <span class="swatch-item"><i style="background:#1E5468"></i>4 h</span>
-                <span class="swatch-item"><i style="background:#3E5C45"></i>8 h</span>
-                <span class="swatch-item"><i style="background:#D99B38"></i>12 h</span>
-                <span class="swatch-item" id="iso-24-swatch"><i style="background:#C15B47"></i>24 h</span>
-              </div>
-              <p class="micro-note mt-xs">Approximate highway catchments (land-clipped concave hull + 8 km buffer).</p>
-            </div>
-
-            <div class="layer-card">
-              <h3>Overlay Layers</h3>
-              <div id="hub-layer-toggles"></div>
-            </div>
-          </section>
-
-          <!-- Mode 4: Hub Site Optimizer -->
-          <section class="mode-pane" id="pane-optimizer">
-            <div class="field-group">
-              <label for="opt-k">Number of MMLPs to site (k): <strong id="val-opt-k">3</strong></label>
-              <input id="opt-k" type="range" min="1" max="5" step="1" value="3">
-            </div>
-
-            <div class="field-group">
-              <label for="opt-obj">Optimization objective</label>
-              <select id="opt-obj">
-                <option value="p-median">p-median (min demand-weighted drive time)</option>
-                <option value="max-coverage">Max-coverage (max demand within threshold)</option>
-              </select>
-            </div>
-
-            <div class="field-group hidden" id="opt-thresh-group">
-              <label for="opt-thresh">Coverage threshold (hours)</label>
-              <select id="opt-thresh">
-                <option value="4">4 hours</option>
-                <option value="6">6 hours</option>
-                <option value="8" selected>8 hours</option>
-                <option value="12">12 hours</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="opt-weight">Demand weight</label>
-              <select id="opt-weight">
-                <option value="pop26">2026 projected population</option>
-                <option value="pop11">Census 2011 population</option>
-                <option value="uniform">Uniform (per district)</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="opt-state">Region filter</label>
-              <select id="opt-state">
-                <option value="">All India (mainland)</option>
-              </select>
-            </div>
-
-            <button class="primary-btn" id="btn-run-opt" type="button">Optimize Site Selection</button>
-            <p class="micro-note mt-xs">Deterministic Greedy + Teitz-Bart 1-swap over exact 780 × 20 highway matrix.</p>
-
-            <div class="kpi-strip mt-sm" id="opt-kpis"></div>
-
-            <div class="chart-card mt-sm">
-              <div class="chart-head">
-                <h3>Population Coverage by Drive Time</h3>
-              </div>
-              <div id="opt-cov-bars" class="bar-list"></div>
-            </div>
-
-            <div class="chart-card mt-sm">
-              <div class="chart-head">
-                <h3>Elbow Curve (k = 1–5)</h3>
-                <span class="micro-note" id="opt-elbow-label"></span>
-              </div>
-              <div id="opt-elbow-svg"></div>
-            </div>
-
-            <div class="chart-card mt-sm">
-              <div class="chart-head">
-                <h3>Selected MMLPs</h3>
-              </div>
-              <table class="mini-table" id="opt-hubs-table">
-                <thead>
-                  <tr><th>#</th><th>Hub</th><th>Dist.</th><th>Share</th><th>Mean h</th></tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      </aside>
-
-      <!-- Map Expand Button when collapsed -->
-      <button class="panel-expand-btn hidden" id="btn-expand-panel" type="button" title="Expand panel" aria-label="Expand control panel">›</button>
-
-      <!-- Interactive SVG Map Viewport -->
-      <main class="map-stage" id="map-stage">
-        <div class="map-loading" id="map-loading">
-          <div class="spinner" aria-hidden="true"></div>
-          <p>Loading Survey of India vector boundaries &amp; Stage 4 matrices…</p>
-        </div>
-
-        <svg id="india-map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive map of India showing Survey of India indicative boundaries and freight logistics layers">
-          <defs>
-            <filter id="star-shadow" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000" flood-opacity="0.35"/>
-            </filter>
-          </defs>
-          <rect id="map-ocean" x="0" y="0" width="100%" height="100%"/>
-          <g id="map-viewport">
-            <g id="layer-graticule"></g>
-            <g id="layer-districts"></g>
-            <g id="layer-states"></g>
-            <g id="layer-isochrones"></g>
-            <g id="layer-dfc"></g>
-            <g id="layer-spiders"></g>
-            <g id="layer-hubs"></g>
-            <g id="layer-selected"></g>
-            <g id="layer-opt-stars"></g>
-          </g>
-        </svg>
-
-        <!-- Floating Map Controls -->
-        <div class="map-controls" aria-label="Map zoom controls">
-          <button id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
-          <button id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>
-          <button id="zoom-reset" type="button" title="Reset view" aria-label="Reset map view">⌂</button>
-        </div>
-
-        <!-- Floating Map Legend / Quick Context -->
-        <div class="map-floating-caption" id="map-caption">
-          <strong id="caption-title">Nearest Commercial Port (hours)</strong>
-          <span id="caption-sub">780 LGD districts · Survey of India vector polygons</span>
-        </div>
-
-        <!-- Hover Tooltip -->
-        <div class="map-tooltip hidden" id="map-tooltip" role="status"></div>
-
-        <!-- District / Hub Detail Drawer -->
-        <aside class="detail-drawer hidden" id="detail-drawer" aria-label="Selected feature details">
-          <div class="drawer-head">
-            <div>
-              <p class="drawer-kicker" id="drawer-kicker">District</p>
-              <h2 id="drawer-title">—</h2>
-              <p class="drawer-sub" id="drawer-sub">—</p>
-            </div>
-            <button class="drawer-close" id="btn-close-drawer" type="button" aria-label="Close details">×</button>
-          </div>
-          <div class="drawer-body" id="drawer-body"></div>
-        </aside>
-      </main>
+  <header id="top">
+    <h1>GISIndia4Logistics <span>atlas</span></h1>
+    <div class="search" role="search">
+      <label class="hidden-label" for="find">Find a district, station, port or other place</label>
+      <input id="find" type="text" placeholder="Find a district, station, port…" autocomplete="off" spellcheck="false">
     </div>
-
-    <!-- Mandatory Survey of India Disclaimer & Attribution Bar -->
-    <footer class="footer-bar">
-      <div class="footer-disclaimer">
-        <strong>Indicative boundaries notice:</strong> Administrative boundaries are derived from Survey of India datasets and published as indicative representations for logistics analytics (not authoritative boundary certifications). Aksai Chin and Gilgit-Baltistan are shown within Ladakh; Mirpur and Muzaffarabad within Jammu and Kashmir; Arunachal Pradesh in full.
-      </div>
-      <div class="footer-attrib">
-        Zero-CDN local SVG · Roads/DFC/Hubs: © OpenStreetMap contributors (ODbL) · Pop. proj.: MoHFW (GODL-India) · Uncalibrated gravity &amp; modelled freight costs.
-      </div>
-    </footer>
-  </div>
-
-  <!-- Provenance & Limits Modal -->
-  <div class="modal-backdrop hidden" id="provenance-modal" role="dialog" aria-modal="true" aria-labelledby="prov-title">
-    <div class="modal-card">
-      <div class="modal-head">
-        <div>
-          <p class="drawer-kicker">Data &amp; Methodology</p>
-          <h2 id="prov-title">Provenance, Assumptions &amp; Limits</h2>
-        </div>
-        <button class="drawer-close" id="btn-close-prov" type="button" aria-label="Close provenance modal">×</button>
-      </div>
-      <div class="modal-body" id="provenance-body"></div>
+    <div class="tools">
+      <button type="button" data-do="share">Copy link</button>
+      <button type="button" data-do="print">Print a brief</button>
+      <button type="button" data-do="theme" id="theme">Dark</button>
     </div>
-  </div>
+    <div class="turns">
+      <nav id="modes" aria-label="What to look at"></nav>
+      <div id="views" role="group" aria-label="Map or list">
+        <button type="button" data-do="view" data-arg="map">Map</button>
+        <button type="button" data-do="view" data-arg="both">Both</button>
+        <button type="button" data-do="view" data-arg="list">List</button>
+      </div>
+    </div>
+  </header>
 
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="troubles"></div>
+
+  <main id="main">
+    <section id="side" aria-label="Choices and list">
+      <details id="choices" open><summary>Choices</summary><div id="controls"></div></details>
+      <div id="list-box">
+        <h2 id="list-title" tabindex="-1">Loading the districts…</h2>
+        <div id="list-filter">
+          <label class="hidden-label" for="within">Only rows with this text</label>
+          <input id="within" type="text" placeholder="Only rows with this text" autocomplete="off" spellcheck="false">
+          <button type="button" data-do="csv">Download CSV</button>
+        </div>
+        <div id="list-note"></div>
+        <div id="list-take" class="actions"></div>
+        <div id="list" tabindex="0" role="region" aria-labelledby="list-title"></div>
+      </div>
+    </section>
+
+    <section id="map-box" aria-label="Map">
+      <svg id="map" class="atlas-map" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of the districts of India. The list has the same content as text."></svg>
+      <div id="map-tools" role="group" aria-label="Map view">
+        <button type="button" data-do="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" data-do="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" data-do="zoom-home">All India</button>
+      </div>
+      <div id="legend"></div>
+      <p class="boundary">Indicative boundaries, drawn after the Survey of India map.</p>
+      <div id="tip" hidden></div>
+    </section>
+
+    <section id="page" hidden></section>
+    <aside id="detail" aria-label="Details" hidden></aside>
+  </main>
+
+  <footer>
+    <p id="boundary-note"><strong>Boundaries are indicative.</strong> They follow the political map of the Survey of India:
+      Aksai Chin and Gilgit-Baltistan are in Ladakh, Mirpur and Muzaffarabad are districts of Jammu and Kashmir, and
+      Arunachal Pradesh is shown in full. They have no legal standing.</p>
+    <p id="data-note"></p>
+  </footer>
+
+  <section id="brief" aria-hidden="true"></section>
+
+  <noscript><p class="trouble">This page needs JavaScript. The same data is in the CSV and Parquet files of the project.</p></noscript>
+  <script src="core.js"></script>
+  <script src="map.js"></script>
   <script src="app.js"></script>
+  <script src="plan.js"></script>
 </body>
 </html>

@@ -13,8 +13,10 @@ from server.config import settings
 from server.dependencies import DataStore
 from server.error_handlers import install_error_handlers, safe_error_response
 from server.routers.admin import router as admin_router
+from server.routers.atlas import router as atlas_router
 from server.routers.hubs import router as hubs_router
 from server.routers.insights import router as insights_router
+from server.routers.planning import router as planning_router
 from server.routers.routing import router as routing_router, capture_request_store
 from server.routers.simulation import router as simulation_router
 from server.routers import mcp_http
@@ -102,6 +104,8 @@ app.include_router(hubs_router, prefix=settings.API_V1_PREFIX, dependencies=[Dep
 app.include_router(insights_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(routing_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
 app.include_router(simulation_router, prefix=settings.API_V1_PREFIX, dependencies=[Depends(capture_request_store)])
+app.include_router(planning_router, prefix=settings.API_V1_PREFIX)  # checks who asks before it loads data
+app.include_router(atlas_router)
 app.include_router(mcp_http.router)
 
 

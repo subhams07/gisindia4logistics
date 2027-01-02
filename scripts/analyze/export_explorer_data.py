@@ -1,12 +1,10 @@
-"""Export compact, zero-dependency static assets for the GitHub Pages Web Map Explorer.
+"""Write the data files of the web atlas (docs/explorer), which needs no server and no outside service.
 
-Reads Survey of India LGD boundaries, Stage 4 ``data/analysis/`` outputs, hub CSVs,
-DFC alignments, and district aliases; computes the 780 x 20 MMLP highway drive-time
-matrix using the exact Stage 4 multi-component 4-nearest-node snapping kernel and
-undirected time Dijkstra; and writes validated GeoJSON/JSON files to
-``docs/explorer/data/``.
+Reads the Survey of India boundaries, the Stage 4 outputs, the facility files, the stations and the terminal register.
+Calculates what no committed file has: MMLP drive times for every district, and the access of every industrial estate.
+Writes GeoJSON and JSON to docs/explorer/data and reads each layer back to check it.
 
-Never imports ``server/`` and never modifies ``data/``.
+Never imports ``server/`` and never changes ``data/``.
 """
 from __future__ import annotations
 
@@ -16,27 +14,32 @@ from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
+import re
 import sys
 import tempfile
 import time
-from types import SimpleNamespace
 
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from scipy.sparse.csgraph import dijkstra
+import shapely
 from shapely import make_valid, set_precision
 from shapely.geometry import GeometryCollection, LineString, MultiLineString, MultiPolygon, Polygon
+import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from scripts.analyze import highway_pair_kernel as kernel
-from scripts.analyze.nh_travel_matrix import ACCESS_SPEED, _district_points
+from scripts.analyze import estate_access
+from scripts.analyze.district_metrics import (
+    DEFAULT_COMPARISON_WEIGHTS, DETOUR_MIN_EXTRA_KM, DETOUR_RATIO, DRIVE_FACILITIES, metric_definitions,
+)
+from scripts.analyze.nh_travel_matrix import _district_points
 from scripts.analyze.port_hinterland_model import COMMERCIAL_PORT_MATRIX_DATA, PORT_MATRIX_DATA
 from scripts.analyze.producer_io import is_island_state
-from scripts.clean.graph_builder import PROJ_EPSG, load_highway_source, load_or_build_cached_graph, validate_graph_metadata
+from scripts.clean.graph_builder import PROJ_EPSG
+from scripts.clean.terminal_register import read_register, terminal_status
 
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
 DEFAULT_OUT_DIR = PROJECT_ROOT / "docs" / "explorer" / "data"
@@ -158,6 +161,29 @@ def _simplify_and_validate(geom, tolerance: float, *, linear: bool = False):
     return extracted
 
 
+def _outlines(districts: gpd.GeoDataFrame, states: pd.Series) -> tuple[list, list]:
+    """Outlines of the districts, and of the states made from them, for a map.
+
+    Neighbours are simplified together, so that their common border stays one line. One by one they leave gaps of up to
+    700 m, which show as soon as someone looks closer. Islands have no neighbour and keep more detail.
+    """
+    if not hasattr(shapely, "coverage_clean"):
+        raise RuntimeError(f"The outlines need Shapely 2.2 or newer; this is {shapely.__version__}")
+    source = shapely.coverage_clean(np.asarray(districts.geometry.values), gap_width=0.002, snapping_distance=1e-6)
+    left, right = shapely.STRtree(source).query(source, predicate="intersects")
+    islands = np.setdiff1d(np.arange(len(source)), left[left != right])
+
+    def simplified(tolerance: float) -> np.ndarray:
+        # The same corner is rounded in the same way in every district that has it.
+        rounded = set_precision(shapely.coverage_simplify(source, tolerance), COORD_PRECISION, mode="pointwise")
+        return np.array([_extract_polygonal(make_valid(g)) for g in rounded], dtype=object)
+
+    drawn = simplified(0.02)
+    drawn[islands] = simplified(0.004)[islands]
+    of = districts["state"].to_numpy()
+    return list(drawn), [_extract_polygonal(make_valid(shapely.union_all(drawn[of == s], grid_size=COORD_PRECISION))) for s in states]
+
+
 def _round_coords_obj(coords):
     """Recursively round GeoJSON coordinates to 4 decimal places."""
     if not coords:
@@ -213,536 +239,385 @@ def _write_compact_json(payload: object, path: Path) -> int:
 
 
 def _load_aliases(path: Path) -> list[dict[str, str]]:
-    """Parse district_aliases.csv skipping comment lines."""
-    aliases: list[dict[str, str]] = []
-    with path.open("r", encoding="utf-8") as fh:
-        lines = [line for line in fh if line.strip() and not line.lstrip().startswith("#")]
-    reader = csv.DictReader(lines)
-    for row in reader:
-        alias = (row.get("alias") or "").strip()
-        state = (row.get("state") or "").strip()
-        district = (row.get("district") or "").strip()
-        if alias and state and district:
-            aliases.append({"a": alias, "s": state, "d": district})
-    return aliases
+    """Common, former and English district names from district_aliases.csv, as {a: alias, s: state, d: district}."""
+    with path.open(encoding="utf-8") as fh:
+        rows = csv.DictReader(line for line in fh if line.strip() and not line.lstrip().startswith("#"))
+        aliases = [{"a": (r.get("alias") or "").strip(), "s": (r.get("state") or "").strip(), "d": (r.get("district") or "").strip()} for r in rows]
+    return [a for a in aliases if all(a.values())]
 
 
 def _short_mmlp_name(name: str) -> str:
-    s = name.replace("MMLP ", "").strip()
-    if " (" in s:
-        s = s.split(" (", 1)[0]
-    return s
+    return name.replace("MMLP ", "").strip().split(" (", 1)[0]
 
 
-def _compute_mmlp_matrix(
-    data_dir: Path,
-    districts_gdf: gpd.GeoDataFrame,
-    mmlps_df: pd.DataFrame,
-    summary_df: pd.DataFrame,
-    cache_dir: Path,
-) -> tuple[list[list[float | None]], float]:
-    """Compute exact 780 x 20 MMLP drive-hour matrix using Stage 4 multi-component snapping.
+def _former_names(data_dir: Path, districts: pd.DataFrame) -> list[list]:
+    """[district number, Census 2011 name] of the districts that have been renamed since (Gurgaon, Allahabad)."""
+    census = pd.read_csv(data_dir / "demographic" / "census2011_district_key_indicators.csv", usecols=["census_district_code", "district"])
+    names = {int(c): str(n) for c, n in zip(pd.to_numeric(census["census_district_code"], errors="coerce"), census["district"]) if pd.notna(c)}
+    plain = lambda text: re.sub(r"[^a-z0-9]+", " ", str(text).casefold()).strip()        # noqa: E731 - as the API compares names
+    found = [(i, names.get(int(c)) if pd.notna(c) else None, n) for i, (c, n) in enumerate(zip(districts["census2011_code"], districts["district"]))]
+    return [[i, former] for i, former, now in found if former and plain(former) != plain(now)]
 
-    Because the highway graph is undirected, running Dijkstra from the ~80 snapped
-    MMLP candidate nodes is mathematically identical to running from the ~3,000
-    district candidate nodes, and roughly 10x faster.
-    """
-    t0 = time.perf_counter()
-    loaded = load_highway_source(data_dir)
-    if loaded is None:
-        raise FileNotFoundError(f"No highway source found under {data_dir / 'roads'}")
-    nh, _ = loaded
-    fields = load_or_build_cached_graph(nh, cache_dir=cache_dir)
-    validate_graph_metadata(*fields)
-    graph = SimpleNamespace(**dict(zip(
-        ("nh_graph", "nh_distance_graph", "nh_node_xy", "nh_comp_labels", "nh_tree", "nh_bridge_mask"),
-        fields,
-    )))
 
-    # Project districts and MMLPs to EPSG:7755 exactly as nh_travel_matrix.py does
-    dist_pts = _district_points(districts_gdf)
-    mmlp_gs = gpd.GeoSeries(
-        gpd.points_from_xy(mmlps_df["longitude"].astype(float), mmlps_df["latitude"].astype(float)),
-        crs=4326,
-    ).to_crs(PROJ_EPSG)
-    mmlp_pts = np.column_stack((mmlp_gs.x.to_numpy(dtype=float), mmlp_gs.y.to_numpy(dtype=float)))
+def _district_of(points: pd.DataFrame, districts: gpd.GeoDataFrame) -> list[int | None]:
+    """Number of the district each point lies in, within the point's own state; on the coast, the nearest one."""
+    out: list[int | None] = [None] * len(points)
+    area = districts[["state", "geometry"]].to_crs(PROJ_EPSG)
+    rows = points.reset_index(drop=True)
+    rows = rows[rows["longitude"].notna() & rows["latitude"].notna()]
+    for state, group in rows.groupby("state"):
+        mine = area[area["state"] == state]
+        if len(mine):
+            here = gpd.GeoSeries(gpd.points_from_xy(group["longitude"].astype(float), group["latitude"].astype(float)), crs=4326).to_crs(PROJ_EPSG)
+            pairs = mine.sindex.nearest(here, return_all=False)
+            for point, district in zip(*pairs):
+                out[group.index[point]] = int(mine.index[district])
+    return out
 
-    n_dist = len(districts_gdf)
-    n_mmlp = len(mmlps_df)
-    print(f"[export_explorer_data] Snapping {n_dist} districts and {n_mmlp} MMLPs...", flush=True)
-    origin_cands = [kernel.candidates_for_point(p, graph) for p in dist_pts]
-    mmlp_cands = [kernel.candidates_for_point(p, graph) for p in mmlp_pts]
 
-    # Collect unique MMLP candidate source nodes
-    source_nodes_set: set[int] = set()
-    for cdict in mmlp_cands:
-        for entries in cdict.values():
-            for _, node_id in entries:
-                source_nodes_set.add(int(node_id))
-    source_nodes = sorted(source_nodes_set)
-    node_to_row = {nid: idx for idx, nid in enumerate(source_nodes)}
-    print(f"[export_explorer_data] Running batched Dijkstra from {len(source_nodes)} MMLP candidate nodes...", flush=True)
+# ---- facilities ----
 
-    # Batched Dijkstra from all unique MMLP source nodes (chunks of 16)
-    node_hours_rows: dict[int, np.ndarray] = {}
-    for offset in range(0, len(source_nodes), 16):
-        batch = source_nodes[offset:offset + 16]
-        dist_mat = dijkstra(graph.nh_graph, directed=False, indices=batch)
-        for j, nid in enumerate(batch):
-            node_hours_rows[nid] = dist_mat[j]
+# Facility group -> its file, and the columns it shows besides those every group has (None: text, a number: digits).
+HUB_FILES = {
+    "icds": ("icds.csv", {}),
+    "icps": ("icps.csv", {}),
+    "air_cargo": ("air_cargo.csv", {}),
+    "iw_terminals": ("inland_waterway_terminals.csv", {}),
+    "fci_depots": ("fci_depots.csv", {}),
+    "industrial_nodes": ("industrial_nodes.csv", {"corridor": None, "node_type": None, "status": None}),
+    "pm_mitra_parks": ("pm_mitra_parks.csv", {"area_acres": 0, "status": None}),
+    "cold_chain": ("cold_chain_storages.csv", {"facility_type": None, "capacity_mt": 0, "commodities": None}),
+    "enam_mandis": ("enam_mandis.csv", {"market_type": None, "annual_volume_mt": 0, "primary_commodities": None}),
+    "industrial_estates": ("industrial_estates.csv", {"estate_type": None, "area_sqkm": 2}),
+}
 
-    # Group hub entries by component for fast lookup
-    hub_by_comp: dict[int, list[tuple[int, float, int]]] = {}
-    for h_idx, cdict in enumerate(mmlp_cands):
-        for comp, entries in cdict.items():
-            lst = hub_by_comp.setdefault(comp, [])
-            for h_dist, h_node in entries:
-                lst.append((h_idx, float(h_dist), int(h_node)))
 
-    matrix = np.full((n_dist, n_mmlp), np.inf, dtype=np.float64)
-    for d_idx in range(n_dist):
-        oc = origin_cands[d_idx]
-        if not oc:
-            continue
-        for comp, o_entries in oc.items():
-            h_entries = hub_by_comp.get(comp)
-            if not h_entries:
-                continue
-            o_nodes = np.array([int(n) for _, n in o_entries], dtype=np.int64)
-            o_hrs = np.array([float(d) / 1000.0 / ACCESS_SPEED for d, _ in o_entries], dtype=np.float64)
-            for h_idx, h_dist, h_node in h_entries:
-                net = node_hours_rows[h_node][o_nodes]
-                if not np.isfinite(net).all():
-                    raise kernel.DataIntegrityError("Same-component MMLP pair unreachable on highway graph")
-                tot = net + o_hrs + (h_dist / 1000.0 / ACCESS_SPEED)
-                best = float(np.min(tot))
-                if best < matrix[d_idx, h_idx]:
-                    matrix[d_idx, h_idx] = best
+def _facility(row: dict, district: int | None, extra: dict[str, int | None] | None = None) -> dict:
+    """One facility as the atlas shows it, with ``dist`` as the number of its district. Blanks are left out."""
+    record = {"code": _clean_str(row.get("hub_code")), "name": _clean_str(row.get("name")), "state": _clean_str(row.get("state")),
+              "city": _clean_str(row.get("city")), "dist": district, "precision": _clean_str(row.get("coord_precision")),
+              "operator": _clean_str(row.get("operator")), "note": _clean_str(row.get("capacity_notes")), "source": _clean_str(row.get("source_url")),
+              "lon": _clean_num(row.get("longitude"), 4), "lat": _clean_num(row.get("latitude"), 4)}
+    for column, digits in (extra or {}).items():
+        record[column] = _clean_str(row.get(column)) if digits is None else _clean_num(row.get(column), digits)
+    return {k: v for k, v in record.items() if v is not None}
 
-    # Same exact point check (consistent with nh_travel_matrix.py)
-    for d_idx in range(n_dist):
-        for h_idx in range(n_mmlp):
-            if np.isfinite(matrix[d_idx, h_idx]) and np.all(mmlp_pts[h_idx] == dist_pts[d_idx]):
-                matrix[d_idx, h_idx] = 0.0
 
-    # Cross-check min MMLP time per district against Stage 4 nh_district_travel_time_summary.csv
-    summary_lookup = {
-        _district_key(r["state"], r["district"]): r
-        for r in summary_df.to_dict("records")
+def _hubs(data_dir: Path, districts: gpd.GeoDataFrame) -> dict[str, list[dict]]:
+    """Every facility group of the atlas. Ports keep the order of the port matrix, estates that of their file."""
+    def read(name: str) -> tuple[list[dict], list[int | None]]:
+        table = pd.read_csv(data_dir / "logistics_hubs" / name)
+        return table.to_dict("records"), _district_of(table, districts)
+
+    port_rows, port_districts = read("ports.csv")
+    by_name = {str(r["name"]): (r, d) for r, d in zip(port_rows, port_districts)}
+    groups = {"ports": [
+        {"key": column.replace("drive_hours_to_", "", 1), **_facility(*by_name[name]), "unlocode": _clean_str(by_name[name][0].get("unlocode")),
+         "short": PORT_SHORT_NAMES.get(name, name), "hub_type": _clean_str(by_name[name][0].get("hub_type")), "major": name in MAJOR_PORT_NAMES,
+         "cap_mt": round(float(capacity), 2)}
+        for column, (name, capacity) in COMMERCIAL_PORT_MATRIX_DATA.items()
+    ]}
+    groups["mmlps"] = [{**_facility(r, d), "short": _short_mmlp_name(str(r["name"]))} for r, d in zip(*read("mmlps.csv"))]
+    register = read_register(data_dir)
+    if register is None:
+        raise FileNotFoundError("The freight terminal register is missing; run scripts/fetch/build_terminal_register.py")
+    terminals = pd.DataFrame(register[0])
+    terminals[["latitude", "longitude"]] = terminals[["latitude", "longitude"]].apply(pd.to_numeric)
+    named = {_district_key(s, d): i for i, (s, d) in enumerate(zip(districts["state"], districts["district"]))}
+    groups["freight_terminals"] = []
+    for t, inside in zip(terminals.to_dict("records"), _district_of(terminals, districts)):
+        status, words, document = terminal_status(register[1].get(t["facility_id"], []))
+        record = {**_facility({**t, "hub_code": t["facility_id"], "capacity_notes": t["note"]}, named.get(_district_key(t["state"], t["district"]), inside)),
+                  "station": _clean_str(t["serving_station"]), "status": status, "status_note": words or None, "status_source": document}
+        groups["freight_terminals"].append({k: v for k, v in record.items() if v is not None})
+    for group, (name, extra) in HUB_FILES.items():
+        groups[group] = [_facility(r, d, extra) for r, d in zip(*read(name))]
+    return groups
+
+
+# ---- metrics ----
+
+REPOSITORY = "https://github.com/subhams07/gisindia4logistics/blob/main"
+# Speed of each vehicle against a light vehicle, as in server/services/routing_service.py (a test compares them).
+VEHICLES = [("LMV", "Car or van", 1.0), ("LCV", "Light truck", 0.95), ("2_AXLE_TRUCK", "Two-axle truck", 0.85),
+            ("MAV_20T", "Multi-axle truck (20 t)", 0.80), ("7_AXLE_OVERSIZED", "Seven-axle, oversized load", 0.65)]
+
+
+def _basis(sources: dict[str, dict], roads: str) -> dict[str, dict]:
+    """How each family of metrics is measured: method, date, what it is a share of, what a blank means, and where it is explained."""
+    model, stations = f"{REPOSITORY}/docs/model_assumptions.md", "Stations: OpenStreetMap 2026, with 693 of 2016. Freight terminals: the 2023 list."
+    highway = "No value for island districts, or where no highway in the network links the two."
+    return {
+        "drive": {"title": "Highway drive time and distance", "link": f"{model}#2-national-highway-routing",
+                  "method": "Fastest way for a car or van along National Highways, from one representative point of the district. The way to the highway is a straight line at 35 km/h. "
+                            "State roads, traffic and one-way rules are not in the network. A truck takes longer.",
+                  "date": f"Highways: OpenStreetMap of {roads}. {stations}", "denominator": "One representative point for each of the 780 districts.", "missing": highway},
+        "straight": {"title": "Distance to the National Highway network", "link": f"{model}#2-national-highway-routing",
+                     "method": "Straight line from the district's representative point to the nearest point where the routing network can be entered.",
+                     "date": f"Highways: OpenStreetMap of {roads}.", "denominator": "One representative point for each of the 780 districts.",
+                     "missing": "No value where no highway lies within 150 km."},
+        "village": {"title": "Village access", "link": f"{model}#1-nearest-facility-proximity",
+                    "method": "Straight line on the ground from a point inside each village to the nearest facility. The road is longer.",
+                    "date": f"Villages: Survey of India. Highways: OpenStreetMap of {roads}. {stations}",
+                    "denominator": "All villages mapped in the district. The number of villages is shown with the district.",
+                    "missing": "No value where no village of the district is mapped."},
+        "population": {"title": "Population", "link": f"{model}#5-population-and-accessibility",
+                       "method": "The Census 2011 figure where a district has not changed since. For the others, the residents of its 2011 sub-districts or villages are added up; "
+                                 "in a few, marked as partly an estimate, residents are shared out by land. Every state adds up to its Census total.",
+                       "date": sources["district_population_estimates"]["vintage"] + ".", "denominator": "Residents of the district; density uses its land area on the map.", "missing": "Every district has a value."},
+        "cost": {"title": "Modelled freight cost", "link": f"{model}#3-freight-cost-scenarios",
+                 "method": "Cost per tonne to the port with the shortest drive time, by road, by rail and by freight corridor. The rates are illustrative, not quotes, and rail distance is estimated from the road.",
+                 "date": f"Highways: OpenStreetMap of {roads}. Rates: scenario values, not of a date.", "denominator": "One representative point for each of the 780 districts.", "missing": highway},
+        "gravity": {"title": "Port choice", "link": f"{model}#4-port-hinterland-model",
+                    "method": "A gravity model that weighs the cargo each port handles against the drive time to it. It is not fitted to real cargo flows.",
+                    "date": f"Highways: OpenStreetMap of {roads}. Port cargo is from 2023–24 except for the APSEZ terminal at Dahej (2024–25). Vizhinjam uses design capacity.", "denominator": "All 22 commercial ports.", "missing": highway},
     }
-    max_diff = 0.0
-    mismatches = 0
-    rows_out: list[list[float | None]] = []
-    for d_idx, d_row in enumerate(districts_gdf[["state", "district"]].to_dict("records")):
-        island = is_island_state(d_row["state"])
-        vals: list[float | None] = []
-        for h_idx in range(n_mmlp):
-            v = matrix[d_idx, h_idx]
-            if island or not np.isfinite(v):
-                vals.append(None)
-            else:
-                vals.append(round(float(v), 2))
-        rows_out.append(vals)
-
-        s_row = summary_lookup[_district_key(d_row["state"], d_row["district"])]
-        expected = s_row.get("mmlp_drive_time_hours")
-        valid_vals = [x for x in vals if x is not None]
-        if valid_vals and expected is not None and math.isfinite(float(expected)):
-            diff = abs(min(valid_vals) - float(expected))
-            max_diff = max(max_diff, diff)
-            if diff > 0.02:
-                mismatches += 1
-        elif bool(valid_vals) != (expected is not None and math.isfinite(float(expected)) and not island):
-            mismatches += 1
-
-    elapsed = time.perf_counter() - t0
-    print(
-        f"[export_explorer_data] MMLP matrix complete in {elapsed:.1f}s "
-        f"(Stage 4 min-time max_diff={max_diff:.3f}h, mismatches={mismatches})",
-        flush=True,
-    )
-    if mismatches > 0:
-        raise ValueError(f"MMLP matrix diverges from Stage 4 summary on {mismatches} districts (max_diff={max_diff:.3f}h)")
-    return rows_out, elapsed
 
 
-def export_all(
-    *,
-    data_dir: Path = DEFAULT_DATA_DIR,
-    out_dir: Path = DEFAULT_OUT_DIR,
-    cache_dir: Path | None = None,
-) -> dict[str, int]:
-    """Generate all compact static assets in ``out_dir`` and return {filename: bytes}."""
-    out_dir = Path(out_dir)
+def _family(key: str) -> str:
+    """The part of ``_basis`` that explains a metric."""
+    if "_village_" in key:
+        return "village"
+    if key.startswith("population"):
+        return "population"
+    return {"highway_access_distance_km": "straight", "modal_shift_savings_pct": "cost", "port_contestability_index": "gravity"}.get(key, "drive")
+
+
+def _metrics(data_dir: Path, districts: gpd.GeoDataFrame, basis: dict[str, dict]) -> dict:
+    """The registered metrics of every district, with the national percentile the API gives, in the order of the districts."""
+    keys = pd.MultiIndex.from_tuples([_district_key(s, d) for s, d in zip(districts["state"], districts["district"])])
+    parts = []
+    for rel in ("demographic/district_population_estimates", "analysis/india_district_access_summary", "analysis/nh_district_travel_time_summary",
+                "analysis/district_freight_modal_split", "analysis/district_port_hinterland_catchment"):
+        part = pd.read_csv(data_dir / f"{rel}.csv")
+        part = part[part["district"] != "__STATE__"]
+        if rel.startswith("demographic/"):
+            part = part.drop(columns="villages")               # it leaves out those just outside the outline (islets); the shares are of all villages
+        part.index = pd.MultiIndex.from_tuples([_district_key(s, d) for s, d in zip(part["state"], part["district"])])
+        parts.append(part.reindex(keys).reset_index(drop=True))
+    area = (districts.to_crs("ESRI:102028").area / 1e6).round(1).to_numpy()
+    parts.append(pd.DataFrame({"population_density_per_sqkm": parts[0]["pop_2011"].to_numpy(float) / area}))
+    table = pd.concat(parts, axis=1)
+    table = table.loc[:, ~table.columns.duplicated()].rename(columns={"pop_2011": "population"})        # a column in two tables: the first one counts, as in the API
+    metrics = []
+    for spec in metric_definitions():
+        values = pd.to_numeric(table[spec["source_column"]], errors="coerce")
+        rank, n = (values if spec["direction"] == "higher_is_better" else -values).rank(), int(values.notna().sum())
+        metrics.append({**{k: spec[k] for k in ("key", "label", "unit", "direction", "default_weight", "description")}, "basis": _family(spec["key"]),
+                        "v": [_clean_num(x, 3) for x in values], "pct": [None if pd.isna(r) else round(100.0 * (r - 0.5) / n, 1) for r in rank]})
+    modes = [_clean_str(m) for m in table["optimal_mode"]]
+    more = [                                                    # for the map only; not in the registry, so a comparison cannot use them
+        {"key": "pop_2026_projected", "label": "Population, projected for 2026", "unit": "persons", "direction": "higher_is_better", "basis": "population",
+         "description": "The 2011 population of the district, scaled to the official projection of its state for 2026.", "v": [_clean_num(x, 0) for x in table["pop_2026_projected"]]},
+        {"key": "co2_savings_pct", "label": "CO₂ saved by the cheapest mode against road", "unit": "%", "direction": "higher_is_better", "basis": "cost",
+         "description": "Emissions per tonne of the cheapest mode to the nearest port compared with a truck; 0 where the truck is cheapest.", "v": [_clean_num(x, 3) for x in table["co2_savings_pct"]]},
+        {"key": "optimal_mode", "label": "Cheapest mode in the cost model", "unit": "", "direction": "none", "basis": "cost",
+         "description": "The mode with the lowest modelled cost per tonne to the port with the shortest drive time.", "categories": ["Road Trucking", "Conventional Rail", "Dedicated Freight Corridor (DFC)"],
+         "v": [None if is_island_state(s) else m for s, m in zip(districts["state"], modes)]},
+    ]
+    nearest = {}
+    for facility in DRIVE_FACILITIES:                          # which one is nearest by road, and how far by road and in a straight line
+        names = [_clean_str(n) for n in table[f"nearest_{facility}_name"]]
+        listed = sorted({n for n in names if n})
+        nearest[facility] = {"names": listed, "i": [listed.index(n) if n else None for n in names],
+                             "road": [_clean_num(x, 1) for x in table[f"{facility}_road_distance_km"]],
+                             "straight": [_clean_num(x, 1) for x in table[f"{facility}_straight_km"]],
+                             "detour": [i for i, (road, line) in enumerate(zip(table[f"{facility}_road_distance_km"], table[f"{facility}_straight_km"]))
+                                        if road > DETOUR_RATIO * line and road - line > DETOUR_MIN_EXTRA_KM and line > 0]}
+    points = gpd.GeoSeries(gpd.points_from_xy(*_district_points(districts).T), crs=PROJ_EPSG).to_crs(4326)
+    return {
+        "districts": [[str(s), str(d), _clean_num(code, 0), int(is_island_state(s)), _clean_num(p11, 0), _clean_num(p26, 0), _clean_num(v, 0), _clean_num(a, 0), round(p.x, 4), round(p.y, 4)]
+                      for s, d, code, p11, p26, v, a, p in zip(districts["state"], districts["district"], districts["district_code"], table["population"],
+                                                               table["pop_2026_projected"], table["villages"], area, points)],
+        "columns": ["state", "district", "code", "island", "pop11", "pop26", "villages", "area_sqkm", "lon", "lat"],
+        "population_method": [_clean_str(m) for m in table["method"]],
+        "metrics": metrics, "standard": list(DEFAULT_COMPARISON_WEIGHTS), "more": more, "nearest": nearest, "basis": basis,
+    }
+
+
+# ---- search and industrial estates ----
+
+def _places(data_dir: Path, districts: gpd.GeoDataFrame) -> dict:
+    """Stations and sub-districts for the search, each with the number of its district. Two stations in Bangladesh are left out."""
+    stations = pd.read_csv(data_dir / "rail" / "railway_stations.csv", dtype=str, keep_default_na=False)
+    stations = stations[(stations["latitude"] != "") & (stations["state"] != "")].reset_index(drop=True)
+    stations[["latitude", "longitude"]] = stations[["latitude", "longitude"]].astype(float)
+    subs = gpd.read_parquet(data_dir / "administrative" / "india_subdistricts_lgd.parquet")
+    subs = subs[subs["sub_district"].notna()]               # seven areas are a lake, forest or open land, not sub-districts
+    points = subs.geometry.representative_point()
+    named = {_district_key(s, d): i for i, (s, d) in enumerate(zip(districts["state"], districts["district"]))}
+    return {
+        "station_columns": ["name", "code", "former_code", "district", "lon", "lat", "from_2016_list"],
+        "stations": [[r.station_name, r.station_code, r.former_station_code or None, d, round(r.longitude, 4), round(r.latitude, 4), int(r.match_method == "baseline")]
+                     for r, d in zip(stations.itertuples(index=False), _district_of(stations, districts))],
+        "subdistrict_columns": ["name", "code", "district", "lon", "lat"],
+        "subdistricts": [[str(n), _clean_str(c), named[_district_key(s, d)], round(p.x, 4), round(p.y, 4)]
+                         for n, c, s, d, p in zip(subs["sub_district"], subs["sub_district_code"], subs["state"], subs["district"], points)],
+    }
+
+
+def _estate_access(data_dir: Path, graph) -> dict:
+    """Estate by facility: hours for a light vehicle, long detours, and the nearest of each kind in a straight line."""
+    estates = pd.read_csv(data_dir / "logistics_hubs" / "industrial_estates.csv")
+    targets, near = estate_access.routable(data_dir), estate_access.nearest(data_dir, estates)
+    hours, km = estate_access.drive_matrix(graph, estate_access._points(estates), estate_access._points(targets))
+    detour = estate_access.long_detours(estates, targets, km)
+    register = read_register(data_dir)
+    every = [terminal_status(register[1].get(t["facility_id"], []))[0] for t in register[0]]
+    mapped = [terminal_status(register[1].get(t["facility_id"], []))[0] for t in register[0] if t["latitude"]]
+    return {
+        "facilities": [[t.kind, _clean_str(t.code), t.name, t.state, round(t.longitude, 4), round(t.latitude, 4)] for t in targets.itertuples(index=False)],
+        "hours": [[_clean_num(h, 4) for h in row] for row in hours],
+        "detours": [[int(e), int(f)] for e, f in zip(*np.nonzero(detour))],
+        # to a millimetre: "more than 25 km" is decided on these numbers, not on rounded ones
+        "nearest": {kind: {"km": [_clean_num(x, 6) for x in near[f"{kind}_km"]], "name": near[f"{kind}_name"].tolist(),
+                           "code": [_clean_str(c) for c in near[f"{kind}_code"]] if f"{kind}_code" in near else None}
+                    for kind in ("rail_station", "freight_terminal", "open_terminal", "highway")},
+        "terminals": {"listed": len(every), "with_point": len(mapped), "open": every.count("commissioned"), "open_with_point": mapped.count("commissioned")},
+    }
+
+
+def _mmlp_hours(graph, districts: gpd.GeoDataFrame, mmlps: list[dict], data_dir: Path, summary: pd.DataFrame) -> list[list[float | None]]:
+    """Hours from every district to every MMLP. The nearest one must agree with the Stage 4 table, or the export stops."""
+    table = pd.read_csv(data_dir / "logistics_hubs" / "mmlps.csv")
+    points = gpd.GeoSeries(gpd.points_from_xy(*_district_points(districts).T), crs=PROJ_EPSG)
+    hours, _ = estate_access.drive_matrix(graph, points, estate_access._points(table))
+    hours[[is_island_state(s) for s in districts["state"]]] = np.nan
+    expected = pd.to_numeric(summary["mmlp_drive_time_hours"], errors="coerce").to_numpy()
+    nearest = np.where(np.isfinite(hours).any(axis=1), np.where(np.isfinite(hours), hours, np.inf).min(axis=1), np.nan)
+    if (np.isnan(nearest) != np.isnan(expected)).any() or np.nanmax(np.abs(nearest - expected)) > 0.02:
+        raise ValueError("The MMLP drive times differ from the Stage 4 table: export again after Stage 4 has been published")
+    assert len(mmlps) == hours.shape[1]
+    return [[_clean_num(h, 2) for h in row] for row in hours]
+
+
+# ---- the export ----
+
+def _district_records(data_dir: Path, districts: gpd.GeoDataFrame, summary: pd.DataFrame) -> list[dict]:
+    """What the map needs of every district beside the metrics: names, modelled costs and the likely ports."""
+    def by_district(rel: str) -> dict:
+        table = pd.read_csv(data_dir / rel)
+        return {_district_key(r["state"], r["district"]): r for r in table.to_dict("records")}
+
+    modal, ports = by_district("analysis/district_freight_modal_split.csv"), by_district("analysis/district_port_hinterland_catchment.csv")
+    access, people = by_district("analysis/india_district_access_summary.csv"), by_district("demographic/district_population_estimates.csv")
+    records = []
+    for row, s in zip(districts.itertuples(index=False), summary.to_dict("records")):
+        m, h, a, p = (table[_district_key(row.state, row.district)] for table in (modal, ports, access, people))
+        records.append({
+            "state": str(row.state), "district": str(row.district), "code": _clean_num(row.district_code, 0),
+            "pop11": _clean_num(p["pop_2011"], 0), "pop26": _clean_num(p["pop_2026_projected"], 0), "is_island": is_island_state(row.state),
+            "nh_km": _clean_num(s["highway_access_dist_km"], 1), "port_h": _clean_num(s["port_drive_time_hours"], 2),
+            "port_km": _clean_num(s["port_road_distance_km"], 1), "port_name": _clean_str(s["nearest_port_name"]),
+            "gct_h": _clean_num(s["freight_terminal_drive_time_hours"], 2), "icd_h": _clean_num(s["icd_drive_time_hours"], 2),
+            "mmlp_h": _clean_num(s["mmlp_drive_time_hours"], 2),
+            "rail_10pct": _clean_num(a["rail_station_within_10km_pct"], 1), "nh_10pct": _clean_num(a["nh_within_10km_pct"], 1),
+            "opt_mode": _clean_str(m["optimal_mode"]), "road_cost": _clean_num(m["road_cost_per_ton_inr"], 0),
+            "rail_cost": _clean_num(m["rail_cost_per_ton_inr"], 0), "dfc_cost": _clean_num(m["dfc_cost_per_ton_inr"], 0),
+            "cost_save_pct": _clean_num(m["modal_shift_savings_pct"], 1), "co2_save_pct": _clean_num(m["co2_savings_pct"], 1),
+            "co2_save_kg": _clean_num(m["co2_savings_kg_per_ton"], 1), "road_co2": _clean_num(m["road_co2_kg_per_ton"], 1),
+            "rail_co2": _clean_num(m["rail_co2_kg_per_ton"], 1), "dfc_co2": _clean_num(m["dfc_co2_kg_per_ton"], 1),
+            "prim_port": _clean_str(h["primary_port"]), "prim_prob": _clean_num(h["primary_port_probability"], 1),
+            "sec_port": _clean_str(h["secondary_port"]), "sec_prob": _clean_num(h["secondary_port_probability"], 1),
+            "hinterland": _clean_str(h["hinterland_category"]), "contest": _clean_num(h["contestability_index"], 3),
+        })
+    return records
+
+
+def _catchments(path: Path, short) -> gpd.GeoDataFrame:
+    """Drive-time areas, simplified for a map of the country."""
+    areas = gpd.read_file(path).to_crs(4326)
+    return gpd.GeoDataFrame(
+        {"hub": areas["hub_name"].astype(str), "short": [short(str(n)) for n in areas["hub_name"]], "code": areas["hub_code"].astype(str),
+         "h": [_clean_num(x, 0) for x in areas["time_threshold_hours"]]},
+        geometry=[_simplify_and_validate(g, tolerance=0.025) for g in areas.geometry], crs=4326)
+
+
+def _sources(data_dir: Path) -> list[dict]:
+    """The datasets of the catalogue with their provider, licence, date and quality, for the list of sources."""
+    catalogue = yaml.safe_load((data_dir.parent / "catalog.yaml").read_text(encoding="utf-8"))["datasets"]
+    return [{"name": d["name"], "provider": d["provider"], "url": d["source_url"] if str(d["source_url"]).startswith("http") else None,
+             "licence": d["license"], "date": str(d["vintage"]), "quality": d["quality_status"], "file": d["path"]} for d in catalogue]
+
+
+def export_all(*, data_dir: Path = DEFAULT_DATA_DIR, out_dir: Path = DEFAULT_OUT_DIR, cache_dir: Path | None = None) -> dict[str, int]:
+    """Write every data file of the atlas to ``out_dir`` and return {file name: bytes}."""
+    data_dir, out_dir, started = Path(data_dir), Path(out_dir), time.perf_counter()
     out_dir.mkdir(parents=True, exist_ok=True)
-
     manifest = json.loads((data_dir / "analysis" / "producer_manifest.json").read_text(encoding="utf-8"))
-    version_manifest = json.loads((data_dir / "version_manifest.json").read_text(encoding="utf-8"))
-    run_id = manifest["run_id"]
-    print(f"[export_explorer_data] Exporting for Stage 4 run_id={run_id}", flush=True)
+    versions = json.loads((data_dir / "version_manifest.json").read_text(encoding="utf-8"))
+    roads = re.search(r"\d{4}-\d{2}-\d{2}", versions["datasets"]["national_highway_network"]["source"]).group()
+    print(f"[export_explorer_data] Stage 4 run {manifest['run_id']}", flush=True)
 
-    # Load authoritative source layers
-    states_gdf = gpd.read_parquet(data_dir / "administrative" / "india_states_lgd.parquet").to_crs(4326)
-    districts_gdf = gpd.read_parquet(data_dir / "administrative" / "india_districts_lgd.parquet").to_crs(4326)
-    summary_df = pd.read_csv(data_dir / "analysis" / "nh_district_travel_time_summary.csv")
-    modal_df = pd.read_csv(data_dir / "analysis" / "district_freight_modal_split.csv")
-    hinterland_df = pd.read_csv(data_dir / "analysis" / "district_port_hinterland_catchment.csv")
-    port_matrix_df = pd.read_csv(data_dir / "analysis" / "nh_district_port_matrix.csv")
-    access_df = pd.read_csv(data_dir / "analysis" / "india_district_access_summary.csv")
-    access_df = access_df[access_df["district"] != "__STATE__"].copy()
-    pop_df = pd.read_csv(data_dir / "demographic" / "district_population_estimates.csv")
+    admin, analysis = data_dir / "administrative", data_dir / "analysis"
+    states = gpd.read_parquet(admin / "india_states_lgd.parquet").to_crs(4326).sort_values("state", kind="mergesort").reset_index(drop=True)
+    districts = gpd.read_parquet(admin / "india_districts_lgd.parquet").to_crs(4326).sort_values(["state", "district"], kind="mergesort").reset_index(drop=True)
+    keys = [_district_key(s, d) for s, d in zip(districts["state"], districts["district"])]
 
-    ports_df = pd.read_csv(data_dir / "logistics_hubs" / "ports.csv")
-    mmlps_df = pd.read_csv(data_dir / "logistics_hubs" / "mmlps.csv")
-    icds_df = pd.read_csv(data_dir / "logistics_hubs" / "icds.csv")
-    icps_df = pd.read_csv(data_dir / "logistics_hubs" / "icps.csv")
-    air_cargo_df = pd.read_csv(data_dir / "logistics_hubs" / "air_cargo.csv")
-    ind_nodes_df = pd.read_csv(data_dir / "logistics_hubs" / "industrial_nodes.csv")
-    pm_mitra_df = pd.read_csv(data_dir / "logistics_hubs" / "pm_mitra_parks.csv")
-    ind_estates_df = pd.read_csv(data_dir / "logistics_hubs" / "industrial_estates.csv")
+    def in_order(rel: str) -> pd.DataFrame:
+        table = pd.read_csv(data_dir / rel)
+        table.index = [_district_key(s, d) for s, d in zip(table["state"], table["district"])]
+        return table.loc[keys]
 
-    # Lookup maps keyed by (state.casefold(), district.casefold())
-    def make_map(df: pd.DataFrame) -> dict[tuple[str, str], dict]:
-        return {_district_key(r["state"], r["district"]): r for r in df.to_dict("records")}
+    summary, port_hours = in_order("analysis/nh_district_travel_time_summary.csv"), in_order("analysis/nh_district_port_matrix.csv")
+    hubs, sizes = _hubs(data_dir, districts), {}
 
-    sum_map = make_map(summary_df)
-    mod_map = make_map(modal_df)
-    hin_map = make_map(hinterland_df)
-    pm_map = make_map(port_matrix_df)
-    acc_map = make_map(access_df)
-    pop_map = make_map(pop_df)
+    def layer(name: str, table: gpd.GeoDataFrame, count: int, **kind) -> None:
+        sizes[name] = _write_compact_geojson(table, out_dir / name, expected_count=count, **kind)
 
-    # Sort districts deterministically by (state, district)
-    districts_gdf = districts_gdf.sort_values(["state", "district"], kind="mergesort").reset_index(drop=True)
-    states_gdf = states_gdf.sort_values(["state"], kind="mergesort").reset_index(drop=True)
+    def document(name: str, payload: object) -> None:
+        sizes[name] = _write_compact_json(payload, out_dir / name)
 
-    sizes: dict[str, int] = {}
+    of_districts, of_states = _outlines(districts, states["state"])
+    layer("states.geojson", gpd.GeoDataFrame({"state": states["state"].astype(str)}, geometry=of_states, crs=4326), 36)
+    layer("districts.geojson", gpd.GeoDataFrame(_district_records(data_dir, districts, summary), geometry=of_districts, crs=4326), 780)
+    dfc = gpd.read_file(data_dir / "rail" / "dfc_network.geojson").to_crs(4326)
+    layer("dfc.geojson", gpd.GeoDataFrame(
+        {"name": dfc["name"].astype(str), "corridor": dfc["corridor"].astype(str), "length_km": [_clean_num(x, 1) for x in dfc["length_km"]],
+         "official_km": [_clean_num(x, 0) for x in dfc["official_length_km"]], "status": dfc["status"].astype(str)},
+        geometry=[_simplify_and_validate(g, 0.005, linear=True) for g in dfc.geometry], crs=4326), 3, linear=True)
+    layer("isochrones_ports.geojson", _catchments(analysis / "major_ports_isochrones.geojson", lambda n: PORT_SHORT_NAMES.get(n, n)), 88)
+    layer("isochrones_mmlps.geojson", _catchments(analysis / "mmlp_isochrones.geojson", _short_mmlp_name), 60)
 
-    # 1. states.geojson
-    states_out = gpd.GeoDataFrame(
-        {"state": states_gdf["state"].astype(str)},
-        geometry=[_simplify_and_validate(g, tolerance=0.01) for g in states_gdf.geometry],
-        crs=4326,
-    )
-    sizes["states.geojson"] = _write_compact_geojson(states_out, out_dir / "states.geojson", expected_count=36)
+    document("hubs.json", hubs)
+    gravity = {"alpha": float(manifest["config"]["alpha"]), "beta": float(manifest["config"]["beta"])}
+    island = [is_island_state(s) for s in districts["state"]]
+    hours = port_hours[list(COMMERCIAL_PORT_MATRIX_DATA)].to_numpy(float)
+    document("port_matrix_compact.json", {
+        **gravity, "ports": [{k: p.get(k) for k in ("key", "name", "short", "major", "cap_mt", "unlocode", "lon", "lat")} for p in hubs["ports"]],
+        "t": [[None if away else _clean_num(h, 2) for h in row] for row, away in zip(hours, island)]})
+    document("metrics.json", _metrics(data_dir, districts, _basis(versions["datasets"], roads)))
+    document("places.json", _places(data_dir, districts))
+    with tempfile.TemporaryDirectory(prefix="gis4l_atlas_") as scratch:
+        graph = estate_access.highway_graph(data_dir, Path(cache_dir or scratch))
+        document("estate_access.json", _estate_access(data_dir, graph))
+        people = in_order("demographic/district_population_estimates.csv")
+        document("mmlp_matrix_compact.json", {
+            "mmlps": [{k: m.get(k) for k in ("code", "name", "short", "state", "city", "lon", "lat")} for m in hubs["mmlps"]],
+            "pop26": [_clean_num(x, 0) for x in people["pop_2026_projected"]], "pop11": [_clean_num(x, 0) for x in people["pop_2011"]],
+            "is_island": [int(x) for x in island], "t": _mmlp_hours(graph, districts, hubs["mmlps"], data_dir, summary)})
 
-    # 2. districts.geojson (with scorecard attributes)
-    dist_records = []
-    dist_geoms = []
-    pop26_list: list[int | None] = []
-    pop11_list: list[int | None] = []
-    island_list: list[int] = []
-
-    for row in districts_gdf.itertuples(index=False):
-        k = _district_key(row.state, row.district)
-        s = sum_map[k]
-        m = mod_map[k]
-        h = hin_map[k]
-        a = acc_map[k]
-        p = pop_map[k]
-
-        code = _clean_num(row.district_code, 0)
-        pop11 = _clean_num(p.get("pop_2011"), 0)
-        pop26 = _clean_num(p.get("pop_2026_projected"), 0)
-        island = bool(s.get("is_island") or is_island_state(row.state))
-
-        pop11_list.append(pop11)
-        pop26_list.append(pop26)
-        island_list.append(1 if island else 0)
-
-        dist_records.append({
-            "state": str(row.state),
-            "district": str(row.district),
-            "code": code,
-            "pop11": pop11,
-            "pop26": pop26,
-            "is_island": island,
-            "nh_km": _clean_num(s.get("highway_access_dist_km"), 1),
-            "port_h": _clean_num(s.get("port_drive_time_hours"), 2),
-            "port_km": _clean_num(s.get("port_road_distance_km"), 1),
-            "port_name": _clean_str(s.get("nearest_port_name")),
-            "gct_h": _clean_num(s.get("freight_terminal_drive_time_hours"), 2),
-            "icd_h": _clean_num(s.get("icd_drive_time_hours"), 2),
-            "mmlp_h": _clean_num(s.get("mmlp_drive_time_hours"), 2),
-            "rail_10pct": _clean_num(a.get("rail_station_within_10km_pct"), 1),
-            "nh_10pct": _clean_num(a.get("nh_within_10km_pct"), 1),
-            "opt_mode": _clean_str(m.get("optimal_mode")),
-            "road_cost": _clean_num(m.get("road_cost_per_ton_inr"), 0),
-            "rail_cost": _clean_num(m.get("rail_cost_per_ton_inr"), 0),
-            "dfc_cost": _clean_num(m.get("dfc_cost_per_ton_inr"), 0),
-            "cost_save_pct": _clean_num(m.get("modal_shift_savings_pct"), 1),
-            "co2_save_pct": _clean_num(m.get("co2_savings_pct"), 1),
-            "co2_save_kg": _clean_num(m.get("co2_savings_kg_per_ton"), 1),
-            "road_co2": _clean_num(m.get("road_co2_kg_per_ton"), 1),
-            "rail_co2": _clean_num(m.get("rail_co2_kg_per_ton"), 1),
-            "dfc_co2": _clean_num(m.get("dfc_co2_kg_per_ton"), 1),
-            "prim_port": _clean_str(h.get("primary_port")),
-            "prim_prob": _clean_num(h.get("primary_port_probability"), 1),
-            "sec_port": _clean_str(h.get("secondary_port")),
-            "sec_prob": _clean_num(h.get("secondary_port_probability"), 1),
-            "hinterland": _clean_str(h.get("hinterland_category")),
-            "contest": _clean_num(h.get("contestability_index"), 3),
-        })
-        dist_geoms.append(_simplify_and_validate(row.geometry, tolerance=0.015))
-
-    districts_out = gpd.GeoDataFrame(dist_records, geometry=dist_geoms, crs=4326)
-    sizes["districts.geojson"] = _write_compact_geojson(
-        districts_out, out_dir / "districts.geojson", expected_count=780
-    )
-
-    # 3. hubs.json
-    cap_by_name = {name: float(cap) for name, cap in COMMERCIAL_PORT_MATRIX_DATA.values()}
-    ports_meta = []
-    ports_by_name = {str(r["name"]): r for r in ports_df.to_dict("records")}
-    for col, (name, cap_mt) in COMMERCIAL_PORT_MATRIX_DATA.items():
-        pr = ports_by_name[name]
-        ports_meta.append({
-            "key": col.replace("drive_hours_to_", "", 1),
-            "code": _clean_str(pr.get("hub_code")),
-            "unlocode": _clean_str(pr.get("unlocode")),
-            "name": name,
-            "short": PORT_SHORT_NAMES.get(name, name),
-            "hub_type": _clean_str(pr.get("hub_type")),
-            "major": name in MAJOR_PORT_NAMES,
-            "cap_mt": round(float(cap_mt), 2),
-            "state": _clean_str(pr.get("state")),
-            "city": _clean_str(pr.get("city")),
-            "precision": _clean_str(pr.get("coord_precision")),
-            "lon": _clean_num(pr.get("longitude"), 4),
-            "lat": _clean_num(pr.get("latitude"), 4),
-        })
-
-    hubs_payload = {
-        "ports": ports_meta,
-        "mmlps": [
-            {
-                "code": _clean_str(r.get("hub_code")),
-                "name": _clean_str(r.get("name")),
-                "short": _short_mmlp_name(str(r.get("name"))),
-                "state": _clean_str(r.get("state")),
-                "city": _clean_str(r.get("city")),
-                "precision": _clean_str(r.get("coord_precision")),
-                "lon": _clean_num(r.get("longitude"), 4),
-                "lat": _clean_num(r.get("latitude"), 4),
-            }
-            for r in mmlps_df.to_dict("records")
-        ],
-        "icds": [
-            {
-                "code": _clean_str(r.get("hub_code")),
-                "name": _clean_str(r.get("name")),
-                "state": _clean_str(r.get("state")),
-                "city": _clean_str(r.get("city")),
-                "precision": _clean_str(r.get("coord_precision")),
-                "lon": _clean_num(r.get("longitude"), 4),
-                "lat": _clean_num(r.get("latitude"), 4),
-            }
-            for r in icds_df.to_dict("records")
-        ],
-        "icps": [
-            {
-                "code": _clean_str(r.get("hub_code")),
-                "name": _clean_str(r.get("name")),
-                "state": _clean_str(r.get("state")),
-                "city": _clean_str(r.get("city")),
-                "precision": _clean_str(r.get("coord_precision")),
-                "lon": _clean_num(r.get("longitude"), 4),
-                "lat": _clean_num(r.get("latitude"), 4),
-            }
-            for r in icps_df.to_dict("records")
-        ],
-        "air_cargo": [
-            {
-                "code": _clean_str(r.get("hub_code")),
-                "name": _clean_str(r.get("name")),
-                "state": _clean_str(r.get("state")),
-                "city": _clean_str(r.get("city")),
-                "precision": _clean_str(r.get("coord_precision")),
-                "lon": _clean_num(r.get("longitude"), 4),
-                "lat": _clean_num(r.get("latitude"), 4),
-            }
-            for r in air_cargo_df.to_dict("records")
-        ],
-        "industrial_nodes": [
-            {
-                "name": _clean_str(r.get("name")),
-                "corridor": _clean_str(r.get("corridor")),
-                "node_type": _clean_str(r.get("node_type")),
-                "state": _clean_str(r.get("state")),
-                "status": _clean_str(r.get("status")),
-                "lon": _clean_num(r.get("longitude"), 4),
-                "lat": _clean_num(r.get("latitude"), 4),
-            }
-            for r in ind_nodes_df.to_dict("records")
-        ],
-        "pm_mitra_parks": [
-            {
-                "name": _clean_str(r.get("name")),
-                "state": _clean_str(r.get("state")),
-                "city": _clean_str(r.get("city")),
-                "area_acres": _clean_num(r.get("area_acres"), 0),
-                "status": _clean_str(r.get("status")),
-                "lon": _clean_num(r.get("longitude"), 4),
-                "lat": _clean_num(r.get("latitude"), 4),
-            }
-            for r in pm_mitra_df.to_dict("records")
-        ],
-        "industrial_estates": [
-            {
-                "code": _clean_str(r.get("hub_code")),
-                "name": _clean_str(r.get("name")),
-                "estate_type": _clean_str(r.get("estate_type")),
-                "state": _clean_str(r.get("state")),
-                "district": _clean_str(r.get("district")),
-                "area_sqkm": _clean_num(r.get("area_sqkm"), 2),
-                "lon": _clean_num(r.get("longitude"), 4),
-                "lat": _clean_num(r.get("latitude"), 4),
-            }
-            for r in ind_estates_df.to_dict("records")
-        ],
-    }
-    sizes["hubs.json"] = _write_compact_json(hubs_payload, out_dir / "hubs.json")
-
-    # 4. dfc.geojson
-    dfc_gdf = gpd.read_file(data_dir / "rail" / "dfc_network.geojson").to_crs(4326)
-    dfc_out = gpd.GeoDataFrame(
-        {
-            "name": dfc_gdf["name"].astype(str),
-            "corridor": dfc_gdf["corridor"].astype(str),
-            "length_km": [_clean_num(x, 1) for x in dfc_gdf["length_km"]],
-            "official_km": [_clean_num(x, 0) for x in dfc_gdf["official_length_km"]],
-            "status": dfc_gdf["status"].astype(str),
-        },
-        geometry=[_simplify_and_validate(g, tolerance=0.005, linear=True) for g in dfc_gdf.geometry],
-        crs=4326,
-    )
-    sizes["dfc.geojson"] = _write_compact_geojson(dfc_out, out_dir / "dfc.geojson", expected_count=3, linear=True)
-
-    # 5. isochrones_ports.geojson
-    p_iso = gpd.read_file(data_dir / "analysis" / "major_ports_isochrones.geojson").to_crs(4326)
-    p_iso_out = gpd.GeoDataFrame(
-        {
-            "hub": p_iso["hub_name"].astype(str),
-            "short": [PORT_SHORT_NAMES.get(str(n), str(n)) for n in p_iso["hub_name"]],
-            "code": p_iso["hub_code"].astype(str),
-            "h": [_clean_num(x, 0) for x in p_iso["time_threshold_hours"]],
-        },
-        geometry=[_simplify_and_validate(g, tolerance=0.025) for g in p_iso.geometry],
-        crs=4326,
-    )
-    sizes["isochrones_ports.geojson"] = _write_compact_geojson(
-        p_iso_out, out_dir / "isochrones_ports.geojson", expected_count=len(p_iso)
-    )
-
-    # 6. isochrones_mmlps.geojson
-    m_iso = gpd.read_file(data_dir / "analysis" / "mmlp_isochrones.geojson").to_crs(4326)
-    m_iso_out = gpd.GeoDataFrame(
-        {
-            "hub": m_iso["hub_name"].astype(str),
-            "short": [_short_mmlp_name(str(n)) for n in m_iso["hub_name"]],
-            "code": m_iso["hub_code"].astype(str),
-            "h": [_clean_num(x, 0) for x in m_iso["time_threshold_hours"]],
-        },
-        geometry=[_simplify_and_validate(g, tolerance=0.025) for g in m_iso.geometry],
-        crs=4326,
-    )
-    sizes["isochrones_mmlps.geojson"] = _write_compact_geojson(
-        m_iso_out, out_dir / "isochrones_mmlps.geojson", expected_count=len(m_iso)
-    )
-
-    # 7. port_matrix_compact.json (780 x 22)
-    port_cols = list(COMMERCIAL_PORT_MATRIX_DATA.keys())
-    pm_times: list[list[float | None]] = []
-    for row in districts_gdf[["state", "district"]].itertuples(index=False):
-        k = _district_key(row.state, row.district)
-        pm_r = pm_map[k]
-        island = is_island_state(row.state)
-        if island:
-            pm_times.append([None] * len(port_cols))
-        else:
-            pm_times.append([_clean_num(pm_r.get(col), 2) for col in port_cols])
-
-    port_matrix_payload = {
-        "alpha": float(manifest["config"]["alpha"]),
-        "beta": float(manifest["config"]["beta"]),
-        "ports": [
-            {
-                "key": pm["key"],
-                "name": pm["name"],
-                "short": pm["short"],
-                "major": pm["major"],
-                "cap_mt": pm["cap_mt"],
-                "unlocode": pm["unlocode"],
-                "lon": pm["lon"],
-                "lat": pm["lat"],
-            }
-            for pm in ports_meta
-        ],
-        "t": pm_times,
-    }
-    sizes["port_matrix_compact.json"] = _write_compact_json(port_matrix_payload, out_dir / "port_matrix_compact.json")
-
-    # 8. mmlp_matrix_compact.json (780 x 20 computed on canonical highway graph)
-    if cache_dir is not None:
-        resolved_cache = Path(cache_dir)
-        resolved_cache.mkdir(parents=True, exist_ok=True)
-        mmlp_times, _ = _compute_mmlp_matrix(data_dir, districts_gdf, mmlps_df, summary_df, resolved_cache)
-    else:
-        with tempfile.TemporaryDirectory(prefix="gis4l_mmlp_cache_") as tmp:
-            mmlp_times, _ = _compute_mmlp_matrix(data_dir, districts_gdf, mmlps_df, summary_df, Path(tmp))
-
-    mmlp_matrix_payload = {
-        "mmlps": [
-            {
-                "code": m["code"],
-                "name": m["name"],
-                "short": m["short"],
-                "state": m["state"],
-                "city": m["city"],
-                "lon": m["lon"],
-                "lat": m["lat"],
-            }
-            for m in hubs_payload["mmlps"]
-        ],
-        "pop26": pop26_list,
-        "pop11": pop11_list,
-        "is_island": island_list,
-        "t": mmlp_times,
-    }
-    sizes["mmlp_matrix_compact.json"] = _write_compact_json(mmlp_matrix_payload, out_dir / "mmlp_matrix_compact.json")
-
-    # 9. meta.json
-    fp = manifest["config"]["freight_parameters"]
-    meta_payload = {
-        "data_version": version_manifest.get("data_version"),
-        "stage4_run_id": run_id,
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "district_count": len(districts_out),
-        "state_count": len(states_out),
-        "port_count": len(ports_meta),
-        "major_port_count": sum(1 for p in ports_meta if p["major"]),
-        "mmlp_count": len(mmlps_df),
-        "graph_nodes": manifest["graph"]["node_count"],
-        "graph_edges": manifest["graph"]["edge_count"],
-        "gravity_defaults": {
-            "alpha": float(manifest["config"]["alpha"]),
-            "beta": float(manifest["config"]["beta"]),
-            "scope": manifest["config"]["gravity_scope"],
-        },
-        "co2_factors": {
-            "road": float(fp["road_co2_g_per_tkm"]),
-            "rail": float(fp["rail_co2_g_per_tkm"]),
-            "dfc": float(fp["dfc_co2_g_per_tkm"]),
-        },
+    rates = manifest["config"]["freight_parameters"]
+    names = yaml.safe_load((data_dir / "aliases" / "location_aliases.yaml").read_text(encoding="utf-8"))
+    document("meta.json", {
+        "data_version": versions.get("data_version"), "stage4_run_id": manifest["run_id"], "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "roads_date": roads, "district_count": len(districts), "state_count": len(states), "port_count": len(hubs["ports"]),
+        "major_port_count": sum(p["major"] for p in hubs["ports"]), "mmlp_count": len(hubs["mmlps"]),
+        "graph_nodes": manifest["graph"]["node_count"], "graph_edges": manifest["graph"]["edge_count"],
+        "gravity_defaults": {**gravity, "scope": manifest["config"]["gravity_scope"]},
+        "co2_factors": {mode: float(rates[f"{mode}_co2_g_per_tkm"]) for mode in ("road", "rail", "dfc")},
+        "vehicles": [{"id": i, "label": label, "speed": speed} for i, label, speed in VEHICLES],
+        "detour": {"ratio": DETOUR_RATIO, "extra_km": DETOUR_MIN_EXTRA_KM},
         "aliases": _load_aliases(data_dir / "aliases" / "district_aliases.csv"),
-    }
-    sizes["meta.json"] = _write_compact_json(meta_payload, out_dir / "meta.json")
-
-    total = sum(sizes.values())
-    print("\n[export_explorer_data] Export summary:")
-    for fname, nbytes in sizes.items():
-        print(f"  {fname:28s} {nbytes / 1024:8.1f} KB")
-    print(f"  {'TOTAL':28s} {total / (1024 * 1024):8.2f} MB")
+        "former_names": _former_names(data_dir, districts),
+        "facility_aliases": [{"a": str(a), "t": v["type"], "n": v["canonical_name"]} for a, v in names.items()],
+        "links": {"repository": REPOSITORY.removesuffix("/blob/main"), "assumptions": f"{REPOSITORY}/docs/model_assumptions.md", "standards": f"{REPOSITORY}/docs/data_standards.md",
+                  "sources": f"{REPOSITORY}/docs/sources.md", "licence": f"{REPOSITORY}/DATA_LICENSE.md", "manual": f"{REPOSITORY}/docs/USER_MANUAL.md"},
+        "sources": _sources(data_dir),
+    })
+    for name, size in sizes.items():
+        print(f"  {name:28s} {size / 1024:8.1f} KB")
+    print(f"  {'total':28s} {sum(sizes.values()) / 1048576:8.2f} MB in {time.perf_counter() - started:.0f} s")
     return sizes
 
 
