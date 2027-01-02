@@ -78,7 +78,7 @@ class HubLocation(BaseModel):
         "cold_chain",
         "mandi"
     ] = Field(..., description="Category of logistics hub")
-    name: Optional[str] = Field(None, description="Name or abbreviation of hub, e.g. 'JNPT' or 'Dadri ICD'")
+    name: Optional[str] = Field(None, description="Name or alias, e.g. 'JNPT' or 'Dadri ICD'. For rail stations and freight terminals use the full name, a registered alias or the code field.")
     code: Optional[str] = Field(None, description="Official station or facility code, e.g. 'PUNE' or 'INNSA'")
 
     @model_validator(mode="after")
@@ -294,6 +294,7 @@ class MetricDefinition(BaseModel):
 
 class DistrictReference(BaseModel):
     """Reference identifying a single district for batch comparison."""
+    model_config = ConfigDict(extra="forbid")
     state: Optional[str] = Field(None, description="State name, e.g. 'Maharashtra'")
     district: Optional[str] = Field(None, description="District name, e.g. 'Pune'")
     district_code: Optional[int] = Field(None, ge=1, description="LGD district code, e.g. 490 (Pune)")
@@ -307,6 +308,7 @@ class DistrictReference(BaseModel):
 
 class DistrictComparisonRequest(BaseModel):
     """Request to rank and compare 2 to 50 districts across standardized logistics metrics."""
+    model_config = ConfigDict(extra="forbid")
     districts: List[DistrictReference] = Field(
         ..., min_length=2, max_length=50, description="List of 2 to 50 districts to compare"
     )

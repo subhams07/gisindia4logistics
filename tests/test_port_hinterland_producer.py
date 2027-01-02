@@ -330,7 +330,7 @@ def test_commercial_22_port_default_and_invalid_scope(commercial_inputs):
     assert live_maj_custom[0]["port_name"] == "Mundra Port"
 
     # Invalid scope fails loudly
-    with pytest.raises(ValueError, match="Invalid gravity scope"):
+    with pytest.raises(ValueError, match="Unknown gravity scope"):
         gravity.build_port_hinterland(matrix, population, scope="regional")
-    with pytest.raises(ValueError, match="Invalid gravity scope"):
+    with pytest.raises(ValueError, match="Unknown gravity scope"):
         gravity.run_port_gravity_model(scope="regional")

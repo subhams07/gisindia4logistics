@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+import threading
 from unittest.mock import patch
 
 import geopandas as gpd
+from matplotlib.text import Text
 import pandas as pd
 from PIL import Image
 import pytest
@@ -164,7 +166,47 @@ def test_render_isochrone_map_errors(store: DataStore, tmp_path: Path) -> None:
         plm.render_isochrone_map(store, "Visakhapatnam", hub_kind="auto", output_dir=tmp_path)
     with pytest.raises(ValueError, match="hub_kind"):
         plm.render_isochrone_map(store, "Mundra", hub_kind="airport", output_dir=tmp_path)
+    # Part of one hub's name is a suggestion, not an answer, and errors never repeat the input.
+    with pytest.raises(ValueError, match="full names or codes: .*Vizhinjam") as error:
+        plm.render_isochrone_map(store, "zhinjam", output_dir=tmp_path)
+    assert "zhinjam'" not in str(error.value)
     _assert_lock_released()
+    # A port and a logistics park in one town are two places. A name that only the port has is clear.
+    folder = Path(store.data_dir)
+    hubs = plm._load_isochrone_catalog(folder, "auto")
+    for town in ("Kolkata", "Chennai", "Surat"):
+        with pytest.raises(ValueError, match="Ambiguous hub. Specify hub_kind or the full name: .*\\[port\\].*\\[mmlp\\]|.*\\[mmlp\\].*\\[port\\]"):
+            plm._resolve_isochrone_hub(hubs, town, folder)
+    for name, port in (("Vizag", "Visakhapatnam Port"), ("Madras", "Chennai Port"), ("Goa", "Mormugao Port"), ("Kochi", "Cochin Port")):
+        assert plm._resolve_isochrone_hub(hubs, name, folder)[:2] == (port, "port")
+
+
+def test_a_map_of_most_of_india_shows_all_of_it(store: DataStore) -> None:
+    analysis = Path(store.data_dir) / "analysis"
+    west, south, east, north = plm.INDIA_VIEW
+    x0, y0, x1, y1 = plm._load_admin_layer(Path(store.data_dir), "india_states_lgd", ["state"]).to_crs(plm.DISPLAY_CRS).total_bounds
+    assert west < x0 and south < y0 and east > x1 and north > y1, "India does not fit into INDIA_VIEW"
+
+    whole = 0
+    for layer in ("major_ports_isochrones", "mmlp_isochrones"):
+        for _, bands in gpd.read_file(analysis / f"{layer}.geojson").groupby("hub_code"):
+            view = plm._viewport_display_bounds(*bands.total_bounds, pad_fraction=0.14, min_pad_deg=0.7)
+            whole += view == plm.INDIA_VIEW
+            assert view == plm.INDIA_VIEW or max((view[2] - view[0]) / (east - west), (view[3] - view[1]) / (north - south)) <= 0.6
+    assert whole > 20, "24 hours from a port reach most of the country"
+    small = plm._viewport_display_bounds(73, 18, 75, 20)
+    assert small != plm.INDIA_VIEW and small[2] - small[0] < 0.2 * (east - west)
+    # A legend hides nothing: the other corners of a map of India hold Kerala and the Nicobars.
+    assert plm._legend_corner(plm.INDIA_VIEW, "lower left") == "upper right" and plm._legend_corner(small, "lower left") == "lower left"
+
+
+def test_every_map_footer_carries_the_date_and_the_boundary_note() -> None:
+    from datetime import date
+
+    fig, _ = map_figure(figsize=(4, 3), dpi=80)
+    plm._add_footer(fig, (plm.SOI_FOOTER, plm.OSM_FOOTER))
+    texts = [text.get_text() for text in fig.texts]
+    assert "indicative" in texts[0] and texts[-1].endswith(f"Drawn {date.today():%d %B %Y}.")
 
 
 def test_render_port_catchment_map_national_and_state(store: DataStore, tmp_path: Path) -> None:
@@ -197,7 +239,7 @@ def test_render_port_catchment_map_national_and_state(store: DataStore, tmp_path
     _assert_lock_released()
 
 
-def test_render_port_catchment_map_errors_and_post_merge_hook(store: DataStore, tmp_path: Path) -> None:
+def test_render_port_catchment_map_errors(store: DataStore, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="scope"):
         plm.render_port_catchment_map(store, scope="inland", output_dir=tmp_path)
     with pytest.raises(ValueError, match="Unknown state"):
@@ -209,18 +251,89 @@ def test_render_port_catchment_map_errors_and_post_merge_hook(store: DataStore, 
             store, scope="major", custom_port_capacities={"Fake Port": 50.0}, output_dir=tmp_path
         )
 
-    # Verify post-merge compatibility when NON_MAJOR_PORT_DATA exists on port_hinterland_model
-    from scripts.analyze import port_hinterland_model as phm
-
-    fake_non_major = {"drive_hours_to_mundra": ("Mundra Port", 180.0)}
-    with patch.object(phm, "NON_MAJOR_PORT_DATA", fake_non_major, create=True):
-        res_comm = plm.render_port_catchment_map(
-            store, scope="commercial", state="Gujarat", output_dir=tmp_path,
-            output_path=tmp_path / "gj_comm_hook.png",
-        )
-    assert any("Mundra" in p["port_name"] for p in res_comm["top_ports"])
-    _assert_valid_png(res_comm["output_path"], res_comm["bytes"])
     _assert_lock_released()
+
+
+def test_the_map_uses_the_published_gravity_model(store: DataStore) -> None:
+    """One formula: the map's winners are those of the published 22-port run, and of the live model's 12-port scope."""
+    data = Path(store.data_dir)
+    matrix = pd.read_csv(data / "analysis" / "nh_district_port_matrix.csv")
+    population = pd.read_csv(data / "demographic" / "district_population_estimates.csv")
+    published = pd.read_csv(data / "analysis" / "district_port_hinterland_catchment.csv")
+    settings = {"alpha": 0.85, "beta": 1.65, "custom_port_capacities": None}
+    frame, label = plm._compute_port_catchments(matrix, population, scope="commercial", **settings)
+    assert label == "22 commercial ports" and frame.primary_port.tolist() == published.primary_port.tolist()
+    major, label = plm._compute_port_catchments(matrix, population, scope="major", **settings)
+    assert label == "12 major ports" and "Mundra Port" not in set(major.primary_port)
+
+
+def test_each_set_of_settings_has_a_file_of_its_own(store: DataStore, tmp_path: Path) -> None:
+    """A what-if map once replaced the map it was to be compared with, under the same path."""
+    from server.services.logistics_maps import catchment_map
+
+    base = catchment_map(store, "hinterland", state="Goa", output_dir=tmp_path)["output_path"]
+    before = Path(base).read_bytes()
+    what_if = catchment_map(store, "hinterland", state="Goa", custom_port_capacities={"Mormugao": 500}, output_dir=tmp_path)["output_path"]
+    assert Path(base).name == "goa_port_catchment_commercial.png" and what_if != base
+    assert Path(base).read_bytes() == before
+    ends = [{"type": "district", "district": "Bilaspur", "state": s} for s in ("Chhattisgarh", "Himachal Pradesh")]
+    raipur = {"type": "district", "district": "Raipur", "state": "Chhattisgarh"}
+    names = {plm.render_route_map(store, end, raipur, output_dir=tmp_path)["output_path"] for end in ends}
+    assert len(names) == 2  # two districts of one name
+
+
+def test_somebody_elses_names_on_a_map(store: DataStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hindi has no letters in the font of the maps, $ starts a formula, and an endless name makes an endless picture."""
+    assert plm._legible("Plot 7,\n Bhiwandi", "x") == "Plot 7, Bhiwandi" and plm._legible("पुणे", "x") == plm._legible(" ", "x") == "x"
+    assert plm._legible("₹ → “é”", "x") == "₹ → “é”" and len(plm._legible("yard " * 999, "x")) <= 80
+    drawn: list[str] = []
+    save = plm._save_under_limit
+
+    def look(fig, *args, **kwargs):
+        drawn[:] = [t.get_text() for t in fig.findobj(Text)]
+        return save(fig, *args, **kwargs)
+    monkeypatch.setattr(plm, "_save_under_limit", look)
+    pune, mumbai = {"type": "coordinate", "latitude": 18.52, "longitude": 73.86}, {"type": "coordinate", "latitude": 18.95, "longitude": 72.95}
+    one = plm.render_route_map(store, {**pune, "label": "पुणे"}, {**mumbai, "label": "$a$ b"}, output_dir=tmp_path)
+    assert "18.5200, 73.8600 → $a$ b" in drawn and not any("पु" in t for t in drawn) and one["origin"] == "पुणे"
+    other = plm.render_route_map(store, {**pune, "label": "Gate 2"}, {**mumbai, "label": "$a$ b"}, output_dir=tmp_path)
+    assert one["output_path"] != other["output_path"] and Path(one["output_path"]).name.startswith("route_place_to_a_b_")
+    hubs = [{"name": "पुणे", "latitude": 18.52, "longitude": 73.86}, {"name": "a$b$c", "latitude": 28.6, "longitude": 77.2}]
+    plm.render_hub_network_map(store, {"selected_hubs": hubs}, output_dir=tmp_path)
+    assert {"1. Own site", "2. a$b$c"} <= set(drawn)
+
+
+def test_every_public_name_can_be_drawn(store: DataStore) -> None:
+    for table in store.hubs_dict.values():
+        for name in table[next(c for c in ("name", "station_name") if c in table)].dropna():
+            assert plm._legible(name, "") == " ".join(name.split())
+
+
+def test_a_picture_appears_only_when_it_is_complete(tmp_path: Path) -> None:
+    """Two programs may draw the same map at once; a reader must find the old picture or the new one, never half of one."""
+    from scripts.analyze.plot_villages import write_whole
+
+    path, stop, seen = tmp_path / "map.png", threading.Event(), set()
+    pictures = [bytes([i]) * 400_000 for i in (1, 2)]
+    write_whole(path, pictures[0])
+
+    def read():
+        while not stop.is_set():
+            try:
+                data = path.read_bytes()
+            except PermissionError:  # Windows, in the moment of the exchange
+                continue
+            seen.add((len(data), len(set(data))))
+
+    reader = threading.Thread(target=read)
+    reader.start()
+    try:
+        for i in range(40):
+            write_whole(path, pictures[i % 2])
+    finally:
+        stop.set()
+        reader.join()
+    assert seen == {(400_000, 1)} and [p.name for p in tmp_path.iterdir()] == ["map.png"]
 
 
 def test_render_hub_network_map_with_and_without_assignments(store: DataStore, tmp_path: Path) -> None:

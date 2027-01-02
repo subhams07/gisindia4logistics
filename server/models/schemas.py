@@ -120,7 +120,7 @@ class NearestFacilitiesRequest(BaseModel):
 
 # --- Simulation Schemas ---
 class CostParametersOverride(BaseModel):
-    model_config = ConfigDict(validate_assignment=True, allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, allow_inf_nan=False)
     road_linehaul_rate: Optional[float] = Field(3.30, ge=0, description="Road linehaul rate INR/tonne-km")
     road_handling_cost: Optional[float] = Field(140.0, ge=0, description="Road handling INR/tonne")
     toll_cost_per_plaza: Optional[float] = Field(340.0, ge=0, description="Toll fee per plaza INR")
@@ -147,7 +147,7 @@ class CostParametersOverride(BaseModel):
 
 
 class FreightCostSimulationRequest(BaseModel):
-    model_config = ConfigDict(validate_assignment=True, allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, allow_inf_nan=False)
     origin_district: Optional[str] = Field(None, description="Origin district name, e.g. 'Pune' or 'Indore'")
     origin_district_code: Optional[int] = Field(None, gt=0, description="LGD District Code, e.g. 490 (Pune)")
     origin_state: str | None = Field(None, description="State used to disambiguate the origin district")
@@ -196,6 +196,7 @@ class FreightCostSimulationResponse(BaseModel):
 
 
 class PortGravitySimulationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     alpha: Optional[float] = Field(0.85, ge=0, le=10, description="Port capacity sensitivity exponent")
     beta: Optional[float] = Field(1.65, ge=0, le=10, description="Distance decay friction exponent")
     scope: Literal["commercial", "major"] = Field(
@@ -236,18 +237,21 @@ class CustomHubCandidate(BaseModel):
         return stripped
 
 
+POOLS_HELP = "Candidate facility pools. Default: ['mmlps', 'icds'], or none when custom_candidates are given"
+OWN_SITES_HELP = ("Your own sites ({name, latitude, longitude, state?}). Without candidate_pools only these are compared; "
+                  "name pools to add their facilities")
+FIXED_HUBS_HELP = "Candidates that belong to the solution in any case, by name, such as an existing depot ('ICD Dadri')"
+
+
 class HubOptimizationRequest(BaseModel):
     """Request body for multi-hub logistics site selection (greedy + Teitz-Bart)."""
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     num_hubs: int = Field(3, ge=1, le=10, description="Number of hubs to select (1-10)")
     candidate_pools: Optional[list[Literal["mmlps", "icds", "ports", "industrial_estates", "industrial_nodes"]]] = Field(
         None,
-        description="Candidate facility pools (default: ['mmlps', 'icds'])",
+        description=POOLS_HELP,
     )
-    custom_candidates: Optional[list[CustomHubCandidate]] = Field(
-        None,
-        description="Optional additional custom candidate coordinates",
-    )
+    custom_candidates: Optional[list[CustomHubCandidate]] = Field(None, description=OWN_SITES_HELP)
     objective: Literal["p_median", "max_coverage"] = Field(
         "p_median",
         description="Optimization objective: 'p_median' (minimize weighted drive hours) or 'max_coverage' (maximize demand within target_hours)",
@@ -259,7 +263,7 @@ class HubOptimizationRequest(BaseModel):
     )
     demand_states: Optional[list[str]] = Field(None, description="Restrict demand districts to these states/UTs")
     candidate_states: Optional[list[str]] = Field(None, description="Restrict candidate hubs to these states/UTs")
-    fixed_hubs: Optional[list[str]] = Field(None, description="Candidate hub names locked into the solution")
+    fixed_hubs: Optional[list[str]] = Field(None, description=FIXED_HUBS_HELP)
     include_assignments: bool = Field(False, description="Include per-district hub assignments in the response")
 
 

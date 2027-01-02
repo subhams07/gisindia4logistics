@@ -73,6 +73,26 @@ def test_unknown_village_map_district_is_not_found_with_a_hint(store):
     assert "gis_search_places" in result["content"][1]["text"]
 
 
+def test_a_refusal_says_which_name_was_meant(store):
+    """The two errors both models ran into in the blind test of 3.2.0, and a district name that stands for two."""
+    def hint(name, arguments):
+        result = call(name, arguments)
+        assert result["isError"] and json.loads(result["content"][0]["text"])["message"], result
+        return result["content"][1]["text"]
+
+    fixed = payload(call("gis_optimize_hub_locations", {"num_hubs": 1, "candidate_pools": ["icds"], "fixed_hubs": ["Dadri ICD"]}))
+    assert fixed["fixed_hubs_used"] == ["ICD Dadri"]
+    asked = hint("gis_optimize_hub_locations", {"num_hubs": 1, "candidate_pools": ["icds"], "fixed_hubs": ["Dadri Atlantis"]})
+    assert "fixed_hubs[0]" in asked and "ICD Dadri" in asked and "Atlantis" not in asked
+    for tool, extra in (("gis_plot_catchment_map", {"mode": "hinterland"}), ("gis_simulate_port_catchment", {})):
+        asked = hint(tool, {**extra, "custom_port_capacities": {"Atlantis": 200}})
+        assert "Key 1 of custom_port_capacities" in asked and "Visakhapatnam Port" in asked and "Atlantis" not in asked
+    parks = hint("gis_plot_catchment_map", {"mode": "isochrone", "hub_name": "Atlantis"})
+    assert "MMLP Nagpur (Sindi)" in parks and "Mundra Port" in parks and "Atlantis" not in parks
+    assert "KANPUR DEHAT" in hint("gis_get_port_options", {"district": "Kanpur", "state": "Uttar Pradesh"}).upper()
+    assert "fits several" in hint("gis_get_facility_catchment", {"facility": "Port", "max_hours": 6})
+
+
 def test_freight_cost_takes_every_commercial_port_and_explains_others(store):
     default = payload(call("gis_calculate_intermodal_freight_cost",
                            {"origin_district": "Balasore", "origin_state": "Odisha"}))
@@ -153,3 +173,15 @@ def test_answers_are_compact_json(store):
     text = call("gis_get_state_profile", {"state": "Goa"})["content"][0]["text"]
     assert "\n" not in text and ": " not in text.split('"')[0]
     assert json.loads(text)["state"] == "Goa"
+
+
+@pytest.mark.parametrize("query,lgd_name", [
+    ({"sub_district_code": "6987"}, None),       # Bhanpuri, Chhattisgarh: in LGD this number is a tehsil of Madhya Pradesh
+    ({"state": "Rajasthan", "sub_district": "Rajakhera"}, None),       # number of Raisinghnagar, 500 km away
+    ({"state": "Chhattisgarh", "sub_district": "Arjunda"}, "Arjunda"),
+    ({"state": "Ladakh", "sub_district": "Nyoma"}, "Nyoma"),           # LGD has moved it to another district
+    ({"state": "Andhra Pradesh", "sub_district": "Podile"}, "Podili"),
+])
+def test_a_directory_name_needs_more_than_an_equal_number(store, query, lgd_name):
+    rows = payload(call("gis_get_subdistrict_profile", query))["subdistricts"]
+    assert [r["lgd_subdistrict_name"] for r in rows] == [lgd_name]

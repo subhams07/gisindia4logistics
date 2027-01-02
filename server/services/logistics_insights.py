@@ -33,8 +33,11 @@ from typing import Any, Iterable, Optional
 import numpy as np
 import pandas as pd
 
+from scripts.clean.name_words import named_by
+from scripts.clean.port_names import port_label
 from scripts.clean.standardize import canonical_port_label, clean_state_name
-from server.services.exceptions import DataIntegrityError, InvalidLocationError, LocationNotFoundError
+from scripts.clean.terminal_register import TERMINAL_ID, read_register
+from server.services.exceptions import AmbiguousError, DataIntegrityError, DataUnavailableError, InvalidLocationError, PlaceNotFoundError
 
 from server.models.insight_vocabulary import (  # noqa: F401  (re-exported for callers and tests)
     DEFAULT_COMPARISON_WEIGHTS, DETOUR_MIN_EXTRA_KM, DETOUR_RATIO, FACILITY_TYPES, ISOCHRONE_HOURS,
@@ -44,13 +47,17 @@ from server.models.insight_vocabulary import DRIVE_FACILITIES as _DRIVE_FACILITI
 from server.models.insight_vocabulary import VILLAGE_FACILITIES as _VILLAGE_FACILITIES
 
 
-class PlaceNotFoundError(LocationNotFoundError):
-    """A name or code the analysis tools could not find; the message is written here and safe to show."""
-
-
 # --------------------------------------------------------------------------- #
 # Small helpers
 # --------------------------------------------------------------------------- #
+
+
+def _check_page(limit: Optional[int], offset: int = 0) -> None:
+    """A negative number would cut a list from its other end without a word."""
+    if limit is not None and limit < 1:
+        raise ToolInputError("limit must be 1 or more")
+    if offset < 0:
+        raise ToolInputError("offset must not be negative")
 
 
 def _data_dir(store) -> Path:
@@ -99,6 +106,12 @@ def _code(value: Any) -> Optional[int]:
 
 def _norm(text: Any) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(text).casefold()).strip()
+
+
+def _plain(name: Any) -> str:
+    """A district's name for comparing, without case, punctuation, "and" and the word "district": "Pune District" is PUNE,
+    "Ri Bhoi" is RI-BHOI, "Lahul and Spiti" is LAHUL & SPITI."""
+    return "".join(word for word in _norm(name).split() if word not in ("and", "district"))
 
 
 def _district_key(state: Any, code: Any, name: Any) -> tuple:
@@ -158,7 +171,7 @@ def geodesic_km(lon1, lat1, lon2, lat2) -> np.ndarray:
 # Facilities
 # --------------------------------------------------------------------------- #
 
-_CODE_COLUMNS = ("hub_code", "station_code", "toll_id")
+_CODE_COLUMNS = ("hub_code", "station_code", "toll_id", "facility_id")
 _NAME_COLUMNS = ("name", "station_name")
 _PLACE_COLUMNS = ("city", "district")
 _CATEGORY_COLUMNS = ("category", "nh_number", "terminal_type", "status", "node_type", "market_type",
@@ -170,6 +183,18 @@ _FACILITY_CACHE: dict[tuple, pd.DataFrame] = {}
 _FACILITY_LOCK = threading.Lock()
 
 
+def _register(store, facility_type: str) -> Optional[pd.DataFrame]:
+    """The table behind a facility type; None when its file is not in the loaded data."""
+    kind, name = FACILITY_TYPES[facility_type]["source"]
+    return (getattr(store, "hubs_dict", None) or {}).get(name) if kind == "hub" else getattr(store, name, None)
+
+
+def _need_register(store, facility_type: str) -> None:
+    """A missing file must not read as "there are none"."""
+    if _register(store, facility_type) is None:
+        raise DataUnavailableError(f"The loaded data has no file for this facility type: {FACILITY_TYPES[facility_type]['label']}.")
+
+
 def _facility_frame(store) -> pd.DataFrame:
     """All facility registers in one frame (type, code, name, state, place, lat, lon, ...)."""
     hubs = getattr(store, "hubs_dict", {}) or {}
@@ -179,9 +204,8 @@ def _facility_frame(store) -> pd.DataFrame:
         if key in _FACILITY_CACHE:
             return _FACILITY_CACHE[key]
     parts = []
-    for ftype, spec in FACILITY_TYPES.items():
-        kind, name = spec["source"]
-        df = hubs.get(name) if kind == "hub" else getattr(store, name, None)
+    for ftype in FACILITY_TYPES:
+        df = _register(store, ftype)
         if df is None or len(df) == 0:
             continue
         cols = list(df.columns)
@@ -263,6 +287,8 @@ def list_facilities(store, facility_type: str, state: Optional[str] = None, quer
     """Facilities of one type, filtered by state, name/code/place text and category."""
     if facility_type not in FACILITY_TYPES:
         raise ToolInputError(f"facility_type must be one of: {', '.join(FACILITY_TYPES)}")
+    _check_page(limit, offset)
+    _need_register(store, facility_type)
     frame = _facility_frame(store)
     rows = frame[frame["type"] == facility_type]
     canon = canonical_state(state)
@@ -349,7 +375,9 @@ def district_table(store) -> pd.DataFrame:
     access = getattr(store, "district_access_df", None)
     if access is not None:
         access = access[access["district"] != "__STATE__"].drop(
-            columns=[c for c in ("villages", "census2011_population") if c in access.columns])
+            columns=[c for c in ("census2011_population",) if c in access.columns])
+        if "villages" in access.columns:  # the population file leaves out those just outside the outline (islets)
+            table = table.drop(columns="villages", errors="ignore")
         joins.append(access)
     travel = getattr(store, "travel_time_df", None)
     if travel is not None:
@@ -371,6 +399,12 @@ def district_table(store) -> pd.DataFrame:
             _TABLE_CACHE.clear()
         _TABLE_CACHE[key] = table
     return table
+
+
+def _need_columns(table: pd.DataFrame, what: str, *columns: str) -> None:
+    """Columns come from published files. Without the file they are missing, which is not the same as blank."""
+    if any(column not in table.columns for column in columns):
+        raise DataUnavailableError(f"The loaded data has no file with these figures: {what}.")
 
 
 def _metric(key: str) -> dict[str, Any]:
@@ -409,8 +443,7 @@ def _metric_caveats(table: pd.DataFrame, metric: dict[str, Any]) -> pd.Series:
 
 def _metric_values(table: pd.DataFrame, metric: dict[str, Any]) -> pd.Series:
     column = metric["source_column"]
-    if column not in table.columns:
-        return pd.Series(np.nan, index=table.index)
+    _need_columns(table, metric["label"], column)
     return pd.to_numeric(table[column], errors="coerce")
 
 
@@ -442,7 +475,7 @@ def _district_aliases_cached(path_str: str, mtime_ns: int) -> dict[str, list[tup
     frame = pd.read_csv(path_str, comment="#", dtype=str)
     out: dict[str, list[tuple[str, str]]] = {}
     for alias, state, district in zip(frame["alias"], frame["state"], frame["district"]):
-        out.setdefault(_norm(alias), []).append((str(state), str(district)))
+        out.setdefault(_plain(alias), []).append((str(state), str(district)))
     return out
 
 
@@ -466,7 +499,7 @@ def _district_aliases_frame(store) -> pd.DataFrame:
 
 def _district_name_targets(store, name: str) -> list[tuple[str, str]]:
     """(state, LGD district) pairs a common or former name stands for: the alias table and Census 2011 names."""
-    q = _norm(name)
+    q = _plain(name)
     targets = []
     path = _data_dir(store) / "aliases" / "district_aliases.csv"
     if path.is_file():
@@ -478,15 +511,17 @@ def _district_name_targets(store, name: str) -> list[tuple[str, str]]:
             for state, code, district in zip(base["state"], base["district_code"], base["district"])
         }
         targets += [names[key] for key, former in _former_district_names(store).items()
-                    if _norm(former) == q and key in names]
+                    if _plain(former) == q and key in names]
     return list(dict.fromkeys(targets))
 
 
 def canonical_district(store, district: Any, state: Optional[str] = None) -> tuple[Any, Optional[str]]:
     """(district, state) with a common or former name replaced by the LGD one ('Kutch' -> 'KACHCHH').
 
-    A name that already is a district (of the state, when one is given), a code, or a name standing for
-    several districts is returned unchanged; the state is filled in when the name settles it.
+    A name that already is a district (of the state, when one is given) comes back as LGD spells it if more than its
+    capitals differ ("Bengaluru Urban"); a code, or a name standing for several districts, is returned unchanged. The
+    state is filled in when the name settles it. A name that is one district's and was another's needs the state (see
+    ``refuse_shared_name``).
     """
     if not isinstance(district, str) or not district.strip() or district.strip().isdigit():
         return district, state
@@ -494,14 +529,45 @@ def canonical_district(store, district: Any, state: Optional[str] = None) -> tup
     if base is None or base.empty or not hasattr(store, "data_dir") or not {"state", "district"}.issubset(base.columns):
         return district, state  # a partial store (tests, a store still loading): names go through as given
     canon = canonical_state(state)
-    q = _norm(district)
-    same_state = (base["state"].map(clean_state_name) == canon) if canon else pd.Series(True, index=base.index)
-    if (base.loc[same_state, "district"].fillna("").map(_norm) == q).any():
-        return district, state
+    q = _plain(district)
+    rows = base if canon is None else base[base["state"].map(clean_state_name) == canon]
+    named = rows[rows["district"].fillna("").map(_plain) == q] if q else ()
+    if len(named):
+        if canon is None:
+            refuse_shared_name(store, district)
+        lgd = str(named["district"].iloc[0]).strip()
+        if lgd.casefold() == district.strip().casefold():
+            return district.strip(), state
+        return lgd, state if canon or len(named) > 1 else str(named["state"].iloc[0])
     targets = [t for t in _district_name_targets(store, district) if canon is None or t[0] == canon]
     if len(targets) != 1:
         return district, state
     return targets[0][1], state if canon else targets[0][0]
+
+
+def refuse_shared_name(store, district: str) -> None:
+    """Stop for a name without a state that is a district's and also the common or former name of another one.
+
+    Aurangabad is a district of Bihar, and the one in Maharashtra had this name until 2023: taking the first would answer
+    for the wrong end of the country without a word. Namchi in Sikkim was the South District, and Delhi has a district South.
+    """
+    base = getattr(store, "districts_df", None)
+    if base is None or base.empty or not hasattr(store, "data_dir") or not {"state", "district"}.issubset(base.columns):
+        return
+    now = [(str(s), str(d)) for s, d in zip(base["state"], base["district"]) if _plain(d) == _plain(district)]
+    before = [t for t in _district_name_targets(store, district) if t not in now]
+    if len(now) == 1 and before:
+        codes = {(str(s), str(d)): _code(c) for s, d, c in zip(base["state"], base["district"], base.get("district_code", pd.Series(index=base.index)))}
+        raise AmbiguousError("Two districts have or had this name. Give the state.", candidates=[
+            {"district": d, "state": s, "district_code": codes.get((s, d))} for s, d in (*now, *before)])
+
+
+def district_anywhere(store, district: str) -> str:
+    """The LGD name this is in any state, or the name itself: tells a wrong state from an unknown name."""
+    try:
+        return str(canonical_district(store, district)[0])
+    except AmbiguousError as shared:
+        return str(shared.candidates[0]["district"])
 
 
 def canonical_location(store, ref: Any) -> Any:
@@ -525,10 +591,10 @@ def resolve_district(store, district: Optional[str] = None, state: Optional[str]
     canon = canonical_state(state)
     try:
         loc = DistrictLocation(district=district, district_code=district_code, state=canon)
-    except ValueError as exc:
-        raise InvalidLocationError(str(exc)) from None
-    resolved = get_location_resolver().resolve(loc, store)
+    except ValueError:                  # the text of the model would repeat the values
+        raise InvalidLocationError("Give the name of a district or its LGD code") from None
     table = district_table(store)
+    resolved = get_location_resolver().resolve(loc, store)
     key = _district_key(resolved.state, resolved.district_code, resolved.district)
     match = table[table["_key"] == key]
     if match.empty:
@@ -542,6 +608,7 @@ def rank_districts(store, metric: str, state: Optional[str] = None, order: str =
     definition = _metric(metric)
     if order not in ("best", "worst"):
         raise ToolInputError("order must be 'best' or 'worst'")
+    _check_page(limit)
     table = district_table(store)
     values = _metric_values(table, definition)
     higher = definition["direction"] == "higher_is_better"
@@ -677,22 +744,22 @@ def _commercial_ports() -> dict[str, str]:
 
 def _resolve_port_in(store, port: str, catalog: dict[str, str], label_desc: str) -> tuple[str, str]:
     by_name = {_norm(name): slug for slug, name in catalog.items()}
-    label = canonical_port_label(port)
+    label = port_label(port, _data_dir(store))
     if _norm(label) in by_name:
         slug = by_name[_norm(label)]
         return slug, catalog[slug]
     frame = _facility_frame(store)
     ports = frame[frame["type"] == "port"]
-    q = _norm(port)
-    hit = ports[(ports["code_norm"] == q) | (ports["alt_norm"] == q)]
-    if hit.empty:
-        hit = ports[ports["name_norm"].str.contains(re.escape(q), regex=True)] if q else hit
-    for _, row in hit.iterrows():
-        if _norm(row["name"]) in by_name:
-            slug = by_name[_norm(row["name"])]
-            return slug, catalog[slug]
+    q, slugs = _norm(port), list(catalog)
+    hit = ports[(ports["code_norm"] == q) | (ports["alt_norm"] == q)] if q else ports.iloc[:0]
+    found = {by_name[_norm(name)] for name in hit["name"] if _norm(name) in by_name} or {
+        slugs[i] for i in named_by(port, catalog.values())}
+    if len(found) == 1:
+        slug = found.pop()
+        return slug, catalog[slug]
     raise PlaceNotFoundError(
-        f"Not one of the {label_desc} in the drive-time matrix: {', '.join(catalog.values())}.")
+        f"{'The name fits several' if found else 'Not one'} of the {label_desc} in the drive-time matrix: "
+        f"{', '.join(name for slug, name in catalog.items() if not found or slug in found)}.")
 
 
 def resolve_major_port(store, port: str) -> tuple[str, str]:
@@ -708,6 +775,8 @@ def resolve_commercial_port(store, port: str) -> tuple[str, str]:
 def port_options(store, district: str, state: Optional[str] = None) -> dict[str, Any]:
     """All 12 major ports and 22 commercial ports by drive time from a district, plus hinterland and modal split."""
     row = resolve_district(store, district, state)
+    _need_columns(district_table(store), "drive times to the ports, hinterland and modal split", "port_drive_time_hours",
+                  *(f"drive_hours_to_{slug}" for slug in _major_ports()), "primary_port", "optimal_mode")
     majors = _major_ports()
     all_ports = _commercial_ports()
     frame = _facility_frame(store)
@@ -804,13 +873,13 @@ def facility_catchment(store, facility: str, max_hours: float, facility_type: st
         raise ToolInputError("facility_type must be 'port' or 'mmlp'")
     if not (0 < max_hours <= 48):
         raise ToolInputError("max_hours must be greater than 0 and at most 48")
+    _check_page(limit)
     table = district_table(store)
     if facility_type == "port":
         slug, name = resolve_commercial_port(store, facility)
         col = f"drive_hours_to_{slug}"
-        if col not in table.columns:
-            raise PlaceNotFoundError(f"Port '{name}' is not present in the loaded drive-time matrix.")
-        hours = pd.to_numeric(table.get(col), errors="coerce")
+        _need_columns(table, f"drive times to {name}", col)
+        hours = pd.to_numeric(table[col], errors="coerce")
         inside = table[hours <= max_hours].assign(_hours=hours[hours <= max_hours]).sort_values("_hours")
         method = "Modelled National Highway drive time from each district's representative point (port matrix)."
     else:
@@ -869,7 +938,7 @@ def _mmlp_isochrone(store, facility: str, hours: float):
     q = _norm(facility)
     names = sorted({name for name, _ in features})
     codes = {name: _norm(props.get("hub_code") or "") for (name, _), (props, _) in features.items()}
-    hits = [n for n in names if _norm(n) == q or codes.get(n) == q] or [n for n in names if q and q in _norm(n)]
+    hits = [n for n in names if q and q in (_norm(n), codes.get(n))] or [names[i] for i in named_by(facility, names)]
     if len(hits) != 1:
         raise PlaceNotFoundError(f"No single MMLP matches. MMLPs with isochrones: {', '.join(names)}")
     props, polygon = features[(hits[0], hours)]
@@ -909,7 +978,7 @@ def state_profile(store, state: str) -> dict[str, Any]:
         access_summary[fac] = {k: v for k, v in figures.items() if v is not None}
     frame = _facility_frame(store)
     counts = frame[frame["state"].fillna("") == canon]["type"].value_counts()
-    facility_counts = {ftype: int(counts.get(ftype, 0)) for ftype in FACILITY_TYPES}
+    facility_counts = {ftype: None if _register(store, ftype) is None else int(counts.get(ftype, 0)) for ftype in FACILITY_TYPES}
     modes = rows["optimal_mode"].value_counts().to_dict() if "optimal_mode" in rows else {}
     primary = rows["primary_port"].value_counts().head(3).to_dict() if "primary_port" in rows else {}
 
@@ -933,10 +1002,10 @@ def state_profile(store, state: str) -> dict[str, Any]:
         "best_rail_village_coverage_10km": top("rail_village_share_10km", "best"),
         "worst_rail_village_coverage_10km": top("rail_village_share_10km", "worst"),
         "notes": [
-            "village_access figures are the state's population-weighted rows of the district access summary "
-            "(geodesic straight-line distances from village points).",
+            "village_access: the mean distances are weighted by residents, the shares within 10 and 25 km are shares of villages "
+            "(geodesic straight-line distances from village points, district access summary).",
             "Facility counts are from this repository's registers (e.g. 84 GCTs from the 2023 PIB annexure), "
-            "not complete national inventories.",
+            "not complete national inventories." + (" null: the loaded data has no file for this type." if None in facility_counts.values() else ""),
         ],
     }
     if "pop_2026_projected" in rows.columns and rows["pop_2026_projected"].notna().any():
@@ -970,6 +1039,7 @@ def underserved_villages(store, state: str, district: str, facility: str = "rail
         raise ToolInputError(f"facility must be one of: {', '.join(_VILLAGE_FACILITIES)}")
     if not (0 < min_distance_km <= 2000):
         raise ToolInputError("min_distance_km must be greater than 0 and at most 2000")
+    _check_page(limit)
     row = resolve_district(store, district, state)
     dist_col, near_col = f"dist_{facility}_km", f"nearest_{facility}"
     villages = _village_frame(store, row["state"], ("village", "village_code", "district", "district_code",
@@ -1009,6 +1079,20 @@ def underserved_villages(store, state: str, district: str, facility: str = "rail
 # --------------------------------------------------------------------------- #
 # Place search and point lookup
 # --------------------------------------------------------------------------- #
+
+
+NO_POINT = "This cargo terminal is in the register, but no public document gives its coordinate yet. Use its serving station, or coordinates of your own."
+
+
+def pending_terminal(store, code: Any) -> Optional[dict[str, Any]]:
+    """The cargo terminal with this ID of the register, if it is one of those without a coordinate (``NO_POINT``)."""
+    register = read_register(_data_dir(store)) if is_terminal_id(code) else None
+    wanted = str(code or "").strip().upper()
+    return next((t for t in register[0] if t["facility_id"] == wanted and not t["latitude"]), None) if register else None
+
+
+def is_terminal_id(code: Any) -> bool:
+    return bool(TERMINAL_ID.fullmatch(str(code or "").strip().upper()))
 
 
 def _code_key(value: Any) -> str:
@@ -1121,6 +1205,7 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
     """
     if place_type not in PLACE_TYPES:
         raise ToolInputError(f"place_type must be one of: {', '.join(PLACE_TYPES)}")
+    _check_page(limit)
     canon = canonical_state(state)
     raw_query = (query or "").strip()
     q = _norm(raw_query)
@@ -1157,19 +1242,26 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
         table = district_table(store)
         rows = table if canon is None else table[table["state"] == canon]
         norm = rows["district"].fillna("").map(_norm)
-        score = _match_score(q, norm)
+        bare = " ".join(word for word in q.split() if word != "district") or q        # "Pune district"
+
+        def likeness(names: pd.Series) -> pd.Series:
+            return np.maximum(_match_score(q, names), _match_score(bare, names))
+
+        score = likeness(norm)
+        if plain := _plain(raw_query):                                                # "YSR" is Y.S.R.
+            score = score.where(rows["district"].fillna("").map(_plain) != plain, 100)
         if qcode.isdigit() and len(qcode) <= 9:
             score = score.where(pd.to_numeric(rows["district_code"], errors="coerce").ne(int(qcode)), 100)
         former = rows["_key"].map(_former_district_names(store)).fillna("")
         # A Census 2011 name (Gurgaon, Allahabad) ranks just below the same match on a current name.
-        score = np.maximum(score, (_match_score(q, former.map(_norm)) - 5).clip(lower=0))
+        score = np.maximum(score, (likeness(former.map(_norm)) - 5).clip(lower=0))
 
         al_df = _district_aliases_frame(store)
         sub_al = al_df if (canon is None or al_df.empty) else al_df[al_df["state"] == canon]
         matched_alias: dict[Any, str] = {}
         alias_score_map: dict[Any, int] = {}
         if not sub_al.empty:
-            al_scores = (_match_score(q, sub_al["alias_norm"]) - 5).clip(lower=0)
+            al_scores = (likeness(sub_al["alias_norm"]) - 5).clip(lower=0)
             hits = al_scores[al_scores > 0]
             if not hits.empty:
                 target_to_idx: dict[tuple[str, str], list[Any]] = {}
@@ -1272,6 +1364,10 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
                       "rail_station": ["rail_station"], "toll_plaza": ["toll_plaza"],
                       "any": list(FACILITY_TYPES)}.get(place_type, [])
     if facility_types:
+        if place_type in FACILITY_TYPES:
+            _need_register(store, place_type)
+        if absent := [FACILITY_TYPES[t]["label"] for t in facility_types if _register(store, t) is None]:
+            notes.append(f"Not searched, because the loaded data has no file for them: {', '.join(absent)}.")
         frame = _facility_frame(store)
         rows = frame[frame["type"].isin(facility_types)]
         if canon:
@@ -1294,6 +1390,16 @@ def search_places(store, query: Optional[str], place_type: str = "any", state: O
             record.pop("details", None)
             record.pop("source_url", None)
             candidates.append({**record, "type": record["type"], "score": int(score[i]) - 1})
+        pending = None
+        if "freight_terminal" in facility_types and not code_hit.any():
+            pending = pending_terminal(store, query)
+            if pending is None and is_terminal_id(query) and read_register(_data_dir(store)) is None:
+                notes.append("The loaded data has no register of cargo terminals, so their numbers cannot be looked up.")
+        if pending and canon in (None, pending["state"]):
+            candidates.append({"type": "freight_terminal", "type_label": FACILITY_TYPES["freight_terminal"]["label"], "code": pending["facility_id"],
+                               "name": pending["name"], "state": pending["state"], **({"place": pending["district"]} if pending["district"] else {}),
+                               "coord_precision": "pending", "score": 99})
+            notes.append(NO_POINT)
 
     # If still no results and query contains generic estate/hub qualifiers, retry stripped base term
     if not candidates and place_type in ("any", "facility", "industrial_estate", "district", "sub_district"):
@@ -1363,6 +1469,52 @@ def _point_lookup(path: Path, columns: tuple, lon: float, lat: float, nearest_km
     near_point = nearest_points(row.geometry, point)[0]
     km = float(geodesic_km(lon, lat, near_point.x, near_point.y))
     return (row, km) if km <= nearest_km else (None, km)
+
+
+@functools.lru_cache(maxsize=2)
+def _district_tree(path_str: str, mtime_ns: int):
+    import shapely
+    gdf = _polygons_cached(path_str, mtime_ns, ("state", "district", "district_code"))
+    return shapely.STRtree(gdf.geometry.to_numpy()), gdf["state"].to_numpy()
+
+
+def states_near(store, points: Iterable[tuple[float, float]]) -> Optional[list[set[str]]]:
+    """For each (latitude, longitude), the states it lies in or within about 10 km of (a port built out into the sea).
+
+    An empty set is a point outside the districts of the Survey of India layer. None when this data folder has no such layer.
+    """
+    import shapely
+    folder = getattr(store, "data_dir", None)
+    path = Path(folder or "") / "administrative" / "india_districts_lgd.parquet"
+    if folder is None or not path.is_file():
+        return None
+    points = list(points)
+    tree, states = _district_tree(str(path), _mtime(path))
+    near: list[set[str]] = [set() for _ in points]
+    if points:
+        at, polygon = tree.query(shapely.points([(lon, lat) for lat, lon in points]), predicate="dwithin", distance=0.1)
+        for i, j in zip(at, polygon):
+            near[i].add(str(states[j]))
+    return near
+
+
+def misplaced(store, latitude: float, longitude: float, state: Optional[str] = None) -> Optional[str]:
+    """What is wrong with a point somebody typed, in words that do not repeat it; None when nothing is."""
+    found = states_near(store, [(latitude, longitude), (longitude, latitude)] if abs(longitude) <= 90 else [(latitude, longitude)])
+    if found is None:
+        return None
+    if not found[0]:
+        return "latitude and longitude look swapped" if len(found) > 1 and found[1] else "the point is not in India or near its coast"
+    if state is not None and state not in found[0]:
+        return "the point is not in the state given with it"
+    return None
+
+
+def district_at(store, latitude: float, longitude: float) -> Optional[tuple[str, str]]:
+    """(state, district) a point lies in, or the nearest one within 25 km; None if there is none or the data has no district layer."""
+    path = _data_dir(store) / "administrative" / "india_districts_lgd.parquet"
+    row = _point_lookup(path, ("state", "district", "district_code"), longitude, latitude, nearest_km=25.0)[0] if path.is_file() else None
+    return None if row is None else (str(row["state"]), str(row["district"]))
 
 
 def locate_point(store, latitude: float, longitude: float) -> dict[str, Any]:
@@ -1500,6 +1652,7 @@ def route_toll_plazas(store, origin: dict, destination: dict, vehicle_type: str 
 
     if not (25 <= buffer_m <= 500):
         raise ToolInputError("buffer_m must be between 25 and 500")
+    _need_register(store, "toll_plaza")
     request = _route_request(store, origin, destination, vehicle_type, True, "full")
     route = plan_highway_route(request, store=store)
     coords = (route.route_geometry or {}).get("coordinates") or []
@@ -1550,7 +1703,7 @@ def _label(ref: Any) -> str:
 
 def distance_matrix(store, origins: list, destinations: list, vehicle_type: str = "MAV_20T") -> dict[str, Any]:
     """Highway drive time and distance for every origin-destination pair (at most 50 pairs)."""
-    from server.services.error_contract import route_error_contract
+    from server.services.error_contract import caller_error_contract
     from server.services.routing_facade import plan_highway_route
 
     if not (1 <= len(origins) <= 10 and 1 <= len(destinations) <= 10):
@@ -1573,7 +1726,7 @@ def distance_matrix(store, origins: list, destinations: list, vehicle_type: str 
                 if detour_caveat(route.distance_km, straight):
                     cell["caveat"] = detour_caveat(route.distance_km, straight)
             except Exception as exc:  # one failed pair must not sink the matrix
-                cell["error"] = route_error_contract(exc)
+                cell["error"] = caller_error_contract(exc)
             cells.append(cell)
     for cell in cells:
         cell["origin"] = labels_o.get(cell["origin_index"], _label(origins[cell["origin_index"]]))
@@ -1617,6 +1770,7 @@ def catalog_entries(store_or_dir) -> list[dict[str, Any]]:
 
 
 def dataset_info(store, query: Optional[str] = None, category: Optional[str] = None, limit: int = 20) -> dict[str, Any]:
+    _check_page(limit)
     entries = catalog_entries(store)
     if not entries:
         return {"datasets": [], "returned": 0, "notes": ["catalog.yaml is not available in this installation."]}

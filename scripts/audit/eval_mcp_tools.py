@@ -1,9 +1,10 @@
 """eval_mcp_tools.py — Does an assistant pick the right MCP tool, and are the answers a sensible size?
 
 One question per tool (25) plus six whose tool repeats, written the way a user would ask
-them, each with the tool(s) that answer it and a canonical call. Supports both the
-``tuning`` split and a deterministic ``heldout`` split sampled from the national tables
-with entities disjoint from the tuning set. Three steps:
+them, each with the tool(s) that answer it and a canonical call. Three splits: ``tuning``,
+a deterministic ``heldout`` sampled from the national tables with entities disjoint from the
+tuning set, and ``neighbours``, where tools close in purpose compete and the question does
+not use their words. Three steps:
 
     python scripts/audit/eval_mcp_tools.py payloads --split heldout
     python scripts/audit/eval_mcp_tools.py prompt --split heldout > p.md
@@ -30,6 +31,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from mcp_server.server import handle_rpc_request  # noqa: E402
+from server.models.insight_vocabulary import metric_registry  # noqa: E402
 
 # Approximate tokens per byte of JSON text (measured on these answers: ~3.3 bytes per token).
 BYTES_PER_TOKEN = 3.3
@@ -125,7 +127,59 @@ CASES = [
          expect=["gis_plot_catchment_map"], args={"mode": "isochrone", "hub_name": "Mundra"}),
 ]
 
+# Choosing sites, drawing a route and drawing a catchment (3.2.0) against the older tools closest to them.
+NEIGHBOUR_CASES = [
+    dict(id="open_parks", query="We want to start with four distribution centres in logistics parks. Which parks should we take so "
+                                "that as many people in India as possible are within 8 hours by truck?",
+         expect=["gis_optimize_hub_locations"],
+         args={"num_hubs": 4, "candidate_pools": ["mmlps"], "objective": "max_coverage", "target_hours": 8}),
+    dict(id="add_depots", query="We already have a depot at Dadri ICD. Which two other container depots would shorten the average "
+                                "drive to our customers across India the most?",
+         expect=["gis_optimize_hub_locations", "gis_search_places", "gis_list_facilities"],
+         args={"num_hubs": 3, "candidate_pools": ["icds"], "fixed_hubs": ["Dadri ICD"]}),
+    dict(id="own_sites", query="We can rent land at Hosur (12.74, 77.83), Sriperumbudur (12.97, 79.95) or Hubballi (15.36, 75.12). "
+                               "Which of the three is best placed to serve Karnataka and Tamil Nadu?",
+         expect=["gis_optimize_hub_locations"],
+         args={"num_hubs": 1, "candidate_pools": [], "demand_states": ["Karnataka", "Tamil Nadu"],
+               "custom_candidates": [{"name": "Hosur", "latitude": 12.74, "longitude": 77.83},
+                                     {"name": "Sriperumbudur", "latitude": 12.97, "longitude": 79.95},
+                                     {"name": "Hubballi", "latitude": 15.36, "longitude": 75.12}]}),
+    dict(id="district_choice", query="Krishnagiri, Kolar or Tumakuru: which of these districts has the best road and rail connections?",
+         expect=["gis_compare_districts"],
+         args={"districts": [{"district": "Krishnagiri", "state": "Tamil Nadu"}, {"district": "Kolar", "state": "Karnataka"},
+                             {"district": "Tumakuru", "state": "Karnataka"}]}),
+    dict(id="reach_map", query="Show me on a map how far a truck gets from the Nagpur logistics park within a day.",
+         expect=["gis_plot_catchment_map"], args={"mode": "isochrone", "hub_name": "Nagpur MMLP"}),
+    dict(id="reach_list", query="Which districts can we serve within 8 hours from the Nagpur logistics park? I need the names for a "
+                                "spreadsheet.",
+         expect=["gis_get_facility_catchment"], args={"facility": "Nagpur MMLP", "facility_type": "mmlp", "max_hours": 8}),
+    dict(id="port_areas_map", query="Make a map of which port the different parts of Madhya Pradesh would ship through.",
+         expect=["gis_plot_catchment_map"], args={"mode": "hinterland", "state": "Madhya Pradesh"}),
+    dict(id="port_areas_what_if", query="Draw how the ports' areas would shift if Visakhapatnam could handle 200 million tonnes a year.",
+         expect=["gis_plot_catchment_map"], args={"mode": "hinterland", "custom_port_capacities": {"Visakhapatnam": 200}}),
+    dict(id="port_share", query="According to your model, which port gets most of Kanpur's export cargo, and which comes second?",
+         expect=["gis_get_port_options"], args={"district": "Kanpur Nagar", "state": "Uttar Pradesh"}),
+    dict(id="shaded_map", query="Shade the districts of Bihar by the drive to the nearest cargo terminal.",
+         expect=["gis_plot_district_map"], args={"state": "Bihar", "metric": "freight_terminal_drive_time_hours"}),
+    dict(id="road_picture", query="I need a picture for a presentation: the roads our trucks take from Surat to Nhava Sheva.",
+         expect=["gis_plot_route_map"],
+         args={"origin": {"type": "district", "district": "Surat", "state": "Gujarat"},
+               "destination": {"type": "hub", "hub_type": "port", "name": "Nhava Sheva"}}),
+    dict(id="road_booths", query="Draw the way from Ludhiana to Kandla and mark the toll booths on it.",
+         expect=["gis_plot_route_map"],
+         args={"origin": {"type": "district", "district": "Ludhiana", "state": "Punjab"},
+               "destination": {"type": "hub", "hub_type": "port", "name": "Kandla"}}),
+    dict(id="road_numbers", query="What distance and driving time should I plan for from Surat to Nhava Sheva? Numbers are enough.",
+         expect=["gis_plan_highway_route", "gis_distance_matrix", "gis_route_toll_plazas"],
+         args={"origin": {"type": "district", "district": "Surat", "state": "Gujarat"},
+               "destination": {"type": "hub", "hub_type": "port", "name": "Nhava Sheva"}}),
+    dict(id="greener", query="Is it greener to send 400 tonnes from Ludhiana to Mundra by train than by truck, and by how much?",
+         expect=["gis_calculate_intermodal_freight_cost"],
+         args={"origin_district": "Ludhiana", "origin_state": "Punjab", "target_port": "Mundra", "payload_tons": 400}),
+]
+
 DEFAULT_HELDOUT_SEED = 202612
+SPLITS = ("tuning", "heldout", "neighbours")
 
 # Entities already used in CASES so held-out questions avoid overlapping them.
 _TUNING_DISTRICTS = {
@@ -354,6 +408,7 @@ WIDE_CALLS = [
     ("gis_list_facilities", {"facility_type": "rail_station", "limit": 100}),
     ("gis_rank_districts", {"metric": "port_drive_time_hours", "limit": 100}),
     ("gis_compare_districts", {"districts": [{"district_code": c} for c in range(490, 540)]}),
+    ("gis_compare_districts", {"districts": [{"district_code": c} for c in range(490, 495)], "metrics": list(metric_registry())}),
     ("gis_get_facility_catchment", {"facility": "JNPT", "max_hours": 48, "limit": 200}),
     ("gis_find_underserved_villages", {"state": "Uttar Pradesh", "district": "Prayagraj", "limit": 100}),
     ("gis_get_freight_statistics", {"limit": 200}),
@@ -397,7 +452,9 @@ def call(tool: str, arguments: dict) -> dict:
     error = None
     if result.get("isError"):  # the error contract, then an optional "Hint: ..." part
         error = texts[-1] if len(texts) > 1 else json.loads(texts[0]).get("message", texts[0][:200])
-    return dict(ok=not result.get("isError"), text_bytes=len(text.encode()), image_bytes=image,
+    elif tool == "gis_distance_matrix":   # a pair that failed does not fail the call
+        error = next((pair["error"]["message"] for pair in json.loads(texts[0]).get("pairs", []) if "error" in pair), None)
+    return dict(ok=not result.get("isError") and error is None, text_bytes=len(text.encode()), image_bytes=image,
                 seconds=seconds, error=error)
 
 
@@ -410,6 +467,8 @@ def get_cases(split: str = "tuning", seed: int = DEFAULT_HELDOUT_SEED) -> list[d
         return list(CASES)
     if split == "heldout":
         return build_heldout_cases(seed=seed)
+    if split == "neighbours":
+        return list(NEIGHBOUR_CASES)
     raise ValueError(f"Unknown split: {split!r}")
 
 
@@ -471,7 +530,7 @@ def score(answers: list[dict], cases: list[dict] | None = None) -> int:
 
 def cmd_score(args) -> int:
     cases = get_cases(args.split, args.seed)
-    return score(json.loads(pathlib.Path(args.answers).read_text()), cases=cases)
+    return score(json.loads(pathlib.Path(args.answers).read_text(encoding="utf-8")), cases=cases)
 
 
 def cmd_anthropic(args) -> int:
@@ -496,7 +555,7 @@ def cmd_anthropic(args) -> int:
         use = next((b for b in response.json()["content"] if b["type"] == "tool_use"), {})
         answers.append({"id": c["id"], "tool": use.get("name", ""), "arguments": use.get("input", {})})
     if args.save:
-        pathlib.Path(args.save).write_text(json.dumps(answers, indent=1))
+        pathlib.Path(args.save).write_text(json.dumps(answers, indent=1), encoding="utf-8")
     return score(answers, cases=cases)
 
 
@@ -504,28 +563,29 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_pay = sub.add_parser("payloads")
-    p_pay.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    p_pay.add_argument("--split", choices=SPLITS, default="tuning")
     p_pay.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
     p_pay.set_defaults(fn=cmd_payloads)
 
     p_pr = sub.add_parser("prompt")
-    p_pr.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    p_pr.add_argument("--split", choices=SPLITS, default="tuning")
     p_pr.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
     p_pr.set_defaults(fn=cmd_prompt)
 
     s = sub.add_parser("score")
     s.add_argument("answers")
-    s.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    s.add_argument("--split", choices=SPLITS, default="tuning")
     s.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
     s.set_defaults(fn=cmd_score)
 
     a = sub.add_parser("anthropic")
     a.add_argument("--model", required=True)
     a.add_argument("--save")
-    a.add_argument("--split", choices=("tuning", "heldout"), default="tuning")
+    a.add_argument("--split", choices=SPLITS, default="tuning")
     a.add_argument("--seed", type=int, default=DEFAULT_HELDOUT_SEED)
     a.set_defaults(fn=cmd_anthropic)
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")  # the sheet has a © sign; Windows would write it in its own encoding
     return args.fn(args)
 
 

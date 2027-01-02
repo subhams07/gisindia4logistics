@@ -12,13 +12,15 @@ from __future__ import annotations
 
 from typing import Any, List, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from server.models.insight_vocabulary import (
-    FACILITY_TYPES, NEAREST_FACILITY_GROUPS, PLACE_TYPES, VILLAGE_FACILITIES, metric_registry,
+    DEFAULT_COMPARISON_WEIGHTS, FACILITY_TYPES, NEAREST_FACILITY_GROUPS, PLACE_TYPES, VILLAGE_FACILITIES, metric_registry,
 )
 from server.models.phase1 import DistrictComparisonRequest, LocationReference, VehicleType
-from server.models.schemas import CatchmentMapRequest, CustomHubCandidate, RouteMapRequest
+from server.models.schemas import (
+    FIXED_HUBS_HELP, OWN_SITES_HELP, POOLS_HELP, CatchmentMapRequest, CustomHubCandidate, RouteMapRequest,
+)
 
 TOOL_TITLES = {
     "gis_get_district_scorecard": "District logistics scorecard",
@@ -52,16 +54,25 @@ TOOL_TITLES = {
 _VEHICLE = {"type": "string", "enum": [v.value for v in VehicleType], "description": "Modelled vehicle class (default: MAV_20T)"}
 
 
+MOST_COMPARED = 250         # districts x figures: 50 districts with the 5 default figures give about 21,000 tokens, the most that clients take
+
+
 class CompareDistrictsArgs(DistrictComparisonRequest):
     """gis_compare_districts arguments: the Phase 1 comparison request, unknown keys refused."""
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _fits_one_answer(self) -> "CompareDistrictsArgs":
+        if len(self.districts) * len(self.metrics or DEFAULT_COMPARISON_WEIGHTS) > MOST_COMPARED:
+            raise ValueError(f"districts times metrics may be at most {MOST_COMPARED}: compare fewer districts or name fewer metrics in one call")
+        return self
 
 
 class RouteTollPlazasArgs(BaseModel):
     """gis_route_toll_plazas arguments."""
     model_config = ConfigDict(extra="forbid")
-    origin: LocationReference = Field(..., description="Start: {type: coordinate|district|hub, ...}")
-    destination: LocationReference = Field(..., description="End: {type: coordinate|district|hub, ...}")
+    origin: LocationReference = Field(..., description="Start: {type: coordinate|district|hub|place, ...}")
+    destination: LocationReference = Field(..., description="End: {type: coordinate|district|hub|place, ...}")
     vehicle_type: VehicleType = Field(VehicleType.MAV_20T, description="Modelled vehicle class")
     buffer_m: float = Field(200.0, ge=25, le=500, allow_inf_nan=False,
                             description="Distance from the route within which a toll plaza counts (metres)")
@@ -71,9 +82,9 @@ class DistanceMatrixArgs(BaseModel):
     """gis_distance_matrix arguments."""
     model_config = ConfigDict(extra="forbid")
     origins: List[LocationReference] = Field(..., min_length=1, max_length=10,
-                                             description="1-10 locations ({type: coordinate|district|hub, ...})")
+                                             description="1-10 locations ({type: coordinate|district|hub|place, ...})")
     destinations: List[LocationReference] = Field(..., min_length=1, max_length=10,
-                                                  description="1-10 locations ({type: coordinate|district|hub, ...})")
+                                                  description="1-10 locations ({type: coordinate|district|hub|place, ...})")
     vehicle_type: VehicleType = Field(VehicleType.MAV_20T, description="Modelled vehicle class")
 
 
@@ -82,14 +93,8 @@ class OptimizeHubLocationsArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     num_hubs: int = Field(3, ge=1, le=10, description="Number of hubs to select (1-10)")
     candidate_pools: list[Literal["mmlps", "icds", "ports", "industrial_estates", "industrial_nodes"]] | None = Field(
-        None,
-        min_length=1,
-        description="Candidate facility pools (default: ['mmlps', 'icds'])",
-    )
-    custom_candidates: list[CustomHubCandidate] | None = Field(
-        None,
-        description="Optional additional custom candidate coordinates ({name, latitude, longitude, state?})",
-    )
+        None, description=POOLS_HELP)
+    custom_candidates: list[CustomHubCandidate] | None = Field(None, description=OWN_SITES_HELP)
     objective: Literal["p_median", "max_coverage"] = Field(
         "p_median",
         description="'p_median' (minimize weighted drive hours, default) or 'max_coverage' (maximize demand within target_hours)",
@@ -101,7 +106,7 @@ class OptimizeHubLocationsArgs(BaseModel):
     )
     demand_states: list[str] | None = Field(None, description="Restrict demand districts to these states/UTs")
     candidate_states: list[str] | None = Field(None, description="Restrict candidate hubs to these states/UTs")
-    fixed_hubs: list[str] | None = Field(None, description="Candidate hub names locked into the solution")
+    fixed_hubs: list[str] | None = Field(None, description=FIXED_HUBS_HELP)
 
 
 class RouteMapArgs(RouteMapRequest):
@@ -189,7 +194,7 @@ def insight_tools() -> list[dict[str, Any]]:
         {
             "name": "gis_list_facilities",
             "description": "List facilities of one type (ports, ICDs, land-border ICPs, air cargo airports, MMLPs, "
-                           "inland waterway terminals, FCI depots, industrial nodes, PM MITRA parks, cold storage, "
+                           "inland waterway terminals, FCI depots, industrial nodes, industrial estates, PM MITRA parks, cold storage, "
                            "e-NAM mandis, Gati Shakti cargo terminals, railway stations, toll plazas), filtered by "
                            "state, text (name, code, town) or category (for toll plazas, the NH number). Returns "
                            "codes, coordinates with their precision, operator and source.",
@@ -206,8 +211,8 @@ def insight_tools() -> list[dict[str, Any]]:
         },
         {
             "name": "gis_get_state_profile",
-            "description": "Summary of a state or UT: population, districts, facilities by type, "
-                           "population-weighted village access, and its best- and worst-connected districts.",
+            "description": "Summary of a state or UT: population, districts, facilities by type, village access "
+                           "(mean distances weighted by residents, shares of villages), and its best- and worst-connected districts.",
             "inputSchema": {"type": "object", "properties": {
                 "state": _text("State or UT, e.g. 'Odisha', 'Jammu and Kashmir'", nullable=False),
             }, "required": ["state"]},
@@ -249,13 +254,13 @@ def insight_tools() -> list[dict[str, Any]]:
         {
             "name": "gis_get_facility_catchment",
             "description": "Districts, and their population, within a drive time of a commercial port (from the "
-                           "Stage 4 port matrix) or of an MMLP (from its 4, 8, 12 or 24 hour isochrone).",
+                           "Stage 4 port matrix) or of an MMLP (from its 4, 8 or 12 hour isochrone).",
             "inputSchema": {"type": "object", "properties": {
                 "facility": _text("One of the 22 commercial ports (name, alias or UN/LOCODE, e.g. 'JNPT', 'Mundra', 'INIXY') "
                                   "or an MMLP name",
                                   nullable=False),
                 "max_hours": {"type": "number", "exclusiveMinimum": 0, "maximum": 48,
-                              "description": "Drive time in hours (MMLPs: 4, 8, 12 or 24)"},
+                              "description": "Drive time in hours (MMLPs: 4, 8 or 12)"},
                 "facility_type": {"type": "string", "enum": ["port", "mmlp"],
                                   "description": "'port' (one of the 22 commercial ports, default) or 'mmlp'"},
                 "limit": _int(1, 200, 50, "Districts to list (totals cover all)"),
@@ -280,7 +285,8 @@ def insight_tools() -> list[dict[str, Any]]:
             "name": "gis_route_toll_plazas",
             "description": "Highway route between two locations plus the OpenStreetMap toll plazas within "
                            "buffer_m of it, in order along the route, each priced at the modelled vehicle-class "
-                           "rate (not NHAI tariffs). " + LOCATION_HELP,
+                           "rate (not NHAI tariffs). A list, not a picture: gis_plot_route_map draws the route with its "
+                           "plazas. " + LOCATION_HELP,
             "inputSchema": RouteTollPlazasArgs.model_json_schema(),
         },
         {
@@ -311,10 +317,11 @@ def insight_tools() -> list[dict[str, Any]]:
         },
         {
             "name": "gis_optimize_hub_locations",
-            "description": "Select 1 to 10 optimal warehouse or distribution-centre hub locations across India's "
+            "description": "Select 1 to 10 well-placed warehouse or distribution-centre hub locations across India's "
                            "National Highway network using deterministic greedy initialization and Teitz-Bart "
-                           "1-swap local search. Choose candidate_pools ('mmlps', 'icds', 'ports', "
-                           "'industrial_estates', 'industrial_nodes') and/or custom_candidates, objective "
+                           "1-swap local search: a good set, not a proven best one. Choose candidate_pools ('mmlps', 'icds', 'ports', "
+                           "'industrial_estates', 'industrial_nodes') and/or custom_candidates (your own sites; given "
+                           "alone, only they are compared), objective "
                            "('p_median' or 'max_coverage'), weight_by ('pop_2026_projected', 'pop_2011', "
                            "'uniform'), optional state filters, and fixed_hubs. Returns selected hubs, "
                            "network summary metrics, and marginal gain curve (compact: omits per-district rows; "
@@ -333,7 +340,7 @@ def insight_tools() -> list[dict[str, Any]]:
             "name": "gis_plot_catchment_map",
             "description": "Render a static PNG catchment map on Survey of India indicative boundaries: either "
                            "mode='isochrone' (nested 4/8/12/24 h drive-time bands for any of the 22 commercial "
-                           "ports or 20 MMLPs, areas in ESRI:102028) or mode='hinterland' (live Huff gravity "
+                           "ports or 4/8/12 h for 20 MMLPs, areas in ESRI:102028) or mode='hinterland' (live Huff gravity "
                            "port-catchment & contestability map for 22 commercial or 12 major ports, optionally "
                            "zoomed to a state). Returns summary metadata and an inline PNG image (<1 MB).",
             "inputSchema": CatchmentMapArgs.model_json_schema(),
@@ -348,13 +355,12 @@ def _optimize_schema() -> dict[str, Any]:
             {
                 "type": "array",
                 "items": {"type": "string", "enum": ["mmlps", "icds", "ports", "industrial_estates", "industrial_nodes"]},
-                "minItems": 1,
                 "uniqueItems": True,
             },
             {"type": "null"},
         ],
         "default": None,
-        "description": "Candidate facility pools (default: ['mmlps', 'icds'])",
+        "description": POOLS_HELP,
     }
     schema["properties"]["objective"] = {
         "type": "string",

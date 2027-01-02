@@ -5,7 +5,8 @@ Static cartographic PNG renderers for GISIndia4Logistics:
 1. render_route_map         — Highway route with optional DFC & OSM toll plaza overlays + India inset
 2. render_isochrone_map     — Drive-time isochrone bands for all 22 commercial ports & 20 MMLPs
 3. render_port_catchment_map — District-level Huff gravity port catchment & contestability map
-4. render_hub_network_map   — Optimal hub-network assignment map with spider lines & 2026 pop share
+4. render_hub_network_map   — Hub-network assignment map with spider lines & 2026 pop share
+5. render_study_map         — Places of a planning study by outcome, with the links between them
 
 All outlines use Survey of India official political boundaries (india_states_lgd /
 india_districts_lgd), labelled indicative. Display uses EPSG:7755; areas are measured
@@ -15,8 +16,13 @@ Thread-safe: shares plot_villages.RENDER_LOCK and never imports matplotlib.pyplo
 from __future__ import annotations
 
 from collections import Counter
-import inspect
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+import functools
+import hashlib
 import io
+import json
 import math
 from pathlib import Path
 import re
@@ -25,6 +31,7 @@ from typing import Any
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+from matplotlib import font_manager, rc_context
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 from PIL import Image
@@ -32,8 +39,10 @@ from pyproj import Geod, Transformer
 from shapely.geometry import LineString, Point, box
 
 from scripts.analyze import producer_io
-from scripts.analyze.plot_villages import RENDER_LOCK, map_figure, safe_filename_component
-from scripts.clean.standardize import DATA_DIR, canonical_port_label, clean_state_name
+from scripts.analyze.plot_villages import RENDER_LOCK, map_figure, safe_filename_component, write_whole
+from scripts.clean.name_words import named_by, words
+from scripts.clean.port_names import port_label
+from scripts.clean.standardize import DATA_DIR, clean_state_name
 
 # --------------------------------------------------------------------------- #
 # Koraput x Ganjam palette & shared cartographic constants
@@ -183,7 +192,8 @@ def _geodesic_km(lon1, lat1, lon2, lat2) -> np.ndarray:
 
 
 def _add_footer(fig, lines: tuple[str, ...]) -> None:
-    """Stamp Survey of India indicative-boundary disclaimer and attribution lines."""
+    """Stamp the indicative-boundary note, the attribution and the date the map was drawn."""
+    lines = (*lines[:-1], f"{lines[-1]} Drawn {date.today():%d %B %Y}.")
     for i, line in enumerate(lines):
         fig.text(
             0.015,
@@ -202,13 +212,52 @@ def _save_under_limit(
     facecolor: str = SURFACE,
     initial_dpi: int = 160,
 ) -> int:
-    """Save a matplotlib Figure as PNG guaranteed to be <= ``max_bytes`` and clear it.
+    """Save a matplotlib Figure as PNG guaranteed to be <= ``max_bytes`` and clear it."""
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    data = _png_under_limit(fig, max_bytes, facecolor=facecolor, initial_dpi=initial_dpi)
+    write_whole(output_path, data)
+    return len(data)
+
+
+def _own_name(stem: str, settings: Any) -> str:
+    """A file name for these settings alone, so that a what-if map does not overwrite the one it is compared with."""
+    mark = hashlib.sha256(json.dumps(settings, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:8]
+    return f"{stem}_{mark}.png"
+
+
+def _slug(name: str) -> str:
+    """What a place gives to the name of a file. A name without any Latin letter gives nothing."""
+    try:
+        return safe_filename_component(name)[:28]
+    except ValueError:
+        return "place"
+
+
+@functools.lru_cache(maxsize=1)
+def _letters() -> frozenset[int]:
+    """The characters that the font of the maps has, in its normal and its bold cut."""
+    cuts = [font_manager.get_font(font_manager.findfont(font_manager.FontProperties(weight=w))).get_charmap() for w in ("normal", "bold")]
+    return frozenset(cuts[0]) & frozenset(cuts[1])
+
+
+def _legible(name: str, otherwise: str, longest: int = 80) -> str:
+    """Somebody's own name as a map can show it: on one line, cut if it is endless, and ``otherwise`` when the font lacks a letter of it.
+
+    Names in Devanagari and other scripts would come out as a row of empty boxes.
+    """
+    name = " ".join(str(name).split())
+    if not name or not _letters().issuperset(map(ord, name)):
+        return otherwise
+    return name if len(name) <= longest else name[:longest - 1].rstrip() + "…"
+
+
+def _png_under_limit(fig, max_bytes: int = MAX_PNG_BYTES, *, facecolor: str = SURFACE, initial_dpi: int = 160) -> bytes:
+    """The figure as PNG bytes; the figure is cleared.
 
     Steps DPI down gently if needed; falls back to PIL resize + palette quantization
     so every emitted map stays safely under the 1 MB client limit while remaining crisp.
     """
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         dpi = initial_dpi
         data = b""
@@ -240,17 +289,23 @@ def _save_under_limit(
             raise RuntimeError("Rendered output is not a valid PNG")
         if len(data) > max_bytes:
             raise RuntimeError(f"Unable to compress PNG below {max_bytes:,} bytes (got {len(data):,})")
-
-        output_path.write_bytes(data)
-        return len(data)
+        return data
     finally:
         fig.clear()
+
+
+# The frame for all of India in DISPLAY_CRS: 68.09 to 97.42 E and 6.75 to 37.08 N, with 60 km around it.
+INDIA_VIEW = (2_758_000.0, 2_117_000.0, 5_739_000.0, 5_505_000.0)
 
 
 def _viewport_display_bounds(
     minx: float, miny: float, maxx: float, maxy: float, pad_fraction: float = 0.16, min_pad_deg: float = 0.65
 ) -> tuple[float, float, float, float]:
-    """Compute padded viewport bounds in EPSG:7755 from a WGS84 bounding box."""
+    """Compute padded viewport bounds in EPSG:7755 from a WGS84 bounding box.
+
+    A frame with more than 60% of India's width or height becomes ``INDIA_VIEW``: such a map reads as a map of India, and
+    must not leave out the north of Ladakh or the north-east.
+    """
     dx = max(maxx - minx, 0.2)
     dy = max(maxy - miny, 0.2)
     pad_x = max(min_pad_deg, dx * pad_fraction)
@@ -258,7 +313,16 @@ def _viewport_display_bounds(
     b_wgs = box(minx - pad_x, miny - pad_y, maxx + pad_x, maxy + pad_y)
     corners = list(b_wgs.exterior.coords)
     xs, ys = _TO_DISPLAY.transform([c[0] for c in corners], [c[1] for c in corners])
-    return (float(min(xs)), float(min(ys)), float(max(xs)), float(max(ys)))
+    x0, y0, x1, y1 = float(min(xs)), float(min(ys)), float(max(xs)), float(max(ys))
+    west, south, east, north = INDIA_VIEW
+    if max((x1 - x0) / (east - west), (y1 - y0) / (north - south)) > 0.6:
+        return INDIA_VIEW
+    return x0, y0, x1, y1
+
+
+def _legend_corner(view: tuple[float, float, float, float], otherwise: str) -> str:
+    """In a map of India only the upper right corner has neither land nor islands that a legend would hide."""
+    return "upper right" if view == INDIA_VIEW else otherwise
 
 
 def _short_port_name(full_name: str) -> str:
@@ -392,7 +456,7 @@ def render_route_map(
     miny = min(miny, orig.latitude, dest.latitude)
     maxx = max(maxx, orig.longitude, dest.longitude)
     maxy = max(maxy, orig.latitude, dest.latitude)
-    vx0, vy0, vx1, vy1 = _viewport_display_bounds(minx, miny, maxx, maxy, pad_fraction=0.25, min_pad_deg=0.75)
+    vx0, vy0, vx1, vy1 = view = _viewport_display_bounds(minx, miny, maxx, maxy, pad_fraction=0.25, min_pad_deg=0.75)
 
     route_gdf_disp = gpd.GeoDataFrame(geometry=[route_line_wgs], crs=4326).to_crs(DISPLAY_CRS)
     pts_disp = gpd.GeoDataFrame(
@@ -410,13 +474,13 @@ def render_route_map(
 
     output_dir = Path(output_dir)
     if output_path is None:
-        slug_o = safe_filename_component(orig.canonical_name)[:28]
-        slug_d = safe_filename_component(dest.canonical_name)[:28]
-        output_path = output_dir / f"route_{slug_o}_to_{slug_d}.png"
+        output_path = output_dir / _own_name(f"route_{_slug(orig.canonical_name)}_to_{_slug(dest.canonical_name)}", [
+            orig.canonical_name, orig.latitude, orig.longitude, dest.canonical_name, dest.latitude, dest.longitude, include_tolls, include_dfc])
     else:
         output_path = Path(output_path)
+    name_o, name_d = (_legible(p.canonical_name, f"{p.latitude:.4f}, {p.longitude:.4f}") for p in (orig, dest))
 
-    with RENDER_LOCK:
+    with RENDER_LOCK, rc_context({"text.parse_math": False}):       # a $ in somebody's own label is not a formula
         fig, ax = map_figure(figsize=(9.5, 8.2), dpi=160)
         fig.patch.set_facecolor(SURFACE)
         ax.set_facecolor(MAP_WATER)
@@ -480,16 +544,16 @@ def render_route_map(
         ax.scatter([d_pt.x], [d_pt.y], s=145, marker="D", facecolor=CLAY, edgecolor=SURFACE, linewidth=1.6, zorder=6.0)
         legend_handles.extend([
             Line2D([0], [0], marker="o", color="none", markerfacecolor=MOSS, markeredgecolor=SURFACE,
-                   markersize=8.5, label=f"Origin: {_short_port_name(orig.canonical_name) if orig.canonical_name in SHORT_PORT_LABELS else orig.canonical_name}"),
+                   markersize=8.5, label=f"Origin: {SHORT_PORT_LABELS.get(name_o, name_o)}"),
             Line2D([0], [0], marker="D", color="none", markerfacecolor=CLAY, markeredgecolor=SURFACE,
-                   markersize=8.0, label=f"Dest: {_short_port_name(dest.canonical_name) if dest.canonical_name in SHORT_PORT_LABELS else dest.canonical_name}"),
+                   markersize=8.0, label=f"Dest: {SHORT_PORT_LABELS.get(name_d, name_d)}"),
         ])
 
         span_x = max(vx1 - vx0, 1.0)
         span_y = max(vy1 - vy0, 1.0)
         for pt, label_text, color in (
-            (o_pt, orig.canonical_name, MOSS),
-            (d_pt, dest.canonical_name, CLAY),
+            (o_pt, name_o, MOSS),
+            (d_pt, name_d, CLAY),
         ):
             dx = 0.024 * span_x if pt.x <= (vx0 + vx1) / 2 else -0.024 * span_x
             ha = "left" if dx > 0 else "right"
@@ -497,7 +561,7 @@ def render_route_map(
             ax.text(
                 pt.x + dx,
                 pt.y + dy,
-                _short_port_name(label_text) if label_text in SHORT_PORT_LABELS else label_text,
+                SHORT_PORT_LABELS.get(label_text, label_text),
                 fontsize=8.5,
                 fontweight="bold",
                 color=color,
@@ -525,7 +589,7 @@ def render_route_map(
             toll_note += " · no DFC in viewport"
 
         fig.suptitle(
-            f"{orig.canonical_name} → {dest.canonical_name}",
+            f"{name_o} → {name_d}",
             y=0.962,
             fontsize=12.5,
             fontweight="bold",
@@ -541,7 +605,7 @@ def render_route_map(
         )
         ax.legend(
             handles=legend_handles,
-            loc="lower left",
+            loc=_legend_corner(view, "lower left"),
             fontsize=7.3,
             frameon=True,
             facecolor=SURFACE,
@@ -549,21 +613,22 @@ def render_route_map(
             framealpha=0.94,
         )
 
-        # Survey of India full-India location inset (bottom-right)
-        inset = fig.add_axes([0.74, 0.11, 0.18, 0.24])
-        inset.set_facecolor(MAP_WATER)
-        states_disp.plot(ax=inset, facecolor=STATE_FILL, edgecolor=STATE_EDGE, linewidth=0.25)
-        route_gdf_disp.plot(ax=inset, color=CLAY, linewidth=1.6, zorder=4)
-        rect = Rectangle((vx0, vy0), vx1 - vx0, vy1 - vy0, fill=False, edgecolor=TEAL, linewidth=1.0, zorder=5)
-        inset.add_patch(rect)
-        inset.set_xticks([])
-        inset.set_yticks([])
-        inset.set_xlabel("")
-        inset.set_ylabel("")
-        inset.set_title("India context", fontsize=6.4, color=MUTED, pad=2)
-        for spine in inset.spines.values():
-            spine.set_edgecolor(BORDER)
-            spine.set_linewidth(0.6)
+        # Survey of India full-India location inset (bottom-right), unless the map shows India itself
+        if view != INDIA_VIEW:
+            inset = fig.add_axes([0.74, 0.11, 0.18, 0.24])
+            inset.set_facecolor(MAP_WATER)
+            states_disp.plot(ax=inset, facecolor=STATE_FILL, edgecolor=STATE_EDGE, linewidth=0.25)
+            route_gdf_disp.plot(ax=inset, color=CLAY, linewidth=1.6, zorder=4)
+            rect = Rectangle((vx0, vy0), vx1 - vx0, vy1 - vy0, fill=False, edgecolor=TEAL, linewidth=1.0, zorder=5)
+            inset.add_patch(rect)
+            inset.set_xticks([])
+            inset.set_yticks([])
+            inset.set_xlabel("")
+            inset.set_ylabel("")
+            inset.set_title("India context", fontsize=6.4, color=MUTED, pad=2)
+            for spine in inset.spines.values():
+                spine.set_edgecolor(BORDER)
+                spine.set_linewidth(0.6)
 
         footer = (SOI_FOOTER, OSM_FOOTER)
         if route_quality_caveat:
@@ -614,31 +679,35 @@ def _load_isochrone_catalog(data_dir: Path, hub_kind: str) -> pd.DataFrame:
     return combined
 
 
-def _resolve_isochrone_hub(gdf: gpd.GeoDataFrame, hub_name: str) -> tuple[str, str, gpd.GeoDataFrame]:
-    """Resolve a hub flexibly by code, UN/LOCODE, alias, exact name, city, or substring."""
+def _resolve_isochrone_hub(gdf: gpd.GeoDataFrame, hub_name: str, data_dir: Path) -> tuple[str, str, gpd.GeoDataFrame]:
+    """Resolve a hub by code, UN/LOCODE, alias, exact name or its city. Part of a name only gives candidates."""
     if not isinstance(hub_name, str) or not hub_name.strip():
         raise ValueError("hub_name must be a non-empty string")
     raw = hub_name.strip()
-    aliased = canonical_port_label(raw)
+    aliased = port_label(raw, data_dir)
     query_keys = {_norm_key(raw), _norm_key(aliased)}
     query_keys.discard("")
 
     meta_cols = [c for c in ("_hub_kind", "hub_code", "unlocode", "name", "hub_name", "city", "state") if c in gdf.columns]
     hubs = gdf[meta_cols].drop_duplicates(subset=["_hub_kind", "name"]).reset_index(drop=True)
 
-    def _matches_exact(row) -> bool:
-        for col in ("hub_code", "unlocode", "name", "hub_name"):
-            if col in row and pd.notna(row[col]) and _norm_key(row[col]) in query_keys:
-                return True
-        return False
+    def _matches_exact(row, keys) -> bool:
+        return any(col in row and pd.notna(row[col]) and _norm_key(row[col]) in keys for col in ("hub_code", "unlocode", "name", "hub_name"))
 
-    exact_hits = hubs[hubs.apply(_matches_exact, axis=1)]
+    exact_hits = hubs[hubs.apply(_matches_exact, axis=1, keys={_norm_key(raw)} - {""})]
+    if exact_hits.empty:
+        # A town can have a port and a logistics park: "Kolkata", "Surat". Neither is the obvious one.
+        wanted = words(raw)
+        exact_hits = hubs[hubs.apply(_matches_exact, axis=1, keys=query_keys)]
+        in_town = hubs.apply(lambda row: bool(wanted) and (wanted <= words(row["name"]) or wanted <= words(row.get("city"))), axis=1)
+        meant = hubs[in_town | hubs.index.isin(exact_hits.index)]
+        if meant["_hub_kind"].nunique() > 1:
+            raise ValueError(f"Ambiguous hub. Specify hub_kind or the full name: {_candidates(meant)}")
     if len(exact_hits) == 1:
         hit = exact_hits.iloc[0]
         return str(hit["name"]), str(hit["_hub_kind"]), gdf[(gdf["name"] == hit["name"]) & (gdf["_hub_kind"] == hit["_hub_kind"])].copy()
     if len(exact_hits) > 1:
-        cands = ", ".join(f"{r['name']} [{r['_hub_kind']}]" for _, r in exact_hits.iterrows())
-        raise ValueError(f"Ambiguous hub '{raw}'. Candidates: {cands}")
+        raise ValueError(f"Ambiguous hub. Candidates: {_candidates(exact_hits)}")
 
     # City exact match
     if "city" in hubs.columns:
@@ -647,10 +716,17 @@ def _resolve_isochrone_hub(gdf: gpd.GeoDataFrame, hub_name: str) -> tuple[str, s
             hit = city_hits.iloc[0]
             return str(hit["name"]), str(hit["_hub_kind"]), gdf[(gdf["name"] == hit["name"]) & (gdf["_hub_kind"] == hit["_hub_kind"])].copy()
         if len(city_hits) > 1:
-            cands = ", ".join(f"{r['name']} [{r['_hub_kind']}]" for _, r in city_hits.iterrows())
-            raise ValueError(f"Ambiguous hub '{raw}'. Specify hub_kind or full name: {cands}")
+            raise ValueError(f"Ambiguous hub. Specify hub_kind or the full name: {_candidates(city_hits)}")
 
-    # Substring match across name, hub_name, city
+    # Whole words of one hub's official name identify it ("Nagpur logistics park" for "MMLP Nagpur (Sindi)").
+    named = hubs.iloc[named_by(raw, hubs["name"]) or named_by(aliased, hubs["name"])]
+    if len(named) == 1:
+        hit = named.iloc[0]
+        return str(hit["name"]), str(hit["_hub_kind"]), gdf[(gdf["name"] == hit["name"]) & (gdf["_hub_kind"] == hit["_hub_kind"])].copy()
+    if len(named) > 1:
+        raise ValueError(f"Ambiguous hub. Use one of these full names or codes: {_candidates(named.head(12))}")
+
+    # Part of a word can belong to another place, so it is a suggestion and never the answer.
     def _matches_sub(row) -> bool:
         for qk in query_keys:
             for col in ("name", "hub_name", "city"):
@@ -659,15 +735,13 @@ def _resolve_isochrone_hub(gdf: gpd.GeoDataFrame, hub_name: str) -> tuple[str, s
         return False
 
     sub_hits = hubs[hubs.apply(_matches_sub, axis=1)]
-    if len(sub_hits) == 1:
-        hit = sub_hits.iloc[0]
-        return str(hit["name"]), str(hit["_hub_kind"]), gdf[(gdf["name"] == hit["name"]) & (gdf["_hub_kind"] == hit["_hub_kind"])].copy()
-    if len(sub_hits) > 1:
-        cands = ", ".join(f"{r['name']} [{r['_hub_kind']}]" for _, r in sub_hits.iterrows())
-        raise ValueError(f"Ambiguous hub '{raw}'. Specify hub_kind or full name: {cands}")
+    if len(sub_hits):
+        raise ValueError(f"Hub not found under that name. Use one of these full names or codes: {_candidates(sub_hits.head(12))}")
+    raise ValueError(f"Hub not found. Drive-time bands exist for: {_candidates(hubs)}")
 
-    sample = ", ".join(hubs["name"].head(12).tolist())
-    raise ValueError(f"Hub '{raw}' not found in isochrone layers. Example candidates: {sample}")
+
+def _candidates(hubs: pd.DataFrame) -> str:
+    return ", ".join(f"{row['name']} [{row['_hub_kind']}]" for _, row in hubs.iterrows())
 
 
 def render_isochrone_map(
@@ -684,7 +758,7 @@ def render_isochrone_map(
 
     data_dir = _data_dir(store)
     catalog = _load_isochrone_catalog(data_dir, hub_kind)
-    canonical_name, resolved_kind, bands_wgs = _resolve_isochrone_hub(catalog, hub_name)
+    canonical_name, resolved_kind, bands_wgs = _resolve_isochrone_hub(catalog, hub_name, data_dir)
     bands_wgs = bands_wgs.dropna(subset=["geometry"]).copy()
     if bands_wgs.empty:
         raise ValueError(f"No valid isochrone geometries found for '{canonical_name}'")
@@ -712,7 +786,7 @@ def render_isochrone_map(
     minx, miny, maxx, maxy = bands_plot_order.total_bounds
     minx, miny = min(minx, hub_lon), min(miny, hub_lat)
     maxx, maxy = max(maxx, hub_lon), max(maxy, hub_lat)
-    vx0, vy0, vx1, vy1 = _viewport_display_bounds(minx, miny, maxx, maxy, pad_fraction=0.14, min_pad_deg=0.7)
+    vx0, vy0, vx1, vy1 = view = _viewport_display_bounds(minx, miny, maxx, maxy, pad_fraction=0.14, min_pad_deg=0.7)
 
     output_dir = Path(output_dir)
     if output_path is None:
@@ -819,7 +893,7 @@ def render_isochrone_map(
             handles=legend_handles,
             title="Reachable catchment area",
             title_fontsize=7.8,
-            loc="lower left",
+            loc=_legend_corner(view, "lower left"),
             fontsize=7.4,
             frameon=True,
             facecolor=SURFACE,
@@ -855,106 +929,21 @@ def _compute_port_catchments(
     beta: float,
     custom_port_capacities: dict[str, float] | None,
 ) -> tuple[pd.DataFrame, str]:
-    """Compute per-district Huff port catchments, compatible before & after models-core merges."""
+    """The published gravity model with the caller's settings, and a label for the ports it covers."""
     from scripts.analyze import port_hinterland_model as phm
 
-    sig = inspect.signature(phm.build_port_hinterland)
-
-    def _resolve_overrides(name_to_col: dict[str, str], valid_cols: set[str]) -> dict[str, float] | None:
-        if custom_port_capacities is None:
-            return None
+    ports = phm.port_matrix_for_scope(scope)
+    overrides = None
+    if custom_port_capacities is not None:
         if not isinstance(custom_port_capacities, dict):
-            raise ValueError("custom_port_capacities must be a mapping")
-        out: dict[str, float] = {}
-        for k, v in custom_port_capacities.items():
-            if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(float(v)) or float(v) <= 0:
-                raise ValueError(f"Invalid capacity for '{k}': expected finite positive number")
-            if k in valid_cols:
-                out[k] = float(v)
-            else:
-                canon = canonical_port_label(k)
-                col = name_to_col.get(canon)
-                if col is None:
-                    # Try normalized match
-                    kn = _norm_key(canon)
-                    matches = [c for nm, c in name_to_col.items() if _norm_key(nm) == kn]
-                    if len(matches) != 1:
-                        raise ValueError(f"Unknown port capacity key: '{k}'")
-                    col = matches[0]
-                out[col] = float(v)
-        return out
-
-    # Path 1: post-merge models-core where build_port_hinterland accepts scope directly
-    if "scope" in sig.parameters:
-        comm_map = getattr(phm, "COMMERCIAL_PORT_MATRIX_DATA", None)
-        if scope == "commercial" and comm_map is not None:
-            name_to_col = {name: col for col, (name, _) in comm_map.items()}
-            valid_cols = set(comm_map)
-        elif scope == "commercial":
-            name_to_col = {name: col for col, name in phm.ALL_COMMERCIAL_PORT_COLUMNS.items()}
-            valid_cols = set(phm.ALL_COMMERCIAL_PORT_COLUMNS)
-        else:
-            name_to_col = {name: col for col, (name, _) in phm.PORT_MATRIX_DATA.items()}
-            valid_cols = set(phm.PORT_MATRIX_DATA)
-        overrides = _resolve_overrides(name_to_col, valid_cols)
-        df = phm.build_port_hinterland(matrix_df, pop_df, port_data=overrides, alpha=alpha, beta=beta, scope=scope)
-        note = "22 commercial ports" if scope == "commercial" else "12 IPA major ports"
-        return df, note
-
-    # Path 2: commercial scope with COMMERCIAL_PORT_MATRIX_DATA or NON_MAJOR_PORT_DATA exposed
-    if scope == "commercial":
-        comm_data = getattr(phm, "COMMERCIAL_PORT_MATRIX_DATA", None)
-        if comm_data is None:
-            non_major = getattr(phm, "NON_MAJOR_PORT_DATA", None)
-            if non_major is not None:
-                comm_data = {**phm.PORT_MATRIX_DATA, **non_major}
-        if comm_data is not None:
-            name_to_col = {name: col for col, (name, _) in comm_data.items()}
-            overrides = _resolve_overrides(name_to_col, set(comm_data))
-            caps = {col: cap for col, (_, cap) in comm_data.items()}
-            if overrides:
-                caps.update(overrides)
-            powers = {col: cap ** alpha for col, cap in caps.items()}
-            rows = []
-            for row in matrix_df.to_dict("records"):
-                utilities: dict[str, float] = {}
-                for col, (pname, _) in comm_data.items():
-                    if col not in row:
-                        continue
-                    hrs = row[col]
-                    if hrs is None or pd.isna(hrs) or float(hrs) <= 0:
-                        continue
-                    utilities[pname] = powers[col] / ((float(hrs) / 5.0) ** beta)
-                island = producer_io.is_island_state(row["state"])
-                out = {
-                    "state": row["state"],
-                    "district": row["district"],
-                    "district_code": row["district_code"],
-                    "is_island": island,
-                    "primary_port": "N/A (Island)" if island else "N/A",
-                    "primary_port_probability": np.nan,
-                    "contestability_index": np.nan,
-                }
-                if utilities and not island:
-                    total = sum(utilities.values())
-                    ranked = sorted(((k, v / total) for k, v in utilities.items()), key=lambda x: x[1], reverse=True)
-                    p1, prob1 = ranked[0]
-                    p2, prob2 = ranked[1] if len(ranked) > 1 else ("None", 0.0)
-                    out.update(
-                        primary_port=p1,
-                        primary_port_probability=round(prob1 * 100.0, 1),
-                        contestability_index=round(1.0 - (prob1 - prob2), 3),
-                    )
-                rows.append(out)
-            return pd.DataFrame(rows), f"{len(comm_data)} commercial ports"
-
-    # Path 3: major scope OR pre-merge fallback to 12 IPA major ports
-    name_to_col = {name: col for col, (name, _) in phm.PORT_MATRIX_DATA.items()}
-    overrides = _resolve_overrides(name_to_col, set(phm.PORT_MATRIX_DATA))
-    df = phm.build_port_hinterland(matrix_df, pop_df, port_data=overrides, alpha=alpha, beta=beta)
-    if scope == "commercial":
-        return df, "12 IPA major ports (commercial capacities not yet loaded)"
-    return df, "12 IPA major ports"
+            raise ValueError("custom_port_capacities must be a mapping of port to capacity")
+        columns = {name: column for column, (name, _) in ports.items()}
+        named = phm.canonical_port_capacities(custom_port_capacities)
+        if set(named) - set(columns):
+            raise ValueError(f"Unknown port capacity key: use the names, aliases or UN/LOCODEs of the {len(ports)} ports in scope")
+        overrides = {columns[name]: capacity for name, capacity in named.items()}
+    frame = phm.build_port_hinterland(matrix_df, pop_df, overrides, alpha, beta, scope=scope)
+    return frame, f"{len(ports)} {'commercial' if scope == 'commercial' else 'major'} ports"
 
 
 def render_port_catchment_map(
@@ -980,7 +969,7 @@ def render_port_catchment_map(
     if state is not None and str(state).strip():
         canon_state = clean_state_name(str(state).strip())
         if canon_state is None:
-            raise ValueError(f"Unknown state or UT: '{state}'")
+            raise ValueError("Unknown state or UT. Use the name of an Indian state or union territory.")
 
     data_dir = _data_dir(store)
     matrix_df = getattr(store, "port_matrix_df", None)
@@ -1061,12 +1050,14 @@ def render_port_catchment_map(
     output_dir = Path(output_dir)
     if output_path is None:
         scope_slug = safe_filename_component(canon_state or "india")
-        output_path = output_dir / f"{scope_slug}_port_catchment_{scope}.png"
+        stem = f"{scope_slug}_port_catchment_{scope}"
+        published = (alpha, beta) == (0.85, 1.65) and not custom_port_capacities
+        output_path = output_dir / (f"{stem}.png" if published else _own_name(stem, [alpha, beta, custom_port_capacities]))
     else:
         output_path = Path(output_path)
 
     minx, miny, maxx, maxy = districts.total_bounds
-    vx0, vy0, vx1, vy1 = _viewport_display_bounds(
+    vx0, vy0, vx1, vy1 = view = _viewport_display_bounds(
         minx, miny, maxx, maxy,
         pad_fraction=0.06 if canon_state is None else 0.14,
         min_pad_deg=0.4 if canon_state else 0.8,
@@ -1141,7 +1132,7 @@ def render_port_catchment_map(
         if (~valid_mask).any():
             handles.append(Patch(facecolor=NODATA, edgecolor="#8a7f72", hatch="////", label="Island / No data"))
 
-        # Compact contestability opacity key (lower right, over Bay of Bengal)
+        # Compact contestability opacity key
         intensity_handles = [
             Patch(facecolor=TEAL, alpha=0.92, edgecolor=BORDER, lw=0.4, label="Captive (≥75% share)"),
             Patch(facecolor=TEAL, alpha=0.72, edgecolor=BORDER, lw=0.4, label="Dominant (50–75%)"),
@@ -1151,7 +1142,7 @@ def render_port_catchment_map(
             handles=intensity_handles,
             title="Share intensity",
             title_fontsize=7.2,
-            loc="lower right",
+            loc=_legend_corner(view, "lower right"),
             fontsize=6.6,
             frameon=True,
             facecolor=SURFACE,
@@ -1357,12 +1348,12 @@ def render_hub_network_map(
         h["_x"], h["_y"] = float(hx), float(hy)
 
     output_dir = Path(output_dir)
-    output_path = Path(output_path) if output_path else output_dir / f"hub_network_{len(hubs)}_hubs.png"
+    output_path = Path(output_path) if output_path else output_dir / _own_name(f"hub_network_{len(hubs)}_hubs", optimization_result)
 
     minx, miny, maxx, maxy = districts.total_bounds
-    vx0, vy0, vx1, vy1 = _viewport_display_bounds(minx, miny, maxx, maxy, pad_fraction=0.05, min_pad_deg=0.6)
+    vx0, vy0, vx1, vy1 = view = _viewport_display_bounds(minx, miny, maxx, maxy, pad_fraction=0.05, min_pad_deg=0.6)
 
-    with RENDER_LOCK:
+    with RENDER_LOCK, rc_context({"text.parse_math": False}):
         fig, ax = map_figure(figsize=(9.6, 9.2), dpi=155)
         fig.patch.set_facecolor(SURFACE)
         ax.set_facecolor(SURFACE)
@@ -1405,6 +1396,8 @@ def render_hub_network_map(
             pop_val = float(districts_disp.loc[mask, "_pop"].sum())
             pop_share = round(100.0 * pop_val / total_mainland_pop, 1)
 
+            written = f"{h['rank']}. {_legible(h['name'], 'Own site')}"
+
             ax.scatter(
                 [h["_x"]], [h["_y"]], s=320, marker="*",
                 facecolor=h["color"], edgecolor=SURFACE, linewidth=1.2, zorder=5.5,
@@ -1415,7 +1408,7 @@ def render_hub_network_map(
                 ha="center", va="center", zorder=6.0,
             )
             ax.text(
-                h["_x"], h["_y"] + 85_000, f"{h['rank']}. {h['name']}",
+                h["_x"], h["_y"] + 85_000, written,
                 fontsize=7.0, fontweight="bold", color=TEXT, ha="center", va="bottom",
                 bbox={"boxstyle": "round,pad=0.16", "facecolor": SURFACE, "edgecolor": h["color"], "alpha": 0.9, "lw": 0.7},
                 zorder=6.2,
@@ -1424,7 +1417,7 @@ def render_hub_network_map(
                 Line2D(
                     [0], [0], marker="*", color="none", markerfacecolor=h["color"],
                     markeredgecolor=SURFACE, markersize=10,
-                    label=f"{h['rank']}. {h['name']} ({n_dist} dist., {pop_share:.1f}% pop)",
+                    label=f"{written} ({n_dist} dist., {pop_share:.1f}% pop)",
                 )
             )
             hubs_plotted.append({
@@ -1442,7 +1435,8 @@ def render_hub_network_map(
         ax.set_aspect("equal")
         ax.set_axis_off()
 
-        title = str(optimization_result.get("title") or f"Optimal {len(hubs)}-Hub Logistics Network")
+        usual = f"Selected {len(hubs)}-Hub Logistics Network"
+        title = _legible(optimization_result.get("title") or usual, usual)
         fig.suptitle(title, y=0.962, fontsize=12.6, fontweight="bold", color=TEXT)
         total_assigned = int((districts_disp["_hub_idx"] >= 0).sum())
         pop_label = "2026 est. pop" if pop_col == "pop_2026_projected" else "pop"
@@ -1458,13 +1452,13 @@ def render_hub_network_map(
             handles=handles,
             title="Selected hubs",
             title_fontsize=7.6,
-            loc="lower left",
+            loc=_legend_corner(view, "lower left"),
             fontsize=6.6,
             frameon=True,
             facecolor=SURFACE,
             edgecolor=BORDER,
             framealpha=0.94,
-            ncol=1 if len(handles) <= 8 else 2,
+            ncol=1 if len(handles) <= 11 else 2,       # two columns would reach Ladakh
         )
 
         _add_footer(fig, (SOI_FOOTER, OSM_FOOTER))
@@ -1478,3 +1472,88 @@ def render_hub_network_map(
         "num_hubs": len(hubs_plotted),
         "hubs_plotted": hubs_plotted,
     }
+
+
+# --------------------------------------------------------------------------- #
+# 5. Places of a planning study
+# --------------------------------------------------------------------------- #
+
+# One blue and one clay pole with neutral greys between them; the marker says the same as the colour.
+BETTER, WORSE, NEUTRAL, DARK = "#1B6CA8", "#B5442E", "#7d766c", "#2b2723"
+
+
+@dataclass(frozen=True)
+class MapGroup:
+    """Places drawn alike, with their line in the legend."""
+    label: str
+    points: Sequence[tuple[float, float]]        # (latitude, longitude)
+    color: str = NEUTRAL
+    marker: str = "o"
+    size: float = 34.0
+    hollow: bool = False
+    names: Sequence[str] = ()                    # written beside the points when given, blank for none
+
+
+@functools.lru_cache(maxsize=2)
+def _study_outline(path: str, mtime_ns: int) -> gpd.GeoDataFrame:
+    """State outlines ready to draw. 500 m of simplification is under a pixel at the scale of these maps."""
+    states = _load_admin_layer(Path(path), "india_states_lgd", ["state"])
+    return gpd.GeoDataFrame({"state": states.state}, geometry=states.geometry.simplify(0.005, preserve_topology=True), crs=4326).to_crs(DISPLAY_CRS)
+
+
+def render_study_map(data_dir: Path, *, title: str, subtitle: str, groups: Sequence[MapGroup],
+                     links: Sequence[tuple[tuple[float, float], tuple[float, float], float]] = ()) -> bytes:
+    """PNG bytes. ``links`` are (from, to, share of the thickest line); straight lines, not routes."""
+    places = [p for g in groups for p in g.points]
+    if not places:
+        raise ValueError("A study map needs at least one place")
+    stamp = next(p.stat().st_mtime_ns for p in (data_dir / "administrative" / f"india_states_lgd.{e}" for e in ("parquet", "geojson")) if p.is_file())
+    states = _study_outline(str(data_dir), stamp)
+    lats, lons = zip(*places)
+    x0, y0, x1, y1 = view = _viewport_display_bounds(min(lons), min(lats), max(lons), max(lats), pad_fraction=0.05, min_pad_deg=0.9)
+    width, height = x1 - x0, y1 - y0
+    visible = states.clip((x0, y0, x1, y1))
+    visible = visible[visible.area > 0.02 * width * height]
+
+    def shown(point: tuple[float, float]) -> tuple[float, float]:
+        return _TO_DISPLAY.transform(point[1], point[0])
+
+    with RENDER_LOCK, rc_context({"text.parse_math": False}):       # names are the user's: a $ in them is not a formula
+        fig, ax = map_figure(figsize=(8.6, max(5.4, min(9.6, 8.6 * height / width + 1.5))), dpi=140)
+        fig.patch.set_facecolor(SURFACE)
+        states.plot(ax=ax, facecolor=STATE_FILL, edgecolor=STATE_EDGE, linewidth=0.7, zorder=1)
+        if view != INDIA_VIEW and len(visible) <= 8:                      # a national map needs no state names, and they would hide the places
+            for name, inside in zip(visible.state, visible.geometry.representative_point()):
+                ax.text(inside.x, inside.y, name.upper(), fontsize=6.6, color=STATE_EDGE, ha="center", va="center", zorder=1.5)
+        for start, end, share in links:
+            (ax0, ay0), (ax1, ay1) = shown(start), shown(end)
+            ax.plot([ax0, ax1], [ay0, ay1], color=NEUTRAL, linewidth=0.5 + 2.6 * float(share), alpha=0.5, solid_capstyle="round", zorder=2)
+        handles = []
+        for order, g in enumerate(groups):
+            if not g.points:
+                continue
+            line = g.marker in "xX+"
+            style = {"marker": g.marker, "facecolor": "none" if g.hollow else g.color, "edgecolor": g.color if g.hollow else SURFACE,
+                     "linewidth": 1.3 if g.hollow else 0.8}
+            xs, ys = zip(*(shown(p) for p in g.points))
+            ax.scatter(xs, ys, s=g.size, zorder=4 + order * 0.1, **style)
+            for x, y, name in zip(xs, ys, g.names):
+                if not (name := _legible(name, "")):
+                    continue
+                ax.annotate(name, (x, y), xytext=(6, 5), textcoords="offset points", fontsize=7.4, color=TEXT, zorder=7,
+                            bbox={"boxstyle": "round,pad=0.18", "facecolor": SURFACE, "edgecolor": "none", "alpha": 0.86})
+            handles.append(Line2D([0], [0], linestyle="none", marker=g.marker, markersize=10 if g.marker == "*" else 7, markeredgewidth=style["linewidth"],
+                                  markerfacecolor=style["facecolor"], markeredgecolor=g.color if g.hollow or line else SURFACE,
+                                  label=f"{g.label} ({len(g.points):,})"))
+        ax.set_xlim(x0, x1)
+        ax.set_ylim(y0, y1)
+        ax.set_aspect("equal")
+        ax.set_axis_off()
+        fig.suptitle(_legible(title, "Map of this case"), y=0.975, fontsize=11.5, fontweight="bold", color=TEXT)
+        fig.text(0.5, 0.925, subtitle, fontsize=8.0, color=MUTED, ha="center")
+        fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.062), ncol=min(3, len(handles)), fontsize=7.6, frameon=False,
+                   handletextpad=0.4, columnspacing=1.6)
+        _add_footer(fig, (SOI_FOOTER, OSM_FOOTER))
+        rows = -(-len(handles) // 3)
+        fig.subplots_adjust(left=0.02, right=0.98, top=0.905, bottom=0.075 + 0.032 * rows)
+        return _png_under_limit(fig, initial_dpi=140)

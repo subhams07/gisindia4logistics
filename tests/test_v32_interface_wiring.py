@@ -261,3 +261,9 @@ def test_catchment_map_isochrone_and_hinterland(client, tmp_path, monkeypatch, c
     cli.main()
     cli_out = json.loads(capsys.readouterr().out)
     assert Path(cli_out["output_path"]) == cli_png and cli_png.is_file()
+
+
+def test_the_sdk_compares_districts_with_its_own_defaults():
+    """The default for missing values was a word that the service refuses, so the shortest call failed."""
+    answer = gis.compare_districts([{"district": "Bhopal"}, {"district": "Indore"}])
+    assert answer["missing_value_policy"] == "exclude_metric" and [d["rank"] for d in answer["districts"]] == [1, 2]

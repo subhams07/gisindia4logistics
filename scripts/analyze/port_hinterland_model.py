@@ -23,25 +23,25 @@ if __package__ in (None, ""):
 from scripts.analyze import producer_io
 from scripts.clean.standardize import DATA_DIR
 
-# Deliberately server-independent; equality/order against the frozen consumer
-# PORT_MATRIX_DATA is guarded by durable tests.
+# Cargo of 2023-24 in million tonnes, as in data/freight/port_throughput_annual.csv: a test compares the two.
 PORT_MATRIX_DATA = {
     "drive_hours_to_paradip": ("Paradip Port", 145.38),
-    "drive_hours_to_deendayal_(kandla)": ("Deendayal Port (Kandla)", 132.50),
-    "drive_hours_to_jawaharlal_nehru_(jnpt/navi_mumbai)": ("Jawaharlal Nehru Port (JNPT/Navi Mumbai)", 86.00),
-    "drive_hours_to_visakhapatnam": ("Visakhapatnam Port", 81.00),
-    "drive_hours_to_kolkata_(syama_prasad_mookerjee)_incl._haldia_dock_complex": ("Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex", 66.00),
-    "drive_hours_to_mumbai": ("Mumbai Port", 65.00),
-    "drive_hours_to_chennai": ("Chennai Port", 54.50),
-    "drive_hours_to_kamarajar_(ennore)": ("Kamarajar Port (Ennore)", 48.00),
-    "drive_hours_to_new_mangalore": ("New Mangalore Port", 46.00),
-    "drive_hours_to_v.o._chidambaranar_(tuticorin)": ("V.O. Chidambaranar Port (Tuticorin)", 41.50),
-    "drive_hours_to_cochin": ("Cochin Port", 36.50),
-    "drive_hours_to_mormugao": ("Mormugao Port", 20.50),
+    "drive_hours_to_deendayal_(kandla)": ("Deendayal Port (Kandla)", 132.37),
+    "drive_hours_to_jawaharlal_nehru_(jnpt/navi_mumbai)": ("Jawaharlal Nehru Port (JNPT/Navi Mumbai)", 85.82),
+    "drive_hours_to_visakhapatnam": ("Visakhapatnam Port", 81.09),
+    "drive_hours_to_kolkata_(syama_prasad_mookerjee)_incl._haldia_dock_complex": ("Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex", 66.39),
+    "drive_hours_to_mumbai": ("Mumbai Port", 67.26),
+    "drive_hours_to_chennai": ("Chennai Port", 51.60),
+    "drive_hours_to_kamarajar_(ennore)": ("Kamarajar Port (Ennore)", 45.28),
+    "drive_hours_to_new_mangalore": ("New Mangalore Port", 45.71),
+    "drive_hours_to_v.o._chidambaranar_(tuticorin)": ("V.O. Chidambaranar Port (Tuticorin)", 41.40),
+    "drive_hours_to_cochin": ("Cochin Port", 36.32),
+    "drive_hours_to_mormugao": ("Mormugao Port", 20.63),
 }
 
 # Non-major commercial ports included in nh_district_port_matrix.csv and the default
-# 22-port commercial gravity model (FY24/FY25 official/capacity baselines, MMT).
+# 22-port commercial gravity model. FY24 APSEZ figures are rounded to whole MMT.
+# Dahej uses the operator's FY25 cargo at PRT-016. See docs/sources.md for the wider port total.
 NON_MAJOR_PORT_DATA = {
     "drive_hours_to_mundra": ("Mundra Port", 180.0),                         # APSEZ FY24 official (FY25: 200.7 MMT)
     "drive_hours_to_krishnapatnam": ("Krishnapatnam Port", 59.0),            # APSEZ FY24 official (FY25: 55.0 MMT)
@@ -51,7 +51,7 @@ NON_MAJOR_PORT_DATA = {
     "drive_hours_to_pipavav": ("Pipavav Port", 12.5),                        # GPPL FY24: 808,464 TEU * 10.5 t/TEU (~8.49) + 2.71 dry + 1.29 liquid bulk
     "drive_hours_to_karaikal": ("Karaikal Port", 12.0),                      # APSEZ FY24 official (FY25: 12.9 MMT)
     "drive_hours_to_kattupalli": ("Kattupalli Port", 12.0),                  # APSEZ FY24 official (FY25: 14.1 MMT)
-    "drive_hours_to_dahej": ("Dahej Port", 10.3),                            # APSEZ FY24 official
+    "drive_hours_to_dahej": ("Dahej Port", 10.3),                            # https://connect.adani.com/annual_report/2025/apsez/ports.html
     "drive_hours_to_vizhinjam_international_seaport": ("Vizhinjam International Seaport", 10.5),  # Phase 1 designed eq. (1.0 M TEU * 10.5 t/TEU)
 }
 
@@ -72,7 +72,7 @@ def port_matrix_for_scope(scope: str = "commercial") -> dict:
         return COMMERCIAL_PORT_MATRIX_DATA
     if scope == "major":
         return PORT_MATRIX_DATA
-    raise ValueError(f"Invalid gravity scope {scope!r}: expected one of {VALID_GRAVITY_SCOPES}")
+    raise ValueError("Unknown gravity scope: use " + " or ".join(VALID_GRAVITY_SCOPES))
 
 
 def canonical_port_capacities(capacities: dict) -> dict:

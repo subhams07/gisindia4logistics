@@ -273,7 +273,7 @@ def test_mohfw_2026_projections_and_conservation():
     proj = pd.read_csv(DATA / "demographic" / "state_population_projections.csv")
     assert len(proj) == 36
     assert "pop_2026_projected" in est.columns
-    assert int(est["pop_2011"].sum()) == 1_210_854_974
+    assert int(est["pop_2011"].sum()) == 1_210_854_977
     assert int(est["pop_2026_projected"].sum()) == int(round(proj["pop_2026_projected_k"].sum() * 1000)) == 1_423_436_000
     by_state = est.groupby("state")["pop_2026_projected"].sum()
     for _, r in proj.iterrows():

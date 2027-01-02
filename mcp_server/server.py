@@ -18,7 +18,7 @@ from mcp_server import resources_prompts
 from mcp_server.insight_catalog import (
     ARGUMENT_MODELS, INSIGHT_HANDLERS, NEAREST_FACILITY_TYPES_SCHEMA, TOOL_TITLES, insight_tools,
 )
-from server.models.insight_vocabulary import metric_registry
+from server.models.insight_vocabulary import input_problems, metric_registry, schema_words
 from server.models.phase1 import HighwayRoutePlanRequest
 from server.models.schemas import CostParametersOverride, FreightCostSimulationRequest, PortGravitySimulationRequest
 
@@ -56,7 +56,7 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_calculate_intermodal_freight_cost",
-        "description": "Compare road, conventional rail and Dedicated Freight Corridor (DFC) costs (INR per tonne and per shipment) and CO2 emissions (co2_kg_per_ton, total_co2_kg, co2_savings_kg_per_ton, co2_savings_total_kg, co2_savings_pct; NITI Aayog & RMI June 2021 factors) from a district to any of the 22 commercial ports. Specify a name, alias or UN/LOCODE such as JNPT or Mundra, or omit the port for the shortest modelled drive time. Cost rates and emission factors (road_co2_g_per_tkm, rail_co2_g_per_tkm, dfc_co2_g_per_tkm) can be overridden. DFC pricing requires a nearby corridor station and a Western DFC destination. break_even_distance_km is the first distance where rail costs no more than road, or null if none.",
+        "description": "Compare road, conventional rail and Dedicated Freight Corridor (DFC) costs (INR per tonne and per shipment) and CO2 emissions (co2_kg_per_ton, total_co2_kg, co2_savings_kg_per_ton, co2_savings_total_kg, co2_savings_pct; road and rail factors of NITI Aayog & RMI, June 2021; the DFC factor is an assumption) from a district to any of the 22 commercial ports. Specify a name, alias or UN/LOCODE such as JNPT or Mundra, or omit the port for the shortest modelled drive time. Cost rates and emission factors (road_co2_g_per_tkm, rail_co2_g_per_tkm, dfc_co2_g_per_tkm) can be overridden. DFC pricing requires a nearby corridor station and a Western DFC destination. break_even_distance_km is the first distance where rail or the DFC costs no more than road, or null if none.",
         "inputSchema": {}
     },
     {
@@ -74,7 +74,7 @@ TOOLS_METADATA = [
     },
     {
         "name": "gis_simulate_port_catchment",
-        "description": "Simulates national port hinterland market share and captured population using the Huff/Reilly gravity model. Defaults to scope='commercial' (all 22 commercial ports: 12 IPA major + 10 non-major); set scope='major' for the 12 IPA major ports only. Baseline capacities (MT): Paradip 145.38, Deendayal (Kandla) 132.5, JNPT 86, Visakhapatnam 81, Kolkata incl. Haldia 66, Mumbai 65, Chennai 54.5, Kamarajar (Ennore) 48, New Mangalore 46, V.O. Chidambaranar (Tuticorin) 41.5, Cochin 36.5, Mormugao 20.5, Mundra 180, Krishnapatnam 59, Dhamra 43, Gangavaram 37, Hazira 26, Pipavav 12.5, Karaikal 12, Kattupalli 12, Dahej 10.3, Vizhinjam 10.5.",
+        "description": "Simulates national port hinterland market share and captured population using the Huff/Reilly gravity model. Defaults to scope='commercial' (all 22 commercial ports: 12 IPA major + 10 non-major); set scope='major' for the 12 IPA major ports only. Baseline capacities (MT): Paradip 145.38, Deendayal (Kandla) 132.37, JNPT 85.82, Visakhapatnam 81.09, Kolkata incl. Haldia 66.39, Mumbai 67.26, Chennai 51.6, Kamarajar (Ennore) 45.28, New Mangalore 45.71, V.O. Chidambaranar (Tuticorin) 41.4, Cochin 36.32, Mormugao 20.63, Mundra 180, Krishnapatnam 59, Dhamra 43, Gangavaram 37, Hazira 26, Pipavav 12.5, Karaikal 12, Kattupalli 12, Dahej 10.3, Vizhinjam 10.5.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -236,12 +236,14 @@ def _has_filter_value(val: Any) -> bool:
     return True
 
 
+def _refuse_unknown(schema: dict[str, Any], args: dict[str, Any]) -> None:
+    if args.keys() - schema["properties"].keys():
+        raise ValueError(f"Unknown arguments; this tool takes: {', '.join(sorted(schema['properties']))}")
+
+
 def _validate_tool_arguments(schema: dict[str, Any], args: dict[str, Any]) -> None:
     """Validate advertised scalar inputs without JSON/Pydantic coercion."""
     properties = schema["properties"]
-    unknown = args.keys() - properties.keys()
-    if unknown:
-        raise ValueError(f"Unknown arguments; this tool takes: {', '.join(sorted(properties))}")
     missing = set(schema.get("required", [])) - args.keys()
     if missing:
         raise ValueError(f"Missing arguments: {', '.join(sorted(missing))}")
@@ -390,45 +392,47 @@ def _tool_failure(req_id: Any, contract: dict[str, Any], hint: str | None = None
     return {"jsonrpc": "2.0", "id": req_id, "result": {"isError": True, "content": content}}
 
 
-def _input_hint(error: Exception) -> str | None:
+def _input_hint(error: Exception, schema: dict[str, Any]) -> str | None:
     """What was wrong with the arguments: field paths and rule text only, never the submitted values."""
     if isinstance(error, ValidationError):
-        parts = []
-        for item in error.errors(include_url=False, include_input=False)[:4]:
-            loc = ".".join(str(part) for part in item.get("loc", ())) or "arguments"
-            parts.append(f"{loc}: {item.get('msg')}")
-        return "; ".join(parts) or None
+        return input_problems(error, schema_words(schema), limit=4, whole="arguments")
     if isinstance(error, ValueError):  # raised by this module's checks, worded here
         return str(error) or None
     return None
 
 
 def _runtime_hint(error: Exception) -> str | None:
-    """A hint for a failed call: our own analysis messages, or the fixed note on finding names."""
-    from server.models.insight_vocabulary import NOT_FOUND_NOTE, ToolInputError
-    from server.services.exceptions import AmbiguousLocationError, LocationNotFoundError
-    from server.services.logistics_insights import PlaceNotFoundError
+    """A hint for a failed call: our own analysis messages, or a fixed note on names."""
+    from server.models.insight_vocabulary import CHOOSE_NOTE, CONFLICT_NOTE, NOT_FOUND_NOTE, ToolInputError
+    from server.services.exceptions import AmbiguousLocationError, InvalidLocationError, LocationNotFoundError, PlaceNotFoundError
 
     if isinstance(error, PlaceNotFoundError):
         return f"{error} {NOT_FOUND_NOTE}"
     if isinstance(error, ToolInputError):
         return str(error)
+    if isinstance(error, AmbiguousLocationError) and error.candidates:
+        return CHOOSE_NOTE
     if isinstance(error, (LocationNotFoundError, AmbiguousLocationError)):
         return NOT_FOUND_NOTE
+    if isinstance(error, InvalidLocationError):
+        return CONFLICT_NOTE
     return None
 
 
-def _validate_input(tool_name: str, schema: dict[str, Any], args: dict[str, Any]) -> None:
-    """Complete input-only validation before any store access or calculation."""
+def _validate_input(tool_name: str, schema: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
+    """Complete input-only validation before any store access or calculation. Returns the arguments to use.
+
+    A request model reads "false" as false and "200" as 200: the tool gets what was read, not what was sent.
+    """
+    _refuse_unknown(schema, args)
     if tool_name == "gis_plan_highway_route":
         HighwayRoutePlanRequest.model_validate_json(json.dumps(args, allow_nan=False))
-        return
+        return args                     # the tool reads them with this model again
     if tool_name in ARGUMENT_MODELS:
-        ARGUMENT_MODELS[tool_name].model_validate_json(json.dumps(args, allow_nan=False))
-        unknown = sorted(set(args.get("metrics") or []) - set(metric_registry()))
-        if unknown:
+        args = ARGUMENT_MODELS[tool_name].model_validate_json(json.dumps(args, allow_nan=False)).model_dump(mode="json", exclude_unset=True)
+        if set(args.get("metrics") or []) - set(metric_registry()):
             raise ValueError("metrics: unknown metric key; the registered keys are in the resource gis4l://metrics")
-        return
+        return args
     _validate_tool_arguments(schema, args)
     if tool_name == "gis_calculate_intermodal_freight_cost":
         overrides = {k: v for k, v in args.items() if k in CostParametersOverride.model_fields and v is not None}
@@ -437,6 +441,7 @@ def _validate_input(tool_name: str, schema: dict[str, Any], args: dict[str, Any]
         FreightCostSimulationRequest.model_validate(request, strict=True)
     elif tool_name == "gis_simulate_port_catchment":
         PortGravitySimulationRequest.model_validate(args, strict=True)
+    return args
 
 
 HTTP_MAP_FORMATS = {"png"}
@@ -457,6 +462,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
         or ("id" in req and (
             isinstance(req["id"], bool)
             or not isinstance(req["id"], (str, int, float, type(None)))
+            or isinstance(req["id"], float) and not math.isfinite(req["id"])      # 1e400
         ))
     ):
         return {
@@ -535,15 +541,16 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
         if metadata is None:
             return {
                 "jsonrpc": "2.0", "id": req_id,
-                "error": {"code": -32601, "message": f"Tool '{tool_name}' not found"},
+                "error": {"code": -32601, "message": "Tool not found; tools/list gives the names"},
             }
         try:
-            _validate_input(tool_name, metadata["inputSchema"], args)
-        except (ValueError, TypeError, OverflowError) as error:
-            LOGGER.exception("MCP tool call failed input validation: %s", tool_name)
+            args = _validate_input(tool_name, metadata["inputSchema"], args)
+        except (ValueError, TypeError, OverflowError, RecursionError) as error:
+            hint = _input_hint(error, metadata["inputSchema"])
+            LOGGER.warning("MCP tool call with invalid input: %s: %s", tool_name, hint)       # no traceback: it would hold the values
             return _tool_failure(req_id, {
                 "status": 422, "code": "invalid_request", "message": "Request input is invalid.",
-            }, _input_hint(error))
+            }, hint)
 
         from gisindia4logistics.data_root import DataNotFoundError, data_not_found_contract, require_data_root
         from mcp_server import tools as _tools
@@ -592,7 +599,8 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
                 "result": {"content": content},
             }
         except Exception as e:
-            LOGGER.exception("MCP tool call failed: %s", tool_name)
+            # Service exceptions and their causes can contain names, coordinates and request values.
+            LOGGER.warning("MCP tool call failed: %s (%s)", tool_name, type(e).__name__)
             if isinstance(e, DataNotFoundError):
                 return _tool_failure(req_id, data_not_found_contract())
             from server.models.insight_vocabulary import ToolInputError
@@ -608,7 +616,7 @@ def handle_rpc_request(req: dict[str, Any], *, transport: str = "stdio") -> dict
         return {
             "jsonrpc": "2.0",
             "id": req_id,
-            "error": {"code": -32601, "message": f"Method '{method}' not supported"}
+            "error": {"code": -32601, "message": "Method not supported"}
         }
 
 
@@ -641,10 +649,10 @@ def _resources_and_prompts(req_id: Any, method: str, params: dict[str, Any]) -> 
         return {"jsonrpc": "2.0", "id": req_id,
                 "error": {"code": -32002, "message": "Resource not found", "data": {"uri": uri}}}
     except DataNotFoundError:
-        LOGGER.exception("MCP resource needs the data: %s", uri)
+        LOGGER.warning("MCP resource needs the data")
         return invalid(-32603, "The GISIndia4Logistics data is not available on this server.")
     except Exception as error:
-        LOGGER.exception("MCP resource read failed: %s", uri)
+        LOGGER.warning("MCP resource read failed (%s)", type(error).__name__)
         hint = _runtime_hint(error)
         return invalid(-32603, f"Resource could not be read.{' ' + hint if hint else ''}")
 
@@ -652,6 +660,8 @@ def _resources_and_prompts(req_id: Any, method: str, params: dict[str, Any]) -> 
 def run_stdio_server():
     """Reads JSON-RPC lines from stdin and writes responses to stdout."""
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, force=True)
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")       # MCP messages are UTF-8; Windows would read its own code page
     protocol_stdout = sys.stdout
     for line in sys.stdin:
         line = line.strip()
@@ -666,8 +676,8 @@ def run_stdio_server():
             if res is not None:
                 protocol_stdout.write(json.dumps(res, allow_nan=False) + "\n")
                 protocol_stdout.flush()
-        except Exception:
-            LOGGER.exception("Failed to parse MCP request")
+        except Exception as error:
+            LOGGER.warning("Failed to parse MCP request (%s)", type(error).__name__)
             err_res = {
                 "jsonrpc": "2.0",
                 "id": None,

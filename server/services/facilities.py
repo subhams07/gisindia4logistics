@@ -6,6 +6,7 @@ import pandas as pd
 from pyproj import Geod
 
 from scripts.clean.standardize import clean_state_name
+from server.models.insight_vocabulary import FACILITY_TYPES
 from server.services.districts import canonical_state, contained_data_path
 from server.services.exceptions import DataUnavailableError, InvalidRequestError, NotFoundError
 
@@ -14,6 +15,7 @@ RAIL_STATION_FIELDS = {"name": "station_name", "code": "station_code", "category
                        "division": "division", "state": "state"}
 FREIGHT_TERMINAL_FIELDS = {"name": "name", "terminal_type": "terminal_type", "zone": "zone", "division": "division",
                            "state": "state", "city": "city"}
+HUB_FILES = frozenset(name for kind, name in (spec["source"] for spec in FACILITY_TYPES.values()) if kind == "hub")
 DFC_CORRIDORS = [
     {"corridor_name": "Western Dedicated Freight Corridor (WDFC)", "route": "Dadri (UP) to JNPT (Mumbai)", "length_km": 1506.0, "status": "Operational / Commissioning"},
     {"corridor_name": "Eastern Dedicated Freight Corridor (EDFC)", "route": "Sahnewal/Ludhiana (Punjab) to Sonnagar (Bihar)", "length_km": 1337.0, "status": "Operational"},
@@ -86,6 +88,8 @@ def get_nearest_hubs(latitude: float, longitude: float, top_k: int, store) -> di
 
 def list_hubs(store, hub_type: str | None = None, state: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
     if hub_type and hub_type not in store.hubs_dict:
+        if hub_type in HUB_FILES:
+            raise DataUnavailableError(f"Hub file '{hub_type}' not loaded")
         supported = ", ".join(sorted(store.hubs_dict))
         raise InvalidRequestError(f"Unknown hub_type '{hub_type}'. Supported values: {supported}")
     if state is not None:
@@ -132,7 +136,9 @@ def query_rail_stations(store, search: str | None = None, zone: str | None = Non
 
 
 def dfc_roster(store) -> dict[str, Any]:
-    stations = _records(store.dfc_stations_df) if store.dfc_stations_df is not None else []
+    if store.dfc_stations_df is None:
+        raise DataUnavailableError("DFC stations data not loaded")
+    stations = _records(store.dfc_stations_df)
     return {"corridors": DFC_CORRIDORS, "stations_count": len(stations), "stations": stations}
 
 

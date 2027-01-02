@@ -28,6 +28,17 @@ def test_heldout_cases_are_deterministic_disjoint_and_cover_all_tools():
                 assert args[key].upper() not in eval_mcp_tools._TUNING_DISTRICTS
 
 
+def test_the_neighbour_questions_run_and_do_not_name_their_tool():
+    """Tools close in purpose compete here, so a question that used a tool's own words would test nothing."""
+    cases = eval_mcp_tools.get_cases("neighbours")
+    others = [c["id"] for split in ("tuning", "heldout") for c in eval_mcp_tools.get_cases(split)]
+    assert len({c["id"] for c in cases} | set(others)) == len(cases) + len(others)
+    for case in cases:
+        assert not {"isochrone", "catchment", "hinterland", "optimize", "p-median", "gravity"} & set(case["query"].lower().split())
+        res = eval_mcp_tools.call(case["expect"][0], case["args"])
+        assert res["ok"], f"{case['id']} ({case['expect'][0]}) failed: {res['error']}"
+
+
 def test_heldout_canonical_calls_all_succeed():
     cases = eval_mcp_tools.build_heldout_cases(seed=202612)
     for case in cases:

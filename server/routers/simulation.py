@@ -50,5 +50,5 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store: DataStore = 
 
 @router.post("/hub-locations")
 def optimize_hub_locations(req: HubOptimizationRequest, store: DataStore = Depends(get_data_store)):
-    """Select optimal multi-hub warehouse/DC sites over India's National Highway graph (greedy + Teitz-Bart)."""
+    """Select well-placed warehouse/DC sites over India's National Highway graph (greedy + Teitz-Bart: a good set, not a proven best one)."""
     return hub_optimizer.optimize_hub_locations(store, **req.model_dump(mode="python"))

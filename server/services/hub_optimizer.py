@@ -1,7 +1,9 @@
 """
 server/services/hub_optimizer.py
-Multi-hub warehouse / distribution-center site-selection optimizer over the
-canonical National Highway routing graph.
+Multi-hub warehouse / distribution-center site selection over the canonical
+National Highway routing graph. A heuristic: good sets fast from large pools,
+not a proven best. `server.services.planning.warehouses` proves the best set
+for a short list of sites and the caller's own demand.
 
 Reuses the exact Stage 4 multi-component 4-nearest-node snapping helpers from
 `scripts.analyze.highway_pair_kernel`, the canonical feeder speed from
@@ -12,12 +14,13 @@ Solver:
 - Deterministic greedy initialization starting from any fixed hubs
 - Teitz-Bart 1-swap local search (never swaps out fixed hubs; deterministic
   tie-breaking by smallest candidate index)
-- Records a `1..num_hubs` greedy marginal-gain elbow curve
+- Records the gain of each hub in the order the greedy step added them. The
+  swaps come later, so that list can name hubs the final set no longer has.
 
 Performance:
-- Exploits undirected symmetry of the NH graph by running batched
-  `scipy.sparse.csgraph.dijkstra` from candidate snapped nodes (far fewer than
-  all 780 district centroids) and slicing only district snapped node columns.
+- Searches the NH graph from the candidates (far fewer than the 780 districts),
+  once per candidate (`_hours_to_nodes`), and keeps only the columns of the nodes
+  where districts leave the network.
 - Caches snapped candidate-to-district drive-hour vectors on the `store`
   keyed by graph generation/identity and rounded candidate coordinates, so
   repeated optimization runs across objectives, `num_hubs`, `fixed_hubs`, or
@@ -36,12 +39,14 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 from pyproj import Transformer
+from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 
 from scripts.analyze import highway_pair_kernel as kernel
 from scripts.analyze.nh_travel_matrix import ACCESS_SPEED
 from scripts.analyze.producer_io import is_island_state
 from scripts.clean.graph_builder import PROJ_EPSG
+from scripts.clean.name_words import named_by, similar
 from scripts.clean.standardize import clean_state_name
 from server.services.exceptions import (
     DataIntegrityError,
@@ -63,6 +68,9 @@ MAX_HUBS = 10
 MAX_TARGET_HOURS = 100.0
 SAMPLE_DISTRICTS_LIMIT = 8
 MAX_TEITZ_BART_PASSES = 50
+MAX_CUSTOM_CANDIDATES = 100
+MAX_CACHED_SITES = 2000  # Drive-hour vectors kept per store, oldest dropped first (about 6 KB each).
+SITES_PER_BATCH = 8  # Hours to every node of the graph are held for this many sites at once (about 5 MB each).
 TIE_EPS = 1e-9
 
 _CACHE_LOCK = threading.Lock()
@@ -99,7 +107,7 @@ def _round_finite(value: float | int | np.number | None, digits: int = 2) -> flo
     val = float(value)
     if not math.isfinite(val):
         return None
-    return round(val, digits)
+    return round(val, digits) + 0.0     # -0.0 is 0.0
 
 
 def _norm_name(name: str) -> str:
@@ -129,14 +137,12 @@ def _normalize_state_filter(states: list[str] | None, param_name: str) -> set[st
     if not isinstance(states, (list, tuple, set)):
         raise InvalidRequestError(f"{param_name} must be a list of Indian state or UT names.")
     normalized: set[str] = set()
-    for raw in states:
+    for idx, raw in enumerate(states):
         if not isinstance(raw, str) or not raw.strip():
             raise InvalidRequestError(f"Each entry in {param_name} must be a non-empty state name.")
         canon = clean_state_name(raw)
         if canon is None:
-            raise InvalidRequestError(
-                f"Unknown state or UT in {param_name}: '{raw.strip()}'. Use canonical Indian state/UT names."
-            )
+            raise InvalidRequestError(f"{param_name}[{idx}] is not an Indian state or union territory.")
         normalized.add(canon)
     return normalized if normalized else None
 
@@ -160,19 +166,20 @@ def _validate_inputs(
         raise InvalidRequestError(f"num_hubs must be between {MIN_HUBS} and {MAX_HUBS}.")
 
     if candidate_pools is None:
-        pools = list(DEFAULT_CANDIDATE_POOLS)
+        # Who names sites of their own asks about these; naming pools as well adds them.
+        pools = [] if custom_candidates else list(DEFAULT_CANDIDATE_POOLS)
     else:
         if not isinstance(candidate_pools, (list, tuple)):
             raise InvalidRequestError("candidate_pools must be a list of pool names.")
         pools = []
         seen_pools: set[str] = set()
-        for raw in candidate_pools:
+        for idx, raw in enumerate(candidate_pools):
             if not isinstance(raw, str):
                 raise InvalidRequestError("Each entry in candidate_pools must be a string.")
             pool = raw.strip().lower()
             if pool not in ALLOWED_CANDIDATE_POOLS:
                 allowed = ", ".join(sorted(ALLOWED_CANDIDATE_POOLS))
-                raise InvalidRequestError(f"Unknown candidate pool '{raw}'. Allowed values: {allowed}.")
+                raise InvalidRequestError(f"candidate_pools[{idx}] is not a candidate pool. Use: {allowed}.")
             if pool not in seen_pools:
                 seen_pools.add(pool)
                 pools.append(pool)
@@ -181,6 +188,8 @@ def _validate_inputs(
     if custom_candidates is not None:
         if not isinstance(custom_candidates, (list, tuple)):
             raise InvalidRequestError("custom_candidates must be a list of dicts.")
+        if len(custom_candidates) > MAX_CUSTOM_CANDIDATES:
+            raise InvalidRequestError(f"custom_candidates has {len(custom_candidates)} sites; the limit is {MAX_CUSTOM_CANDIDATES}.")
         for idx, item in enumerate(custom_candidates):
             if not isinstance(item, dict):
                 raise InvalidRequestError(f"custom_candidates[{idx}] must be a dict.")
@@ -190,20 +199,16 @@ def _validate_inputs(
             lat = item.get("latitude")
             lon = item.get("longitude")
             if not _is_real_number(lat) or not _is_real_number(lon):
-                raise InvalidRequestError(
-                    f"custom_candidates[{idx}] ('{name}') requires numeric 'latitude' and 'longitude'."
-                )
+                raise InvalidRequestError(f"custom_candidates[{idx}] requires numeric 'latitude' and 'longitude'.")
             lat_f, lon_f = float(lat), float(lon)
             if not (math.isfinite(lat_f) and math.isfinite(lon_f)):
-                raise InvalidRequestError(
-                    f"custom_candidates[{idx}] ('{name}') coordinates must be finite numbers."
-                )
+                raise InvalidRequestError(f"custom_candidates[{idx}] coordinates must be finite numbers.")
             if not (-90.0 <= lat_f <= 90.0 and -180.0 <= lon_f <= 180.0):
-                raise InvalidRequestError(
-                    f"custom_candidates[{idx}] ('{name}') coordinates are out of valid lat/lon bounds."
-                )
+                raise InvalidRequestError(f"custom_candidates[{idx}] coordinates are out of valid lat/lon bounds.")
             raw_state = _clean_text(item.get("state"))
-            norm_state = (clean_state_name(raw_state) or raw_state) if raw_state is not None else None
+            norm_state = clean_state_name(raw_state) if raw_state is not None else None
+            if raw_state is not None and norm_state is None:
+                raise InvalidRequestError(f"custom_candidates[{idx}] 'state' is not an Indian state or union territory.")
             validated_custom.append(
                 {
                     "name": name,
@@ -253,6 +258,14 @@ def _validate_inputs(
                 norm_fixed.append(name)
 
     return k, pools, validated_custom, obj, tgt, wb, norm_demand_states, norm_cand_states, norm_fixed
+
+
+def _check_own_sites(store, sites: list[dict[str, Any]]) -> None:
+    """A site outside India, or outside the state given with it, is a slip of the keyboard: say which one, never where it is."""
+    from server.services.logistics_insights import misplaced
+    for idx, site in enumerate(sites):
+        if wrong := misplaced(store, site["latitude"], site["longitude"], site["state"]):
+            raise InvalidRequestError(f"custom_candidates[{idx}]: {wrong}.")
 
 
 def _load_districts_with_points(store) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, np.ndarray, str]:
@@ -414,32 +427,45 @@ def _load_candidates(
     if skipped_invalid:
         notes.append(f"Skipped {skipped_invalid} candidate row(s) with missing or invalid coordinates.")
 
-    for item in custom_candidates:
-        if candidate_states is not None and item["state"] not in candidate_states:
+    left_out = []
+    for idx, item in enumerate(custom_candidates):
+        # A site without a state cannot be filtered by state: keep it rather than drop it without a word.
+        if candidate_states is not None and item["state"] is not None and item["state"] not in candidate_states:
+            left_out.append(idx)
             continue
-        candidates.append({**item, "pool": "custom"})
+        candidates.append({**item, "pool": "custom", "position": idx})
+    if left_out:
+        notes.append(f"candidate_states leaves out {_own(left_out)}.")
 
     return candidates
 
 
+def _own(positions: list[int]) -> str:
+    """The caller's own sites by their place in the request: a note must not repeat their names."""
+    return ", ".join(f"custom_candidates[{i}]" for i in positions[:10]) + (f" and {len(positions) - 10} more" if len(positions) > 10 else "")
+
+
 def _resolve_fixed_indices(fixed_hubs: list[str], candidates: list[dict[str, Any]]) -> list[int]:
-    if not fixed_hubs:
-        return []
-    by_norm: dict[str, list[int]] = {}
-    for idx, cand in enumerate(candidates):
-        by_norm.setdefault(_norm_name(cand["name"]), []).append(idx)
+    names = [cand["name"] for cand in candidates]
     resolved: list[int] = []
-    for raw_name in fixed_hubs:
-        matches = by_norm.get(_norm_name(raw_name), [])
+    for position, raw_name in enumerate(fixed_hubs):
+        matches = [i for i, name in enumerate(names) if _norm_name(name) == _norm_name(raw_name)] or named_by(raw_name, names)
+        # A message may name facilities of the public pools, never the caller's own sites.
+        public = [cand["name"] for i, cand in enumerate(candidates) if cand["pool"] != "custom" and (not matches or i in matches)]
         if not matches:
+            close = similar(raw_name, public)
             raise InvalidRequestError(
-                f"Fixed hub '{raw_name}' was not found in the active candidate set."
+                f"fixed_hubs[{position}] is not in the active candidate set. Use the name of a candidate"
+                + (f" (close: {', '.join(close)})" if close else "") + " or add its pool to candidate_pools."
             )
         if len(matches) > 1:
             raise InvalidRequestError(
-                f"Fixed hub '{raw_name}' matches multiple active candidates; narrow candidate_pools or candidate_states."
+                f"fixed_hubs[{position}] matches multiple active candidates"
+                + (f" ({', '.join(public[:8])})" if public else "")
+                + ". Use the full name of one, or narrow candidate_pools or candidate_states."
             )
-        resolved.append(matches[0])
+        if matches[0] not in resolved:
+            resolved.append(matches[0])
     return resolved
 
 
@@ -469,30 +495,53 @@ def _get_or_init_cache(store, graph_key: tuple, dist_token: str, districts_xy: n
                 )
                 for pt in districts_xy
             ]
-            # Compact arrays per component for vectorized candidate-to-district relaxation.
-            by_comp: dict[int, list[tuple[int, float, int]]] = {}
-            for d_pos, comp_map in enumerate(d_cands):
-                for comp, entries in comp_map.items():
-                    for d_dist_m, d_node in entries:
-                        by_comp.setdefault(comp, []).append((d_pos, float(d_dist_m) / 1000.0 / ACCESS_SPEED, int(d_node)))
-            comp_index = {
-                comp: (
-                    np.array([r[0] for r in rows], dtype=np.int64),
-                    np.array([r[1] for r in rows], dtype=np.float64),
-                    np.array([r[2] for r in rows], dtype=np.int64),
-                )
-                for comp, rows in by_comp.items()
-            }
+            # Every way from the network to a district: its row, the hours of the last leg, the node.
+            legs = [
+                (d_pos, float(d_dist_m) / 1000.0 / ACCESS_SPEED, int(d_node))
+                for d_pos, comp_map in enumerate(d_cands)
+                for entries in comp_map.values()
+                for d_dist_m, d_node in entries
+            ]
             cache = {
                 "graph_key": graph_key,
                 "dist_token": dist_token,
                 "n_districts": len(districts_xy),
                 "districts_xy": districts_xy,
-                "comp_index": comp_index,
+                "legs": (
+                    np.array([leg[0] for leg in legs], dtype=np.int64),
+                    np.array([leg[1] for leg in legs], dtype=np.float64),
+                    np.array([leg[2] for leg in legs], dtype=np.int64),
+                ),
                 "cand_vectors": {},
             }
             setattr(store, "_hub_opt_cache", cache)
         return cache
+
+
+def _hours_to_nodes(graph, doors: list[list[tuple[float, int]]], nodes: np.ndarray) -> np.ndarray:
+    """Hours from each site to ``nodes`` through the best of its ``doors``: (hours, access node) pairs.
+
+    A site becomes a node of its own with one-way links to its access nodes, so one search does the work of one
+    from each of them. The graph holds every road in both directions (checked when it is loaded), so a directed
+    search is exact.
+    """
+    network, size = graph.nh_graph, graph.nh_graph.shape[0]
+    links = [link for site in doors for link in site]
+    ends = network.indptr[-1] + np.cumsum([len(site) for site in doors])
+    with_sites = csr_matrix(
+        (
+            np.concatenate([network.data, np.array([hours for hours, _ in links], dtype=np.float64)]),
+            np.concatenate([network.indices, np.array([node for _, node in links], dtype=network.indices.dtype)]),
+            np.concatenate([network.indptr, ends.astype(network.indptr.dtype)]),
+        ),
+        shape=(size + len(doors), size + len(doors)),
+    )
+
+    sites = np.arange(size, size + len(doors))
+    return np.vstack([
+        dijkstra(with_sites, directed=True, indices=sites[first : first + SITES_PER_BATCH])[:, nodes]
+        for first in range(0, len(sites), SITES_PER_BATCH)
+    ])
 
 
 def _compute_drive_hour_matrix(
@@ -502,13 +551,14 @@ def _compute_drive_hour_matrix(
     districts_xy: np.ndarray,
     dist_token: str,
 ) -> np.ndarray:
-    """Return (C, D_all) float64 drive-hour matrix using Stage 4 snapping + batched Dijkstra."""
+    """Return (C, D_all) float64 drive-hour matrix using Stage 4 snapping and one search per site."""
     gkey = _graph_cache_key(store, graph)
     cache = _get_or_init_cache(store, gkey, dist_token, districts_xy, graph)
     n_cands = len(candidates)
     n_dists = cache["n_districts"]
-    comp_index = cache["comp_index"]
+    leg_pos, leg_hours, leg_nodes = cache["legs"]
     cand_vectors: dict[tuple[float, float], np.ndarray] = cache["cand_vectors"]
+    vectors: dict[tuple[float, float], np.ndarray] = {}  # This request's own references: eviction cannot remove them.
     matrix = np.full((n_cands, n_dists), np.inf, dtype=np.float64)
 
     missing_keys: dict[tuple[float, float], tuple[float, float]] = {}
@@ -516,8 +566,13 @@ def _compute_drive_hour_matrix(
     for cand in candidates:
         ck = (round(float(cand["latitude"]), 6), round(float(cand["longitude"]), 6))
         cand_keys.append(ck)
-        if ck not in cand_vectors and ck not in missing_keys:
+        if ck in vectors or ck in missing_keys:
+            continue
+        known = cand_vectors.get(ck)
+        if known is None:
             missing_keys[ck] = (float(cand["latitude"]), float(cand["longitude"]))
+        else:
+            vectors[ck] = known
 
     if missing_keys:
         keys_list = list(missing_keys.keys())
@@ -526,10 +581,8 @@ def _compute_drive_hour_matrix(
         px, py = _to_proj().transform(lons, lats)
         cand_xy = np.column_stack((px, py))
 
-        grouped: dict[int, list[tuple[tuple[float, float], int, float, np.ndarray]]] = {}
-        new_vecs: dict[tuple[float, float], np.ndarray] = {k: np.full(n_dists, np.inf, dtype=np.float64) for k in keys_list}
-        for pos, ck in enumerate(keys_list):
-            pt = cand_xy[pos]
+        doors = []
+        for pt in cand_xy:
             c_cands = kernel.candidates_for_point(
                 pt,
                 graph,
@@ -538,45 +591,31 @@ def _compute_drive_hour_matrix(
                 window_extra_m=kernel.CANDIDATE_WINDOW_EXTRA_M,
                 max_distance_m=kernel.MAX_FEEDER_DISTANCE_M,
             )
-            for comp, entries in c_cands.items():
-                if comp not in comp_index:
-                    continue
-                for c_dist_m, c_node in entries:
-                    c_hrs = float(c_dist_m) / 1000.0 / ACCESS_SPEED
-                    grouped.setdefault(int(c_node), []).append((ck, comp, c_hrs, pt))
+            doors.append([(float(m) / 1000.0 / ACCESS_SPEED, int(node)) for entries in c_cands.values() for m, node in entries])
 
-        source_nodes = list(grouped.keys())
-        chunk_size = kernel.MAX_SOURCE_CHUNK
-        for offset in range(0, len(source_nodes), chunk_size):
-            batch = source_nodes[offset : offset + chunk_size]
-            hours = dijkstra(graph.nh_graph, directed=False, indices=batch)
-            for row_i, src_node in enumerate(batch):
-                row_hours = hours[row_i]
-                for ck, comp, c_hrs, pt in grouped[src_node]:
-                    d_pos, d_hrs, d_nodes = comp_index[comp]
-                    net = row_hours[d_nodes]
-                    tot = net + c_hrs + d_hrs
-                    vec = new_vecs[ck]
-                    # Fast minimum update; handles repeated d_pos entries cleanly.
-                    np.minimum.at(vec, d_pos, tot)
-                    # Exact same-coordinate hub/district has 0.0 drive hours (matching nh_travel_matrix).
-                    same = (districts_xy[d_pos, 0] == pt[0]) & (districts_xy[d_pos, 1] == pt[1]) & np.isfinite(net)
-                    if same.any():
-                        vec[d_pos[same]] = 0.0
-            del hours
+        new_vecs: dict[tuple[float, float], np.ndarray] = {}
+        for ck, pt, hours in zip(keys_list, cand_xy, _hours_to_nodes(graph, doors, leg_nodes)):
+            vec = np.full(n_dists, np.inf, dtype=np.float64)
+            np.minimum.at(vec, leg_pos, hours + leg_hours)  # the best of a district's last legs
+            # Exact same-coordinate hub/district has 0.0 drive hours (matching nh_travel_matrix).
+            vec[leg_pos[(districts_xy[leg_pos] == pt).all(axis=1) & np.isfinite(hours)]] = 0.0
+            new_vecs[ck] = vec
 
+        vectors.update(new_vecs)
         with _CACHE_LOCK:
             cand_vectors.update(new_vecs)
+            for oldest in list(cand_vectors)[:max(len(cand_vectors) - MAX_CACHED_SITES, 0)]:
+                del cand_vectors[oldest]
 
     for idx, ck in enumerate(cand_keys):
-        matrix[idx] = cand_vectors[ck]
+        matrix[idx] = vectors[ck]
     return matrix
 
 
 def _weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
     valid = np.isfinite(values) & np.isfinite(weights) & (weights > 0)
     if not valid.any():
-        return 0.0
+        return math.nan
     v = values[valid]
     w = weights[valid]
     order = np.argsort(v, kind="mergesort")
@@ -776,11 +815,14 @@ def optimize_hub_locations(
     fixed_hubs: list[str] | None = None,
     include_assignments: bool = False,
 ) -> dict[str, Any]:
-    """Select optimal logistics hub locations across India's NH network.
+    """Select logistics hub locations across India's NH network.
 
     Uses deterministic greedy initialization (seeded with `fixed_hubs`) followed
     by Teitz-Bart 1-swap local search over Stage 4 multi-component highway
-    drive-hour estimates.
+    drive-hour estimates. The result is a good set, not a proven best one.
+    Without `candidate_pools`, the candidates are the `custom_candidates` if
+    there are any, and otherwise the logistics parks and container depots.
+    Shares are of the demand that at least one candidate can reach by road.
     """
     (
         k,
@@ -805,6 +847,7 @@ def optimize_hub_locations(
     )
 
     notes: list[str] = []
+    _check_own_sites(store, validated_custom)
 
     # 1. Acquire coherent highway graph snapshot (builds deferred graph if needed).
     try:
@@ -858,7 +901,7 @@ def optimize_hub_locations(
         )
     if k > len(candidates):
         raise InvalidRequestError(
-            f"num_hubs={k} exceeds the {len(candidates)} available candidate hub(s)."
+            f"num_hubs={k} exceeds the {len(candidates)} available candidate hub(s). Ask for fewer hubs or add candidate_pools."
         )
 
     # 5. Compute/retrieve cached (C, D_all) drive-hour matrix.
@@ -884,12 +927,15 @@ def optimize_hub_locations(
     ]
 
     if not reachable_mask.any():
-        raise DataUnavailableError(
-            "No demand districts are reachable from the active candidate hubs on the highway network."
+        raise InvalidRequestError(
+            "No demand district can be reached by road from these candidates. Islands have no road link to the mainland."
         )
 
     reach_indices = np.flatnonzero(reachable_mask)
     dist_matrix = full_matrix[:, reach_indices]
+    stranded = [c["position"] for c, hours in zip(candidates, dist_matrix) if c["pool"] == "custom" and not np.isfinite(hours).any()]
+    if stranded:
+        notes.append(f"No demand district has a road link to {_own(stranded)}.")
 
     if effective_weight_by == "uniform":
         weights = np.ones(len(reach_indices), dtype=np.float64)
@@ -920,7 +966,10 @@ def optimize_hub_locations(
     )
 
     if swaps_applied:
-        notes.append(f"Teitz-Bart local search applied {swaps_applied} improving 1-swap(s) over greedy.")
+        notes.append(
+            f"Teitz-Bart local search applied {swaps_applied} improving 1-swap(s) over greedy, so marginal_gain_by_hub "
+            "(the greedy order) can name hubs that are not in selected_hubs."
+        )
 
     # 8. Build assignments & summary statistics (deterministic tie-break by candidate index).
     selected_sorted = sorted(selected_indices)
@@ -928,9 +977,17 @@ def optimize_hub_locations(
     best_slot = np.argmin(sel_d, axis=0)
     best_hours = sel_d[best_slot, np.arange(len(reach_indices))]
 
-    weighted_mean = float(np.dot(weights, best_hours[np.isfinite(best_hours)]) / weights[np.isfinite(best_hours)].sum()) if np.isfinite(best_hours).any() else 0.0
+    # Times are of the districts that are served; with none there is no time, which is not the same as 0 hours.
+    served = np.isfinite(best_hours)
+    served_weight = float(weights[served].sum())
+    weighted_mean = float(np.dot(weights[served], best_hours[served]) / served_weight) if served_weight > 0 else math.nan
     weighted_median = _weighted_median(best_hours, weights)
-    max_hours = float(np.max(best_hours[np.isfinite(best_hours)])) if np.isfinite(best_hours).any() else 0.0
+    max_hours = float(best_hours[served].max()) if served.any() else math.nan
+    if not served.all():
+        notes.append(
+            f"{int((~served).sum())} demand district(s) with {100.0 * (1.0 - served_weight / total_weight):.1f}% of the demand have no "
+            "road link to the selected hubs: the drive times leave them out, the shares within a time count them as not served."
+        )
 
     within_4 = 100.0 * float(np.dot(weights, best_hours <= 4.0)) / total_weight
     within_8 = 100.0 * float(np.dot(weights, best_hours <= 8.0)) / total_weight

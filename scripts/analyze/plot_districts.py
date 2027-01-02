@@ -11,6 +11,7 @@ the village map's render lock: matplotlib's pyplot is not thread-safe.
 from __future__ import annotations
 
 import argparse
+import io
 import sys
 from pathlib import Path
 
@@ -55,7 +56,7 @@ def render_district_map(store, metric: str, state: str | None = None, *, output_
     """Write a PNG choropleth of `metric` for a state (or India); returns a summary with the file path."""
     from matplotlib.patches import Patch
 
-    from scripts.analyze.plot_villages import RENDER_LOCK, map_figure, safe_filename_component
+    from scripts.analyze.plot_villages import RENDER_LOCK, map_figure, safe_filename_component, write_whole
     from server.services import logistics_insights as li
 
     definition = li.metric_registry().get(metric)
@@ -118,7 +119,9 @@ def render_district_map(store, metric: str, state: str | None = None, *, output_
                   frameon=False)
         for i, line in enumerate(FOOTER_LINES):
             fig.text(0.01, 0.012 + 0.016 * (len(FOOTER_LINES) - 1 - i), line, fontsize=6, color=MUTED)
-        fig.savefig(output_path, bbox_inches="tight", facecolor=SURFACE)
+        picture = io.BytesIO()
+        fig.savefig(picture, format=output_path.suffix[1:] or "png", bbox_inches="tight", facecolor=SURFACE)
+        write_whole(output_path, picture.getvalue())
         fig.clear()
     return {
         "status": "success", "metric": metric, "metric_label": definition["label"], "unit": definition["unit"],
