@@ -3,7 +3,7 @@ GISIndia4Logistics — Open Geospatial & Multimodal Freight Intelligence Platfor
 """
 
 # The only place the version is written: pyproject.toml, the API, MCP and the citation read it from here.
-__version__ = "3.1.0"
+__version__ = "3.2.0"
 
 __all__ = [
     "get_district",
@@ -12,8 +12,12 @@ __all__ = [
     "calculate_od_freight_cost",
     "find_nearest",
     "simulate_port_catchment",
+    "optimize_hub_locations",
     "plot_villages",
     "plot_district_map",
+    "plot_route_map",
+    "plot_catchment_map",
+    "plot_hub_network_map",
     "search_places",
     "locate_point",
     "list_facilities",
@@ -25,6 +29,18 @@ __all__ = [
     "find_underserved_villages",
     "route_toll_plazas",
     "distance_matrix",
+    "compare_freight",
+    "plan_warehouses",
+    "assess_resilience",
+    "plan_network",
+    "list_road_sections",
+    "read_places",
+    "read_network",
+    "export_study",
+    "open_study",
+    "rerun_study",
+    "planning_options",
+    "planning_templates",
     "get_dataset_info",
     "get_data_store",
 ]

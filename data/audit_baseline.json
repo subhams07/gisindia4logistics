@@ -105,6 +105,8 @@
  "rail:dfc_stations": 54,
  "rail:freight": 84,
  "rail:stations": 9924,
+ "rail:terminal_evidence": 153,
+ "rail:terminal_facilities": 127,
  "roads:nh_network": 203961,
  "roads:toll_plazas": 1585,
  "villages:andaman_and_nicobar_islands_soi_villages": 582,

@@ -128,6 +128,24 @@ def test_body_cap_parse_errors_batches_and_protocol_header(env):
     assert bad.status_code == 400
 
 
+@pytest.mark.parametrize("body, status, code", [
+    ('{"jsonrpc":"2.0","id":1,"method":"ping","params":' + "[" * 50_000 + "]" * 50_000 + "}", 400, -32700),
+    ('{"jsonrpc":"2.0","id":1e400,"method":"ping"}', 400, -32600), ('{"jsonrpc":"2.0","id":true,"method":"ping"}', 400, -32600),
+    ('{"jsonrpc":"2.0","id":1,"method":"\\ud800"}', 200, -32601), ('{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"\\ud800"}}', 200, -32002),
+    ('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\\ud800","arguments":{}}}', 200, -32601)])
+def test_odd_json_gets_an_error_of_the_protocol(env, body, status, code):
+    """Nested without end, a number beyond every limit, half of a surrogate pair: each was an internal error once."""
+    with TestClient(app, raise_server_exceptions=False) as client:
+        answer = client.post("/mcp", headers=auth(), content=body)
+        half = client.post("/mcp", headers=auth(), content='{"jsonrpc":"2.0","id":"\\ud800","method":"ping"}')
+        deep = client.post("/mcp", headers=auth(), content='{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"gis_plan_highway_route",'
+                                                           '"arguments":{"origin":' + '{"a":' * 900 + "1" + "}" * 900 + "}}}")
+    assert (answer.status_code, answer.json()["error"]["code"]) == (status, code) and "ud800" not in answer.json()["error"]["message"]
+    assert half.status_code == 200 and half.json() == {"jsonrpc": "2.0", "id": "\ud800", "result": {}}
+    told = deep.json()
+    assert told["id"] == 7 and told["result"]["isError"] and json.loads(told["result"]["content"][0]["text"])["code"] == "invalid_request"
+
+
 def test_lifecycle_notifications_get_202_and_get_is_405(env):
     with TestClient(app) as client:
         init = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -139,7 +157,7 @@ def test_lifecycle_notifications_get_202_and_get_is_405(env):
     assert init.json()["result"]["protocolVersion"] == "2025-06-18"
     assert note.status_code == 202 and note.content == b""
     assert reply.status_code == 202
-    assert len(listed.json()["result"]["tools"]) == 22
+    assert len(listed.json()["result"]["tools"]) == 25
     assert get.status_code == 405 and get.headers["allow"] == "POST"
 
 

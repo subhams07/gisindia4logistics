@@ -1,4 +1,5 @@
 """Stage 4 end to end on a small synthetic country: generation, manifest, audit and publication."""
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -48,6 +49,8 @@ def test_a_run_writes_the_seven_outputs_and_a_manifest_that_matches_them(world):
     assert manifest == pm.read_manifest(analysis / pm.MANIFEST_FILENAME)
     assert issues(root / "data", analysis) == []
     assert manifest["run_id"] == RUN and manifest["config"]["alpha"] == 0.85 and manifest["config"]["beta"] == 1.65
+    assert manifest["config"]["gravity_scope"] == "commercial"
+    assert len(manifest["config"]["capacities"]) == 22
     assert manifest["graph"]["selected_source"] == "roads/india_nh_network.parquet" and manifest["graph"]["node_count"] > 0
     assert set(manifest["inputs"]) == {*pm.FIXED_INPUTS, "roads/india_nh_network.parquet"}
     assert str(root) not in json.dumps(manifest)  # Logical paths only: the manifest is published.
@@ -132,6 +135,27 @@ def test_an_edited_input_is_reported_only_when_the_source_is_given(staged):
     (source / "logistics_hubs/ports.csv").write_text("name\n")
     assert issues(source, analysis) == ["input changed: logistics_hubs/ports.csv"]
     assert pm.validate_manifest(analysis) == []
+
+
+def test_line_endings_of_the_working_copy_do_not_change_the_recorded_hashes(staged, tmp_path):
+    """pandas writes CRLF on Windows and Git stores LF: the run of either computer must match a clean checkout."""
+    source, analysis = staged
+    path = source / "rail/dfc_stations.csv"
+    lf = path.read_bytes().replace(b"\r\n", b"\n")
+    for content in (lf, lf.replace(b"\n", b"\r\n")):
+        path.write_bytes(content)
+        assert issues(source, analysis) == []
+    path.write_bytes(lf + b"\r")
+    assert issues(source, analysis) == ["input changed: rail/dfc_stations.csv"]
+
+    # A pair split between two read blocks counts as one line ending, and binary files are hashed as they are.
+    long = tmp_path / "long.csv"
+    long.write_bytes(b"a" * (1024 * 1024 - 1) + b"\r\nb\r\r\n")
+    expected = hashlib.sha256(b"a" * (1024 * 1024 - 1) + b"\nb\r\n").hexdigest()
+    assert pm.hash_files({"long": long}) == {"long": expected}
+    binary = tmp_path / "x.parquet"
+    binary.write_bytes(b"1\r\n2")
+    assert pm.hash_files({"x": binary}) == {"x": hashlib.sha256(b"1\r\n2").hexdigest()}
 
 
 def test_changed_or_added_code_is_reported(staged, monkeypatch):
@@ -252,6 +276,7 @@ WRONG_VALUES = {
     "faster port ignored": (MATRIX, put(0, drive_hours_to_mumbai=0.2, road_km_to_mumbai=15.0), "summary: no major port is faster"),
     "port row not from the matrix": (SUMMARY, put(0, port_road_distance_km=30.0), "summary: a nearest major port repeats the matrix"),
     "freight cost": (FREIGHT, put(0, road_cost_per_ton_inr=251.3), "freight: costs recomputed"),
+    "freight co2": (FREIGHT, put(0, road_co2_kg_per_ton=99.99), "freight: costs recomputed"),
     "cheapest mode": (FREIGHT, put(0, optimal_mode="Conventional Rail"), "freight: costs recomputed"),
     "port share": (HINTERLAND, put(0, primary_port_probability=17.5), "hinterland: gravity shares recomputed"),
     "hub without its catchments": (ISO, lambda f: f[f.hub_name != "M2"], "isochrones_mmlp: every source hub and threshold"),

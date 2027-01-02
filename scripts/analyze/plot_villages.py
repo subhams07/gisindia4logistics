@@ -9,8 +9,11 @@ Generates:
 
 import sys
 import threading
+import time
+import io
 import json
 import html
+import os
 import re
 import argparse
 from pathlib import Path
@@ -52,6 +55,22 @@ def safe_filename_component(value: str) -> str:
     if not component:
         raise ValueError("A non-empty state or district name is required")
     return component
+
+
+def write_whole(path: Path, data: bytes) -> None:
+    """Put a finished picture in place in one step: another program drawing the same map must not read half of it."""
+    part = Path(path).with_name(f"{Path(path).name}.{os.getpid()}.part")
+    part.write_bytes(data)
+    try:
+        for wait in (0.02, 0.05, 0.1, 0.2, 0.5, 1.0):
+            try:
+                os.replace(part, path)
+                return
+            except PermissionError:  # Windows, while somebody reads the picture that is there
+                time.sleep(wait)
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def validate_metric(metric: str) -> str:
@@ -361,9 +380,10 @@ def plot_villages_static(gdf: gpd.GeoDataFrame, state: str, district: str, metri
     ax.axis("off")
     fig.text(0.01, 0.01, MAP_FOOTER, fontsize=7, color="#6b6158")
     fig.tight_layout()
-    fig.savefig(output_png, bbox_inches="tight")
+    picture = io.BytesIO()
+    fig.savefig(picture, format="png", bbox_inches="tight")
+    write_whole(output_png, picture.getvalue())
     fig.clear()
-    print(f"Wrote static map -> {output_png}")
     return output_png
 
 
@@ -418,8 +438,6 @@ def render_village_map(state: str, district: str, metric: str = "dist_rail_stati
 
 
 def _render_village_map(state, district, metric, output_format, *, output_dir, output_path, data_dir=None):
-    from contextlib import redirect_stdout
-
     validate_metric(metric)
     paths = village_map_paths(state, district, metric, output_format, output_dir, output_path)
     gdf = load_district_villages_gdf(state=state, district=district, data_dir=data_dir)
@@ -432,8 +450,7 @@ def _render_village_map(state, district, metric, output_format, *, output_dir, o
                 encoding="utf-8",
             )
         else:
-            with redirect_stdout(sys.stderr):  # stdout may be a JSON-RPC channel
-                plot_villages_static(gdf=gdf, state=state, district=district, metric=metric, output_png=path)
+            plot_villages_static(gdf=gdf, state=state, district=district, metric=metric, output_png=path)
         outputs[f"{kind}_map_path"] = str(path)
     return {"status": "success", "state": state, "district": district, "metric": metric,
             "villages_count": len(gdf), "outputs": outputs}

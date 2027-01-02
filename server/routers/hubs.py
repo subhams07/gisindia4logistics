@@ -48,7 +48,7 @@ def query_rail_stations(
 
 @router.get("/rail/dfc")
 def get_dfc_roster(store: DataStore = Depends(get_data_store)):
-    """Get roster of Dedicated Freight Corridor alignments and 54 junction stations."""
+    """Get Dedicated Freight Corridor alignments and the sample of 54 locations, including pending points."""
     return facilities.dfc_roster(store)
 
 

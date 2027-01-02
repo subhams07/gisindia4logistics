@@ -52,6 +52,17 @@ def estimate_tolls(distance_km: float, vehicle_type: VehicleType) -> TollEstimat
     return TollEstimate(plaza_count=count, cost_inr=count * TOLL_RATE_PER_PLAZA_INR[VehicleType(vehicle_type).value])
 
 
+def route_tier(origin_feeder_km: float, destination_feeder_km: float, bridge_count: int, max_bridge_m: float, *,
+               no_network_leg: bool, isolated: bool = False) -> Literal["network_exact", "modelled_connectivity", "low_confidence"]:
+    """How far to trust a modelled route: marked junction bridges and long straight-line feeders lower it."""
+    from scripts.clean.graph_builder import BRIDGE_MAX_METERS, SCALE_MARGIN
+
+    farthest = max(origin_feeder_km, destination_feeder_km)
+    if no_network_leg or isolated or farthest > 50 or max_bridge_m > BRIDGE_MAX_METERS * SCALE_MARGIN:
+        return "low_confidence"
+    return "network_exact" if bridge_count == 0 and farthest <= 25 else "modelled_connectivity"
+
+
 @dataclass(frozen=True)
 class RoutePath:
     """Internal EPSG:7755 network vertices and edge kinds, separate from feeders.
@@ -218,7 +229,7 @@ class RoutingService:
         elif u == v:
             warnings.append("Distinct endpoints selected the same snap node: no network traversal; "
                             "feeder-only via snap node, not an established highway route.")
-        from scripts.clean.graph_builder import BRIDGE_MAX_METERS, SCALE_MARGIN, geodesic_m
+        from scripts.clean.graph_builder import geodesic_m
         direct_m = float(geodesic_m(o, d))
         if not zero and om + dm > FEEDER_EXCESS_RATIO * direct_m:
             warnings.append("Feeder sum exceeds 3x direct geodesic endpoint distance; straight-line feeders "
@@ -228,16 +239,9 @@ class RoutingService:
         for name, km in (("Origin", okm), ("Destination", dkm)):
             if km > 25:
                 warnings.append(f"{name} is {km:.1f}km feeder distance from the selected compatible National Highway node")
-        if bridge_count == 0 and okm <= 25 and dkm <= 25:
-            tier = "network_exact"
-        elif max_bridge <= BRIDGE_MAX_METERS * SCALE_MARGIN and okm <= 50 and dkm <= 50:  # any valid bridge
-            tier = "modelled_connectivity"
-        else:
-            tier = "low_confidence"
-        if not zero and u == v:
-            tier = "low_confidence"
-        if graph.nh_graph.indptr[u + 1] == graph.nh_graph.indptr[u]:
-            tier = "low_confidence"
+        isolated = bool(graph.nh_graph.indptr[u + 1] == graph.nh_graph.indptr[u])
+        tier = route_tier(okm, dkm, bridge_count, max_bridge, no_network_leg=not zero and u == v, isolated=isolated)
+        if isolated:
             warnings.append("Selected snap node is isolated; no physical network connectivity is established.")
         geometry = None
         simplified = False

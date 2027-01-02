@@ -1,781 +1,781 @@
 state,district,district_code,pop_2011,method,villages,pop_2026_projected
-Andaman and Nicobar Islands,NICOBARS,603.0,35775,blended,67,38165
-Andaman and Nicobar Islands,NORTH AND MIDDLE ANDAMAN,632.0,105935,census2011,275,113010
-Andaman and Nicobar Islands,SOUTH ANDAMANS,602.0,238871,census2011,177,254825
-Andhra Pradesh,Alluri Sitarama Raju,745.0,5761468,blended,3428,6186236
-Andhra Pradesh,Anakapalli,744.0,1494537,census2011,735,1604723
-Andhra Pradesh,Ananthapuramu,502.0,2155899,census2011,512,2314844
-Andhra Pradesh,Annamayya,753.0,1738926,blended,543,1867129
-Andhra Pradesh,Bapatla,750.0,1216917,blended,286,1306635
-Andhra Pradesh,Chittoor,503.0,1828383,census2011,847,1963182
-Andhra Pradesh,Dr. B.R. Ambedkar Konaseema,747.0,1127050,census2011,326,1210142
-Andhra Pradesh,East Godavari,505.0,1119143,blended,271,1201653
-Andhra Pradesh,Eluru,748.0,3002033,blended,674,3223360
-Andhra Pradesh,Guntur,506.0,1034746,census2011,201,1111033
-Andhra Pradesh,Kakinada,746.0,1458885,census2011,421,1566442
-Andhra Pradesh,Krishna,510.0,1958878,census2011,497,2103297
-Andhra Pradesh,Kurnool,511.0,1798965,census2011,476,1931595
-Andhra Pradesh,NTR,749.0,1701424,census2011,317,1826863
-Andhra Pradesh,Nandyal,755.0,2202224,census2011,489,2364584
-Andhra Pradesh,Palnadu,751.0,3039440,census2011,402,3263525
-Andhra Pradesh,Parvathipuram Manyam,743.0,1487136,blended,971,1596776
-Andhra Pradesh,Prakasam,517.0,2719381,census2011,872,2919869
-Andhra Pradesh,Sri Potti Sriramulu Nellore,515.0,2131903,blended,728,2289079
-Andhra Pradesh,Sri Sathya Sai,754.0,1892165,census2011,476,2031666
-Andhra Pradesh,Srikakulam,519.0,1871449,census2011,1427,2009423
-Andhra Pradesh,Tirupati,752.0,2433746,blended,1056,2613175
-Andhra Pradesh,Visakhapatnam,520.0,264599,blended,94,284107
-Andhra Pradesh,Vizianagaram,521.0,1594170,blended,970,1711701
-Andhra Pradesh,West Godavari,523.0,1102954,census2011,299,1184270
-Andhra Pradesh,Y.S.R.,504.0,1884738,census2011,729,2023691
-Arunachal Pradesh,ANJAW,628.0,21176,village_census,313,24547
-Arunachal Pradesh,BICHOM,787.0,9752,village_census,62,11304
-Arunachal Pradesh,CHANGLANG,229.0,149665,village_census,384,173490
-Arunachal Pradesh,DIBANG VALLEY,230.0,8072,village_census,152,9357
-Arunachal Pradesh,EAST KAMENG,231.0,62849,village_census,278,72854
-Arunachal Pradesh,EAST SIANG,232.0,70571,village_census,81,81805
-Arunachal Pradesh,KAMLE,718.0,22353,village_census,248,25911
-Arunachal Pradesh,KEYI PANYOR,786.0,25762,village_census,201,29863
-Arunachal Pradesh,KRA DAADI,677.0,46527,village_census,363,53934
-Arunachal Pradesh,KURUNG KUMEY,233.0,45524,village_census,387,52771
-Arunachal Pradesh,LEPA RADA,724.0,19800,village_census,75,22952
-Arunachal Pradesh,LOHIT,234.0,50406,village_census,133,58430
-Arunachal Pradesh,LONGDING,666.0,57239,village_census,84,66351
-Arunachal Pradesh,LOWER DIBANG VALLEY,235.0,53430,village_census,312,61935
-Arunachal Pradesh,LOWER SIANG,719.0,22640,village_census,116,26244
-Arunachal Pradesh,LOWER SUBANSIRI,236.0,41895,village_census,211,48564
-Arunachal Pradesh,NAMSAI,678.0,95991,village_census,183,111272
-Arunachal Pradesh,PAKKE KESSANG,723.0,12486,village_census,87,14474
-Arunachal Pradesh,PAPUMPARE,237.0,176649,village_census,503,204769
-Arunachal Pradesh,SHI YOMI,725.0,13316,village_census,120,15436
-Arunachal Pradesh,SIANG,679.0,38444,village_census,139,44564
-Arunachal Pradesh,TAWANG,238.0,49998,village_census,246,57957
-Arunachal Pradesh,TIRAP,239.0,52814,village_census,115,61221
-Arunachal Pradesh,UPPER SIANG,240.0,35335,village_census,124,40960
-Arunachal Pradesh,UPPER SUBANSIRI,241.0,76966,village_census,497,89218
-Arunachal Pradesh,WEST KAMENG,242.0,77619,village_census,268,89975
-Arunachal Pradesh,WEST SIANG,243.0,46448,village_census,120,53842
-Assam,BAJALI,739.0,412255,village_census,241,485066
-Assam,BAKSA,616.0,560843,village_census,418,659897
-Assam,BARPETA,280.0,1278777,village_census,612,1504630
-Assam,BISWANATH,705.0,750636,village_census,969,883211
-Assam,BONGAIGAON,281.0,746036,village_census,575,877798
-Assam,CACHAR,282.0,1736665,village_census,1066,2043389
-Assam,CHARAIDEO,708.0,434491,village_census,331,511229
-Assam,CHIRANG,612.0,464963,village_census,495,547083
-Assam,DARANG,283.0,889426,village_census,546,1046513
-Assam,DHEMAJI,284.0,684533,village_census,1320,805433
-Assam,DHUBRI,285.0,1575358,village_census,971,1853592
-Assam,DIBRUGARH,286.0,1326371,village_census,1367,1560630
-Assam,DIMA HASAO,299.0,214108,village_census,702,251923
-Assam,GOALPARA,287.0,1006765,village_census,836,1184576
-Assam,GOLAGHAT,288.0,1061416,village_census,1120,1248880
-Assam,HAILAKANDI,289.0,659314,village_census,337,775760
-Assam,HOJAI,709.0,932150,village_census,414,1096783
-Assam,JORHAT,290.0,924977,village_census,624,1088343
-Assam,KAMRUP METRO,618.0,1237287,village_census,233,1455813
-Assam,KAMRUP RURAL,291.0,1545369,village_census,1103,1818307
-Assam,KARBI ANGLONG,292.0,660973,village_census,2277,777712
-Assam,KOKRAJHAR,294.0,880330,village_census,1071,1035811
-Assam,LAKHIMPUR,295.0,1043785,village_census,1197,1228135
-Assam,MAJULI,706.0,172810,village_census,256,203331
-Assam,MARIGAON,296.0,941247,village_census,628,1107487
-Assam,NAGAON,297.0,1906511,village_census,1035,2243233
-Assam,NALBARI,298.0,779404,village_census,471,917060
-Assam,SIBSAGAR,300.0,716591,village_census,557,843153
-Assam,SONITPUR,301.0,1173059,village_census,937,1380241
-Assam,SOUTH SALMARA,707.0,384529,village_census,144,452443
-Assam,SRIBHUMI,293.0,1228720,village_census,950,1445732
-Assam,TAMULPUR,756.0,381288,village_census,267,448630
-Assam,TINSUKIA,302.0,1327965,village_census,1201,1562506
-Assam,UDALGURI,617.0,871258,village_census,821,1025137
-Assam,WEST KARBI ANAGLONG,710.0,295366,village_census,569,347533
-Bihar,Araria,188.0,2806899,census2011,733,3566344
-Bihar,Arwal,611.0,661150,census2011,315,840033
-Bihar,Aurangabad,189.0,2564831,census2011,1852,3258782
-Bihar,Banka,190.0,2045924,blended,2096,2599477
-Bihar,Begusarai,191.0,2955574,census2011,1138,3755246
-Bihar,Bhagalpur,192.0,3063374,census2011,1523,3892212
-Bihar,Bhojpur,193.0,2748358,census2011,1194,3491964
-Bihar,Buxar,194.0,1713561,census2011,1117,2177189
-Bihar,Darbhanga,195.0,4100967,blended,1248,5210541
-Bihar,Gaya,196.0,4422163,census2011,2834,5618641
-Bihar,Gopalganj,197.0,2573784,census2011,1525,3270157
-Bihar,Jamui,198.0,1765340,census2011,1507,2242977
-Bihar,Jehanabad,199.0,1156213,blended,573,1469042
-Bihar,Kaimur (Bhabua),200.0,1632433,census2011,1684,2074110
-Bihar,Katihar,201.0,3076665,census2011,1525,3909099
-Bihar,Khagaria,202.0,1677535,census2011,285,2131415
-Bihar,Kishanganj,203.0,1692838,blended,769,2150859
-Bihar,Lakhisarai,204.0,961201,blended,467,1221267
-Bihar,Madhepura,205.0,2004904,blended,429,2547359
-Bihar,Madhubani,206.0,4584704,census2011,1090,5825159
-Bihar,Munger,207.0,1374222,blended,847,1746037
-Bihar,Muzaffarpur,208.0,4827226,census2011,1737,6133299
-Bihar,Nalanda,209.0,2907052,census2011,987,3693595
-Bihar,Nawada,210.0,2210829,census2011,1057,2808999
-Bihar,Pashchim Champaran,211.0,3980884,census2011,1463,5057967
-Bihar,Patna,212.0,5784688,census2011,1378,7349816
-Bihar,Purba Champaran,213.0,5146508,census2011,1275,6538967
-Bihar,Purnia,214.0,3251899,census2011,1228,4131745
-Bihar,Rohtas,215.0,2984469,census2011,1980,3791958
-Bihar,Saharsa,216.0,1883801,census2011,458,2393490
-Bihar,Samastipur,217.0,3912446,census2011,1147,4971013
-Bihar,Saran,218.0,3958312,census2011,1740,5029288
-Bihar,Sheikhpura,219.0,662779,blended,287,842103
-Bihar,Sheohar,220.0,683510,blended,197,868443
-Bihar,Sitamarhi,221.0,3260944,census2011,815,4143238
-Bihar,Siwan,222.0,3346259,census2011,1512,4251636
-Bihar,Supaul,223.0,2205224,census2011,548,2801878
-Bihar,Vaishali,224.0,3509981,census2011,1515,4459655
+Andaman and Nicobar Islands,NICOBARS,603.0,36842,census2011,67,39303
+Andaman and Nicobar Islands,NORTH AND MIDDLE ANDAMAN,632.0,105597,census2011,274,112650
+Andaman and Nicobar Islands,SOUTH ANDAMANS,602.0,238142,census2011,175,254047
+Andhra Pradesh,Alluri Sitarama Raju,745.0,914999,subdistrict_census,3428,992188
+Andhra Pradesh,Anakapalli,744.0,1726998,subdistrict_census,735,1872686
+Andhra Pradesh,Ananthapuramu,502.0,2241105,subdistrict_census,512,2430163
+Andhra Pradesh,Annamayya,753.0,1697308,subdistrict_census,543,1840491
+Andhra Pradesh,Bapatla,750.0,1586918,subdistrict_census,286,1720789
+Andhra Pradesh,Chittoor,503.0,1872951,subdistrict_census,847,2030951
+Andhra Pradesh,Dr. B.R. Ambedkar Konaseema,747.0,1719093,subdistrict_census,326,1864114
+Andhra Pradesh,East Godavari,505.0,1832332,subdistrict_census,271,1986906
+Andhra Pradesh,Eluru,748.0,1999182,subdistrict_census,674,2167831
+Andhra Pradesh,Guntur,506.0,2091075,subdistrict_census,201,2267476
+Andhra Pradesh,Kakinada,746.0,2092374,subdistrict_census,421,2268885
+Andhra Pradesh,Krishna,510.0,1735079,subdistrict_census,497,1881449
+Andhra Pradesh,Kurnool,511.0,2271686,subdistrict_census,476,2463323
+Andhra Pradesh,NTR,749.0,2218591,subdistrict_census,317,2405749
+Andhra Pradesh,Nandyal,755.0,1781777,subdistrict_census,489,1932086
+Andhra Pradesh,Palnadu,751.0,2041723,subdistrict_census,402,2213961
+Andhra Pradesh,Parvathipuram Manyam,743.0,925340,subdistrict_census,971,1003401
+Andhra Pradesh,Prakasam,517.0,2288026,subdistrict_census,872,2481042
+Andhra Pradesh,Sri Potti Sriramulu Nellore,515.0,2469712,subdistrict_census,728,2678055
+Andhra Pradesh,Sri Sathya Sai,754.0,1840043,subdistrict_census,476,1995267
+Andhra Pradesh,Srikakulam,519.0,2191437,subdistrict_census,1427,2376305
+Andhra Pradesh,Tirupati,752.0,2196984,subdistrict_census,1056,2382320
+Andhra Pradesh,Visakhapatnam,520.0,1959544,subdistrict_census,94,2124849
+Andhra Pradesh,Vizianagaram,521.0,1930811,subdistrict_census,970,2093692
+Andhra Pradesh,West Godavari,523.0,1844898,subdistrict_census,299,2000532
+Andhra Pradesh,Y.S.R.,504.0,2060654,subdistrict_census,729,2234489
+Arunachal Pradesh,ANJAW,628.0,21167,village_census,313,24537
+Arunachal Pradesh,BICHOM,787.0,9748,village_census,63,11300
+Arunachal Pradesh,CHANGLANG,229.0,149601,village_census,385,173416
+Arunachal Pradesh,DIBANG VALLEY,230.0,8084,village_census,153,9371
+Arunachal Pradesh,EAST KAMENG,231.0,62822,village_census,277,72822
+Arunachal Pradesh,EAST SIANG,232.0,70541,village_census,81,81770
+Arunachal Pradesh,KAMLE,718.0,22343,village_census,248,25900
+Arunachal Pradesh,KEYI PANYOR,786.0,25751,village_census,201,29850
+Arunachal Pradesh,KRA DAADI,677.0,46507,village_census,363,53910
+Arunachal Pradesh,KURUNG KUMEY,233.0,45504,village_census,387,52748
+Arunachal Pradesh,LEPA RADA,724.0,19791,village_census,75,22941
+Arunachal Pradesh,LOHIT,234.0,50384,village_census,133,58405
+Arunachal Pradesh,LONGDING,666.0,57809,village_census,84,67011
+Arunachal Pradesh,LOWER DIBANG VALLEY,235.0,53392,village_census,311,61891
+Arunachal Pradesh,LOWER SIANG,719.0,22630,village_census,116,26232
+Arunachal Pradesh,LOWER SUBANSIRI,236.0,41877,village_census,211,48543
+Arunachal Pradesh,NAMSAI,678.0,95950,village_census,183,111224
+Arunachal Pradesh,PAKKE KESSANG,723.0,12481,village_census,87,14468
+Arunachal Pradesh,PAPUMPARE,237.0,176573,village_census,503,204681
+Arunachal Pradesh,SHI YOMI,725.0,13310,village_census,120,15429
+Arunachal Pradesh,SIANG,679.0,38427,village_census,139,44544
+Arunachal Pradesh,TAWANG,238.0,49977,village_census,246,57933
+Arunachal Pradesh,TIRAP,239.0,52791,village_census,114,61195
+Arunachal Pradesh,UPPER SIANG,240.0,35320,village_census,124,40943
+Arunachal Pradesh,UPPER SUBANSIRI,241.0,76933,village_census,497,89180
+Arunachal Pradesh,WEST KAMENG,242.0,77586,village_census,268,89937
+Arunachal Pradesh,WEST SIANG,243.0,46428,village_census,120,53819
+Assam,BAJALI,739.0,406714,village_census,240,478546
+Assam,BAKSA,616.0,556194,village_census,418,654427
+Assam,BARPETA,280.0,1285864,village_census,613,1512969
+Assam,BISWANATH,705.0,753966,village_census,967,887129
+Assam,BONGAIGAON,281.0,744824,village_census,575,876372
+Assam,CACHAR,282.0,1736617,village_census,1066,2043333
+Assam,CHARAIDEO,708.0,434479,village_census,331,511215
+Assam,CHIRANG,612.0,464801,village_census,498,546893
+Assam,DARANG,283.0,895317,village_census,546,1053445
+Assam,DHEMAJI,284.0,685480,village_census,1321,806547
+Assam,DHUBRI,285.0,1579160,village_census,975,1858066
+Assam,DIBRUGARH,286.0,1326335,village_census,1367,1560588
+Assam,DIMA HASAO,299.0,214102,village_census,702,251916
+Assam,GOALPARA,287.0,1007810,village_census,836,1185806
+Assam,GOLAGHAT,288.0,1062366,village_census,1121,1249998
+Assam,HAILAKANDI,289.0,659296,village_census,337,775739
+Assam,HOJAI,709.0,936057,village_census,415,1101380
+Assam,JORHAT,290.0,924529,village_census,623,1087816
+Assam,KAMRUP METRO,618.0,1226960,village_census,232,1443662
+Assam,KAMRUP RURAL,291.0,1552142,village_census,1103,1826276
+Assam,KARBI ANGLONG,292.0,660955,village_census,2277,777691
+Assam,KOKRAJHAR,294.0,876433,village_census,1066,1031226
+Assam,LAKHIMPUR,295.0,1042790,village_census,1196,1226964
+Assam,MAJULI,706.0,172249,village_census,256,202671
+Assam,MARIGAON,296.0,941186,village_census,629,1107415
+Assam,NAGAON,297.0,1902526,village_census,1033,2238544
+Assam,NALBARI,298.0,779383,village_census,471,917035
+Assam,SIBSAGAR,300.0,716571,village_census,557,843129
+Assam,SONITPUR,301.0,1169827,village_census,939,1376438
+Assam,SOUTH SALMARA,707.0,383791,village_census,142,451575
+Assam,SRIBHUMI,293.0,1228686,village_census,950,1445692
+Assam,TAMULPUR,756.0,389711,village_census,268,458540
+Assam,TINSUKIA,302.0,1327929,village_census,1201,1562463
+Assam,UDALGURI,617.0,865168,village_census,821,1017971
+Assam,WEST KARBI ANAGLONG,710.0,295358,village_census,569,347523
+Bihar,Araria,188.0,2811569,census2011,733,3572278
+Bihar,Arwal,611.0,700843,census2011,315,890466
+Bihar,Aurangabad,189.0,2540073,census2011,1853,3227325
+Bihar,Banka,190.0,2034763,census2011,2097,2585296
+Bihar,Begusarai,191.0,2970541,census2011,1137,3774262
+Bihar,Bhagalpur,192.0,3037766,census2011,1519,3859676
+Bihar,Bhojpur,193.0,2728407,census2011,1194,3466615
+Bihar,Buxar,194.0,1706352,census2011,1117,2168029
+Bihar,Darbhanga,195.0,3937385,census2011,1248,5002699
+Bihar,Gaya,196.0,4391418,census2011,2834,5579577
+Bihar,Gopalganj,197.0,2562012,census2011,1525,3255200
+Bihar,Jamui,198.0,1760405,census2011,1507,2236707
+Bihar,Jehanabad,199.0,1125313,census2011,573,1429782
+Bihar,Kaimur (Bhabua),200.0,1626384,census2011,1684,2066425
+Bihar,Katihar,201.0,3071029,census2011,1527,3901938
+Bihar,Khagaria,202.0,1666886,census2011,285,2117885
+Bihar,Kishanganj,203.0,1690400,census2011,769,2147761
+Bihar,Lakhisarai,204.0,1000912,census2011,467,1271723
+Bihar,Madhepura,205.0,2001762,census2011,429,2543366
+Bihar,Madhubani,206.0,4487379,census2011,1090,5701502
+Bihar,Munger,207.0,1367765,census2011,849,1737833
+Bihar,Muzaffarpur,208.0,4801062,census2011,1737,6100056
+Bihar,Nalanda,209.0,2877653,census2011,987,3656242
+Bihar,Nawada,210.0,2219146,census2011,1057,2819567
+Bihar,Pashchim Champaran,211.0,3935042,census2011,1463,4999722
+Bihar,Patna,212.0,5838465,census2011,1378,7418143
+Bihar,Purba Champaran,213.0,5099371,census2011,1275,6479076
+Bihar,Purnia,214.0,3264619,census2011,1228,4147907
+Bihar,Rohtas,215.0,2959918,census2011,1980,3760765
+Bihar,Saharsa,216.0,1900661,census2011,458,2414911
+Bihar,Samastipur,217.0,4261566,census2011,1147,5414592
+Bihar,Saran,218.0,3951862,census2011,1740,5021093
+Bihar,Sheikhpura,219.0,636342,subdistrict_census,287,808513
+Bihar,Sheohar,220.0,656246,subdistrict_census,197,833802
+Bihar,Sitamarhi,221.0,3423574,census2011,815,4349869
+Bihar,Siwan,222.0,3330464,census2011,1512,4231567
+Bihar,Supaul,223.0,2229076,census2011,548,2832183
+Bihar,Vaishali,224.0,3495021,census2011,1515,4440647
 Chandigarh,CHANDIGARH,44.0,1055450,census2011,35,1267000
-Chhattisgarh,BALOD,646.0,1306389,census2011,766,1596140
-Chhattisgarh,BALODA BAZAR,644.0,1289029,census2011,753,1574930
-Chhattisgarh,BALRAMPUR,649.0,940769,census2011,751,1149427
-Chhattisgarh,BASTAR,374.0,723391,blended,636,883836
-Chhattisgarh,BEMETARA,650.0,1103441,census2011,699,1348179
-Chhattisgarh,BIJAPUR,636.0,250149,census2011,749,305631
-Chhattisgarh,BILASPUR,375.0,1130097,census2011,708,1380747
-Chhattisgarh,DAKSHIN BASTAR DANTEWARA,376.0,167345,census2011,255,204461
-Chhattisgarh,DHAMTARI,377.0,796507,census2011,685,973168
-Chhattisgarh,DURG,378.0,891315,census2011,394,1089004
-Chhattisgarh,GARIYABAND,645.0,1574899,census2011,751,1924204
-Chhattisgarh,GAURELA-PENDRA-MARWAHI,734.0,634164,census2011,258,774819
-Chhattisgarh,JANJGIR - CHAMPA,379.0,922143,census2011,441,1126670
-Chhattisgarh,JASHPUR,380.0,846401,census2011,1102,1034129
-Chhattisgarh,KAWARDHA (KABIRDHAM),382.0,813937,census2011,1058,994464
-Chhattisgarh,KHAIRGARH-CHHUIKHADAN-GANDAI,759.0,440991,census2011,525,538801
-Chhattisgarh,KONDAGAON,643.0,691973,census2011,618,845449
-Chhattisgarh,KORBA,383.0,1200482,census2011,808,1466743
-Chhattisgarh,KOREA,384.0,245031,census2011,298,299378
-Chhattisgarh,MAHASAMUND,385.0,1020927,census2011,1243,1247364
-Chhattisgarh,MANENDRAGARH-CHIRMIRI-BHARATPUR,760.0,409146,census2011,402,499893
-Chhattisgarh,MOHLA-MANPUR-AMBAGARH CHOWKI,761.0,464017,census2011,577,566934
-Chhattisgarh,MUNGELI,647.0,877631,census2011,702,1072285
-Chhattisgarh,NARAYANPUR,637.0,142935,blended,443,174637
-Chhattisgarh,RAIGARH,386.0,1161783,census2011,1048,1419461
-Chhattisgarh,RAIPUR,387.0,944867,census2011,458,1154434
-Chhattisgarh,RAJNANDGAON,388.0,620747,census2011,733,758426
-Chhattisgarh,SAKTI,762.0,681842,census2011,474,833071
-Chhattisgarh,SARANGARH-BILAIGARH,763.0,756337,blended,791,924089
-Chhattisgarh,SUKMA,642.0,325000,census2011,426,397083
-Chhattisgarh,SURAJPUR,648.0,809526,census2011,643,989075
-Chhattisgarh,SURGUJA,389.0,598461,census2011,633,731197
-Chhattisgarh,UTTAR BASTAR KANKER,381.0,763525,blended,1185,932871
-Dadra and Nagar Haveli and Daman and Diu,DADRA AND NAGAR HAVELI,465.0,347371,blended,60,911991
-Dadra and Nagar Haveli and Daman and Diu,DAMAN,463.0,189274,blended,24,496922
-Dadra and Nagar Haveli and Daman and Diu,DIU,464.0,50311,census2011,7,132087
-Delhi,CENTRAL,77.0,758465,blended,18,1018338
-Delhi,EAST,78.0,1056867,census2011,16,1418982
-Delhi,NAZUL,,390728,blended,1,524603
-Delhi,NEW DELHI,79.0,184959,blended,22,248331
-Delhi,NORTH,80.0,1156581,blended,70,1552861
-Delhi,NORTH EAST,81.0,1821122,blended,22,2445094
-Delhi,NORTH WEST,82.0,1623696,census2011,37,2180024
-Delhi,SHAHDARA,,1233526,blended,11,1656169
-Delhi,SOUTH,83.0,2114330,blended,44,2838764
-Delhi,SOUTH EAST,670.0,1344728,census2011,27,1805473
-Delhi,SOUTH WEST,84.0,1849504,census2011,70,2483200
-Delhi,WEST,85.0,3253435,blended,31,4368161
-Goa,KUSHAVATI,793.0,495145,census2011,100,542487
-Goa,NORTH GOA,551.0,654786,census2011,220,717392
-Goa,SOUTH GOA,552.0,308614,blended,102,338121
-Gujarat,AHMADABAD,438.0,6416639,census2011,581,7865412
-Gujarat,AMRELI,439.0,1409813,census2011,694,1728126
-Gujarat,ANAND,440.0,2074523,census2011,438,2542917
-Gujarat,ARVALLI,672.0,1040916,census2011,729,1275938
-Gujarat,BANAS KANTHA,441.0,3113474,census2011,1274,3816446
-Gujarat,BHARUCH,442.0,1502907,blended,715,1842239
-Gujarat,BHAVNAGAR,443.0,2300304,census2011,747,2819675
-Gujarat,BOTAD,676.0,1303833,blended,212,1598217
-Gujarat,CHHOTAUDEPUR,668.0,1917581,census2011,904,2350540
-Gujarat,DAHOD,445.0,2163347,census2011,718,2651796
-Gujarat,DANGS,444.0,228887,census2011,311,280566
-Gujarat,DEVBHUMI DWARKA,674.0,843196,blended,317,1033576
-Gujarat,GANDHINAGAR,446.0,1384252,blended,302,1696794
-Gujarat,GIR SOMNATH,675.0,958713,blended,385,1175175
-Gujarat,JAMNAGAR,447.0,1237520,blended,480,1516932
-Gujarat,JUNAGADH,448.0,2049416,census2011,583,2512141
-Gujarat,KACHCHH,449.0,2064798,blended,981,2530996
-Gujarat,KHEDA,450.0,1970944,census2011,598,2415951
-Gujarat,MAHESANA,451.0,2006940,census2011,674,2460075
-Gujarat,MAHISAGAR,669.0,1424139,blended,744,1745687
-Gujarat,MORBI,673.0,1418994,blended,383,1739380
-Gujarat,NARMADA,452.0,587727,census2011,678,720426
-Gujarat,NAVSARI,453.0,1315043,census2011,404,1611958
-Gujarat,PANCH MAHALS,454.0,1479668,census2011,643,1813753
-Gujarat,PATAN,455.0,1345210,census2011,554,1648937
-Gujarat,PORBANDAR,456.0,586252,census2011,185,718618
-Gujarat,RAJKOT,457.0,2615141,census2011,677,3205598
-Gujarat,SABAR KANTHA,458.0,1378830,census2011,768,1690148
-Gujarat,SURAT,459.0,6032934,census2011,758,7395073
-Gujarat,SURENDRANAGAR,460.0,1523699,blended,628,1867726
-Gujarat,TAPI,641.0,797535,census2011,521,977605
-Gujarat,VADODARA,461.0,2256496,census2011,702,2765976
-Gujarat,VALSAD,462.0,1690023,census2011,504,2071603
-Haryana,AMBALA,58.0,1560,village_census,488,1926
-Haryana,BHIWANI,59.0,1215993,census2011,271,1501269
-Haryana,CHARKI DADRI,701.0,510594,census2011,172,630381
-Haryana,FARIDABAD,60.0,1755377,census2011,189,2167194
-Haryana,FATEHABAD,61.0,1025087,blended,244,1265576
-Haryana,GURUGRAM,62.0,1593835,census2011,287,1967754
-Haryana,HISAR,63.0,1776892,census2011,266,2193757
-Haryana,JHAJJAR,64.0,1001246,blended,263,1236141
-Haryana,JIND,65.0,1365630,census2011,305,1686011
-Haryana,KAITHAL,66.0,1136194,blended,278,1402749
-Haryana,KARNAL,67.0,1483039,census2011,430,1830965
-Haryana,KURUKSHETRA,68.0,1049728,blended,418,1295998
-Haryana,MAHENDRAGARH,69.0,968967,blended,360,1196290
-Haryana,NUH,604.0,1207747,blended,441,1491088
-Haryana,PALWAL,619.0,1134665,blended,281,1400861
-Haryana,PANCHKULA,70.0,610793,blended,243,754087
-Haryana,PANIPAT,71.0,1311745,blended,195,1619485
-Haryana,REWARI,72.0,936361,census2011,403,1156034
-Haryana,ROHTAK,73.0,1080951,census2011,145,1334546
-Haryana,SIRSA,74.0,1374617,census2011,327,1697107
-Haryana,SONIPAT,75.0,1546701,blended,344,1909562
-Haryana,YAMUNANAGAR,76.0,1263741,census2011,655,1560219
-Himachal Pradesh,BILASPUR,15.0,382053,village_census,1053,421813
-Himachal Pradesh,CHAMBA,16.0,519212,village_census,1596,573246
-Himachal Pradesh,HAMIRPUR,17.0,454884,village_census,1730,502224
-Himachal Pradesh,KANGRA,18.0,1510460,village_census,3881,1667653
-Himachal Pradesh,KINNAUR,19.0,84142,village_census,660,92899
-Himachal Pradesh,KULLU,20.0,438015,village_census,333,483599
-Himachal Pradesh,LAHUL & SPITI,21.0,31284,village_census,522,34540
-Himachal Pradesh,MANDI,22.0,1000032,village_census,3346,1104105
-Himachal Pradesh,SHIMLA,23.0,814218,village_census,3258,898954
-Himachal Pradesh,SIRMAUR,24.0,528528,village_census,979,583532
-Himachal Pradesh,SOLAN,25.0,580468,village_census,2561,640877
-Himachal Pradesh,UNA,26.0,521306,village_census,853,575558
-Jammu and Kashmir,ANANTNAG,1.0,1065343,village_census,370,1206814
-Jammu and Kashmir,BADGAM,2.0,750362,village_census,485,850006
-Jammu and Kashmir,BANDIPURA,623.0,407441,village_census,132,461547
-Jammu and Kashmir,BARAMULA,3.0,1001045,village_census,547,1133978
+Chhattisgarh,BALOD,646.0,826165,subdistrict_census,766,1009404
+Chhattisgarh,BALODA BAZAR,644.0,1078911,subdistrict_census,753,1318208
+Chhattisgarh,BALRAMPUR,649.0,730491,subdistrict_census,751,892510
+Chhattisgarh,BASTAR,374.0,834375,subdistrict_census,636,1019435
+Chhattisgarh,BEMETARA,650.0,795759,subdistrict_census,699,972255
+Chhattisgarh,BIJAPUR,636.0,255230,census2011,749,311839
+Chhattisgarh,BILASPUR,375.0,1625502,subdistrict_census,708,1986031
+Chhattisgarh,DAKSHIN BASTAR DANTEWARA,376.0,283479,subdistrict_census,255,346353
+Chhattisgarh,DHAMTARI,377.0,799781,census2011,685,977169
+Chhattisgarh,DURG,378.0,1721948,subdistrict_census,394,2103868
+Chhattisgarh,GARIYABAND,645.0,597653,subdistrict_census,751,730210
+Chhattisgarh,GAURELA-PENDRA-MARWAHI,734.0,336420,subdistrict_census,258,411036
+Chhattisgarh,JANJGIR - CHAMPA,379.0,966671,subdistrict_census,441,1181074
+Chhattisgarh,JASHPUR,380.0,851669,census2011,1102,1040565
+Chhattisgarh,KAWARDHA (KABIRDHAM),382.0,822526,census2011,1058,1004958
+Chhattisgarh,KHAIRGARH-CHHUIKHADAN-GANDAI,759.0,368444,subdistrict_census,525,450163
+Chhattisgarh,KONDAGAON,643.0,578824,subdistrict_census,618,707204
+Chhattisgarh,KORBA,383.0,1206640,census2011,808,1474267
+Chhattisgarh,KOREA,384.0,247427,subdistrict_census,298,302305
+Chhattisgarh,MAHASAMUND,385.0,1032754,census2011,1242,1261814
+Chhattisgarh,MANENDRAGARH-CHIRMIRI-BHARATPUR,760.0,411490,subdistrict_census,402,502757
+Chhattisgarh,MOHLA-MANPUR-AMBAGARH CHOWKI,761.0,283947,subdistrict_census,577,346925
+Chhattisgarh,MUNGELI,647.0,701707,subdistrict_census,702,857342
+Chhattisgarh,NARAYANPUR,637.0,139820,subdistrict_census,443,170831
+Chhattisgarh,RAIGARH,386.0,1112982,subdistrict_census,1048,1359836
+Chhattisgarh,RAIPUR,387.0,2160876,subdistrict_census,458,2640148
+Chhattisgarh,RAJNANDGAON,388.0,884742,subdistrict_census,733,1080974
+Chhattisgarh,SAKTI,762.0,653036,subdistrict_census,474,797876
+Chhattisgarh,SARANGARH-BILAIGARH,763.0,607434,subdistrict_census,791,742160
+Chhattisgarh,SUKMA,642.0,250159,subdistrict_census,426,305643
+Chhattisgarh,SURAJPUR,648.0,789043,subdistrict_census,643,964049
+Chhattisgarh,SURGUJA,389.0,840352,subdistrict_census,633,1026738
+Chhattisgarh,UTTAR BASTAR KANKER,381.0,748941,census2011,1185,915053
+Dadra and Nagar Haveli and Daman and Diu,DADRA AND NAGAR HAVELI,465.0,343709,census2011,60,902377
+Dadra and Nagar Haveli and Daman and Diu,DAMAN,463.0,191173,census2011,24,501907
+Dadra and Nagar Haveli and Daman and Diu,DIU,464.0,52074,census2011,7,136716
+Delhi,CENTRAL,77.0,1340110,subdistrict_census,18,1799272
+Delhi,EAST,78.0,1461440,subdistrict_census,16,1962174
+Delhi,NAZUL,,0,land_share,1,0
+Delhi,NEW DELHI,79.0,1069810,subdistrict_census,22,1436359
+Delhi,NORTH,80.0,1405723,subdistrict_census,70,1887367
+Delhi,NORTH EAST,81.0,1508967,subdistrict_census,22,2025985
+Delhi,NORTH WEST,82.0,2250816,subdistrict_census,37,3022014
+Delhi,SHAHDARA,,1110751,subdistrict_census,11,1491328
+Delhi,SOUTH,83.0,1231293,subdistrict_census,44,1653171
+Delhi,SOUTH EAST,670.0,1500636,subdistrict_census,27,2014800
+Delhi,SOUTH WEST,84.0,1365152,subdistrict_census,70,1832895
+Delhi,WEST,85.0,2543243,subdistrict_census,31,3414635
+Goa,KUSHAVATI,793.0,191512,subdistrict_census,100,209823
+Goa,NORTH GOA,551.0,652178,subdistrict_census,220,714534
+Goa,SOUTH GOA,552.0,614855,subdistrict_census,103,673643
+Gujarat,AHMADABAD,438.0,7045313,subdistrict_census,581,8636031
+Gujarat,AMRELI,439.0,1514190,census2011,691,1856070
+Gujarat,ANAND,440.0,2092745,census2011,438,2565253
+Gujarat,ARVALLI,672.0,1039918,subdistrict_census,729,1274715
+Gujarat,BANAS KANTHA,441.0,3120506,census2011,1274,3825066
+Gujarat,BHARUCH,442.0,1551019,census2011,715,1901214
+Gujarat,BHAVNAGAR,443.0,2393272,subdistrict_census,746,2933634
+Gujarat,BOTAD,676.0,656005,subdistrict_census,212,804120
+Gujarat,CHHOTAUDEPUR,668.0,1071831,subdistrict_census,904,1313833
+Gujarat,DAHOD,445.0,2127086,census2011,718,2607348
+Gujarat,DANGS,444.0,228291,census2011,311,279835
+Gujarat,DEVBHUMI DWARKA,674.0,752484,subdistrict_census,317,922383
+Gujarat,GANDHINAGAR,446.0,1391753,census2011,302,1705988
+Gujarat,GIR SOMNATH,675.0,1217477,subdistrict_census,385,1492364
+Gujarat,JAMNAGAR,447.0,1407635,subdistrict_census,481,1725456
+Gujarat,JUNAGADH,448.0,1525605,subdistrict_census,583,1870062
+Gujarat,KACHCHH,449.0,2092371,census2011,981,2564795
+Gujarat,KHEDA,450.0,2053769,subdistrict_census,598,2517477
+Gujarat,MAHESANA,451.0,2035064,census2011,674,2494549
+Gujarat,MAHISAGAR,669.0,994624,subdistrict_census,744,1219194
+Gujarat,MORBI,673.0,960329,subdistrict_census,383,1177156
+Gujarat,NARMADA,452.0,590297,census2011,678,723577
+Gujarat,NAVSARI,453.0,1329672,census2011,404,1629890
+Gujarat,PANCH MAHALS,454.0,1642268,subdistrict_census,643,2013066
+Gujarat,PATAN,455.0,1343734,census2011,554,1647127
+Gujarat,PORBANDAR,456.0,585449,census2011,185,717634
+Gujarat,RAJKOT,457.0,3015229,subdistrict_census,677,3696019
+Gujarat,SABAR KANTHA,458.0,1388671,subdistrict_census,768,1702210
+Gujarat,SURAT,459.0,6081322,census2011,758,7454386
+Gujarat,SURENDRANAGAR,460.0,1585268,subdistrict_census,628,1943196
+Gujarat,TAPI,641.0,807022,census2011,521,989235
+Gujarat,VADODARA,461.0,3093795,subdistrict_census,702,3792324
+Gujarat,VALSAD,462.0,1705678,census2011,504,2090793
+Haryana,AMBALA,58.0,1128350,census2011,488,1393065
+Haryana,BHIWANI,59.0,1132169,subdistrict_census,271,1397780
+Haryana,CHARKI DADRI,701.0,502276,subdistrict_census,172,620112
+Haryana,FARIDABAD,60.0,1809733,subdistrict_census,189,2234302
+Haryana,FATEHABAD,61.0,942011,census2011,244,1163010
+Haryana,GURUGRAM,62.0,1514432,census2011,287,1869723
+Haryana,HISAR,63.0,1743931,census2011,266,2153063
+Haryana,JHAJJAR,64.0,958405,census2011,263,1183250
+Haryana,JIND,65.0,1334152,census2011,305,1647148
+Haryana,KAITHAL,66.0,1074304,census2011,278,1326339
+Haryana,KARNAL,67.0,1505324,census2011,430,1858478
+Haryana,KURUKSHETRA,68.0,964655,census2011,418,1190966
+Haryana,MAHENDRAGARH,69.0,922088,census2011,360,1138413
+Haryana,NUH,604.0,1089263,census2011,441,1344808
+Haryana,PALWAL,619.0,1042708,census2011,281,1287331
+Haryana,PANCHKULA,70.0,561293,census2011,243,692974
+Haryana,PANIPAT,71.0,1205437,census2011,195,1488236
+Haryana,REWARI,72.0,900332,census2011,403,1111553
+Haryana,ROHTAK,73.0,1061204,census2011,145,1310166
+Haryana,SIRSA,74.0,1295189,census2011,327,1599045
+Haryana,SONIPAT,75.0,1450001,census2011,344,1790176
+Haryana,YAMUNANAGAR,76.0,1214205,census2011,655,1499062
+Himachal Pradesh,BILASPUR,15.0,381972,village_census,1053,421724
+Himachal Pradesh,CHAMBA,16.0,519102,village_census,1596,573125
+Himachal Pradesh,HAMIRPUR,17.0,454787,village_census,1730,502117
+Himachal Pradesh,KANGRA,18.0,1510138,village_census,3881,1667298
+Himachal Pradesh,KINNAUR,19.0,84125,village_census,660,92880
+Himachal Pradesh,KULLU,20.0,437922,village_census,333,483496
+Himachal Pradesh,LAHUL & SPITI,21.0,31277,village_census,522,34532
+Himachal Pradesh,MANDI,22.0,999819,village_census,3346,1103870
+Himachal Pradesh,SHIMLA,23.0,814044,village_census,3258,898761
+Himachal Pradesh,SIRMAUR,24.0,529877,village_census,979,585021
+Himachal Pradesh,SOLAN,25.0,580344,village_census,2561,640740
+Himachal Pradesh,UNA,26.0,521195,village_census,853,575436
+Jammu and Kashmir,ANANTNAG,1.0,1068017,village_census,372,1209843
+Jammu and Kashmir,BADGAM,2.0,728808,village_census,484,825589
+Jammu and Kashmir,BANDIPURA,623.0,407441,village_census,134,461547
+Jammu and Kashmir,BARAMULA,3.0,1003047,village_census,548,1136246
 Jammu and Kashmir,DODA,4.0,407302,village_census,414,461389
-Jammu and Kashmir,GANDERBAL,626.0,300724,village_census,124,340658
-Jammu and Kashmir,JAMMU,5.0,1535980,village_census,913,1739949
+Jammu and Kashmir,GANDERBAL,626.0,300724,village_census,122,340658
+Jammu and Kashmir,JAMMU,5.0,1535837,village_census,914,1739787
 Jammu and Kashmir,KATHUA,7.0,616435,village_census,527,698294
 Jammu and Kashmir,KISHTWAR,620.0,231425,village_census,164,262157
-Jammu and Kashmir,KULGAM,622.0,437832,village_census,248,495973
+Jammu and Kashmir,KULGAM,622.0,435158,village_census,246,492945
 Jammu and Kashmir,KUPWARA,8.0,862244,village_census,374,976745
 Jammu and Kashmir,MIRPUR,,0,village_census,3,0
 Jammu and Kashmir,MUZAFFARABAD,,0,village_census,1,0
 Jammu and Kashmir,PULWAMA,11.0,554066,village_census,334,627643
 Jammu and Kashmir,PUNCH,10.0,476835,village_census,183,540156
 Jammu and Kashmir,RAJAURI,12.0,640748,village_census,388,725836
-Jammu and Kashmir,RAMBAN,621.0,292972,village_census,140,331877
-Jammu and Kashmir,RIASI,627.0,304277,village_census,250,344683
-Jammu and Kashmir,SAMBA,624.0,318954,village_census,385,361309
+Jammu and Kashmir,RAMBAN,621.0,285618,village_census,140,323546
+Jammu and Kashmir,RIASI,627.0,310127,village_census,248,351310
+Jammu and Kashmir,SAMBA,624.0,319466,village_census,385,361889
 Jammu and Kashmir,SHUPIYAN,625.0,272589,village_census,233,308787
-Jammu and Kashmir,SRINAGAR,13.0,1236829,village_census,19,1401073
-Jammu and Kashmir,UDHAMPUR,14.0,553610,village_census,359,627126
-Jharkhand,BOKARO,322.0,2090815,blended,675,2595951
-Jharkhand,CHATRA,323.0,1084321,blended,1473,1346291
-Jharkhand,DEOGHAR,324.0,1504389,census2011,2664,1867846
-Jharkhand,DHANBAD,325.0,2602222,census2011,1211,3230913
-Jharkhand,DUMKA,326.0,1328447,census2011,2939,1649397
-Jharkhand,EAST SINGHBHUM,327.0,2315456,census2011,1782,2874865
-Jharkhand,GARHWA,328.0,1335765,census2011,877,1658483
-Jharkhand,GIRIDIH,329.0,2438128,census2011,2732,3027175
-Jharkhand,GODDA,330.0,1328452,census2011,2256,1649403
-Jharkhand,GUMLA,331.0,1037051,census2011,949,1287600
-Jharkhand,HAZARIBAGH,332.0,1803408,blended,1310,2239108
-Jharkhand,JAMTARA,333.0,822471,blended,1163,1021178
-Jharkhand,KHUNTI,606.0,553017,blended,758,686625
-Jharkhand,KODERMA,334.0,462171,census2011,701,573831
-Jharkhand,LATEHAR,335.0,729952,census2011,795,906307
-Jharkhand,LOHARDAGA,336.0,466683,census2011,354,579433
-Jharkhand,PAKUR,337.0,898934,census2011,1251,1116115
-Jharkhand,PALAMU,338.0,1948229,census2011,1848,2418917
-Jharkhand,RAMGARH,607.0,978337,blended,314,1214701
-Jharkhand,RANCHI,339.0,2918764,blended,1334,3623931
-Jharkhand,SAHIBGANJ,340.0,1142175,census2011,1815,1418122
-Jharkhand,SARAIKELA-KHARSAWAN,341.0,1070375,census2011,1191,1328975
-Jharkhand,SIMDEGA,342.0,605300,census2011,451,751539
-Jharkhand,WEST SINGHBHUM,343.0,1523274,census2011,1719,1891294
-Karnataka,Bagalkot,524.0,1897483,census2011,643,2141805
-Karnataka,Ballari,528.0,1237978,census2011,327,1397382
-Karnataka,Belagavi,527.0,4811492,census2011,1325,5431026
-Karnataka,Bengaluru (Rural),526.0,980123,census2011,1093,1106325
-Karnataka,Bengaluru (Urban),525.0,9609662,census2011,577,10847014
-Karnataka,Bidar,529.0,1707615,census2011,678,1927490
-Karnataka,Chamarajanagara,531.0,1020842,census2011,510,1152287
-Karnataka,Chikkaballapura,630.0,1261307,census2011,1664,1423714
-Karnataka,Chikkamagaluru,532.0,1144273,census2011,1169,1291611
-Karnataka,Chitradurga,533.0,1667801,census2011,1228,1882549
-Karnataka,Dakshina Kannada,534.0,2156470,blended,368,2434140
-Karnataka,Davanagere,535.0,1477798,census2011,894,1668081
-Karnataka,Dharwad,536.0,1852820,census2011,394,2091391
-Karnataka,Gadag,537.0,1071790,census2011,363,1209795
-Karnataka,Hassan,539.0,1784243,census2011,2611,2013984
-Karnataka,Haveri,540.0,1606866,census2011,720,1813768
-Karnataka,Kalaburagi,538.0,2578777,census2011,1059,2910823
-Karnataka,Kodagu,541.0,554809,census2011,339,626247
-Karnataka,Kolara,542.0,1536420,census2011,1849,1734251
-Karnataka,Koppal,543.0,1398546,census2011,676,1578624
-Karnataka,Mandya,544.0,1812811,census2011,1543,2046231
-Karnataka,Mysuru,545.0,3006961,census2011,1384,3394141
-Karnataka,Raichur,546.0,1939386,census2011,913,2189104
-Karnataka,Ramanagara,631.0,1083840,census2011,879,1223397
-Karnataka,Shivamogga,547.0,1761260,census2011,1555,1988042
-Karnataka,Tumakuru,548.0,2687221,census2011,2922,3033231
-Karnataka,Udupi,549.0,1078442,census2011,254,1217304
-Karnataka,Uttara Kannada,550.0,1443482,census2011,1353,1629347
-Karnataka,Vijayanagara,738.0,1559077,blended,413,1759826
-Karnataka,Vijayapura,530.0,2191305,census2011,739,2473460
-Karnataka,Yadgir,635.0,1174394,census2011,582,1325610
-Kerala,Alappuzha,554.0,2103988,census2011,95,2280397
-Kerala,Ernakulam,555.0,3389024,blended,129,3673178
-Kerala,Idukki,556.0,966731,census2011,68,1047787
-Kerala,Kannur,557.0,2536109,census2011,133,2748750
-Kerala,Kasaragod,558.0,1309212,census2011,128,1418983
-Kerala,Kollam,559.0,2629060,census2011,104,2849494
-Kerala,Kottayam,560.0,1976156,census2011,102,2141847
-Kerala,Kozhikode,561.0,3103997,census2011,118,3364252
-Kerala,Malappuram,562.0,4121373,census2011,138,4466931
-Kerala,Palakkad,563.0,2815999,census2011,157,3052107
-Kerala,Pathanamthitta,564.0,1188743,census2011,66,1288413
-Kerala,Thiruvananthapuram,565.0,3314327,census2011,122,3592218
-Kerala,Thrissur,566.0,3130943,census2011,255,3393458
-Kerala,Wayanad,567.0,820398,census2011,49,889185
+Jammu and Kashmir,SRINAGAR,13.0,1256381,village_census,19,1423221
+Jammu and Kashmir,UDHAMPUR,14.0,554745,village_census,360,628412
+Jharkhand,BOKARO,322.0,2062330,census2011,675,2560585
+Jharkhand,CHATRA,323.0,1042886,census2011,1473,1294845
+Jharkhand,DEOGHAR,324.0,1492073,census2011,2664,1852555
+Jharkhand,DHANBAD,325.0,2684487,census2011,1211,3333054
+Jharkhand,DUMKA,326.0,1321442,census2011,2939,1640700
+Jharkhand,EAST SINGHBHUM,327.0,2293919,census2011,1782,2848125
+Jharkhand,GARHWA,328.0,1322784,census2011,877,1642366
+Jharkhand,GIRIDIH,329.0,2445474,census2011,2732,3036296
+Jharkhand,GODDA,330.0,1313551,census2011,2255,1630902
+Jharkhand,GUMLA,331.0,1025213,census2011,949,1272902
+Jharkhand,HAZARIBAGH,332.0,1734495,subdistrict_census,1310,2153545
+Jharkhand,JAMTARA,333.0,791042,census2011,1164,982156
+Jharkhand,KHUNTI,606.0,531885,census2011,758,660387
+Jharkhand,KODERMA,334.0,716259,subdistrict_census,701,889306
+Jharkhand,LATEHAR,335.0,726978,census2011,796,902614
+Jharkhand,LOHARDAGA,336.0,461790,census2011,354,573358
+Jharkhand,PAKUR,337.0,900422,census2011,1251,1117962
+Jharkhand,PALAMU,338.0,1939869,census2011,1846,2408537
+Jharkhand,RAMGARH,607.0,949443,census2011,314,1178826
+Jharkhand,RANCHI,339.0,2914253,census2011,1334,3618331
+Jharkhand,SAHIBGANJ,340.0,1150567,census2011,1816,1428542
+Jharkhand,SARAIKELA-KHARSAWAN,341.0,1065056,census2011,1191,1322371
+Jharkhand,SIMDEGA,342.0,599578,census2011,451,744435
+Jharkhand,WEST SINGHBHUM,343.0,1502338,census2011,1719,1865300
+Karnataka,Bagalkot,524.0,1889752,census2011,643,2133079
+Karnataka,Ballari,528.0,1300246,subdistrict_census,327,1467667
+Karnataka,Belagavi,527.0,4779661,census2011,1325,5395096
+Karnataka,Bengaluru (Rural),526.0,990923,census2011,1093,1118515
+Karnataka,Bengaluru (Urban),525.0,9621551,census2011,577,10860433
+Karnataka,Bidar,529.0,1703300,census2011,678,1922619
+Karnataka,Chamarajanagara,531.0,1020791,census2011,510,1152229
+Karnataka,Chikkaballapura,630.0,1255104,census2011,1664,1416713
+Karnataka,Chikkamagaluru,532.0,1137961,census2011,1169,1284486
+Karnataka,Chitradurga,533.0,1659456,census2011,1228,1873129
+Karnataka,Dakshina Kannada,534.0,2089649,census2011,368,2358715
+Karnataka,Davanagere,535.0,1643494,subdistrict_census,894,1855112
+Karnataka,Dharwad,536.0,1847023,census2011,394,2084848
+Karnataka,Gadag,537.0,1064570,census2011,363,1201645
+Karnataka,Hassan,539.0,1776421,census2011,2611,2005155
+Karnataka,Haveri,540.0,1597668,census2011,720,1803386
+Karnataka,Kalaburagi,538.0,2566326,census2011,1059,2896769
+Karnataka,Kodagu,541.0,554519,census2011,339,625919
+Karnataka,Kolara,542.0,1536401,census2011,1849,1734230
+Karnataka,Koppal,543.0,1389920,census2011,676,1568888
+Karnataka,Mandya,544.0,1805769,census2011,1543,2038282
+Karnataka,Mysuru,545.0,3001127,census2011,1384,3387556
+Karnataka,Raichur,546.0,1928812,census2011,913,2177168
+Karnataka,Ramanagara,631.0,1082636,census2011,879,1222037
+Karnataka,Shivamogga,547.0,1752753,census2011,1555,1978440
+Karnataka,Tumakuru,548.0,2678980,census2011,2922,3023929
+Karnataka,Udupi,549.0,1177361,census2011,254,1328959
+Karnataka,Uttara Kannada,550.0,1437169,census2011,1353,1622221
+Karnataka,Vijayanagara,738.0,1454352,subdistrict_census,413,1641616
+Karnataka,Vijayapura,530.0,2177331,census2011,739,2457687
+Karnataka,Yadgir,635.0,1174271,census2011,582,1325472
+Kerala,Alappuzha,554.0,2127789,census2011,95,2306194
+Kerala,Ernakulam,555.0,3282388,subdistrict_census,129,3557600
+Kerala,Idukki,556.0,1108974,subdistrict_census,68,1201956
+Kerala,Kannur,557.0,2523003,census2011,133,2734545
+Kerala,Kasaragod,558.0,1307375,census2011,128,1416992
+Kerala,Kollam,559.0,2635375,census2011,104,2856339
+Kerala,Kottayam,560.0,1974551,census2011,102,2140108
+Kerala,Kozhikode,561.0,3086293,census2011,118,3345064
+Kerala,Malappuram,562.0,4112920,census2011,138,4457769
+Kerala,Palakkad,563.0,2809934,census2011,157,3045533
+Kerala,Pathanamthitta,564.0,1197412,census2011,66,1297809
+Kerala,Thiruvananthapuram,565.0,3301427,census2011,122,3578236
+Kerala,Thrissur,566.0,3121200,census2011,255,3382898
+Kerala,Wayanad,567.0,817420,census2011,49,885957
 Ladakh,KARGIL,6.0,140802,village_census,131,156567
 Ladakh,LEH,9.0,133487,village_census,119,148433
-Lakshadweep,Lakshadweep,553.0,64473,blended,25,70000
-Madhya Pradesh,AGAR MALWA,667.0,656993,census2011,528,811195
-Madhya Pradesh,ALIRAJPUR,639.0,732201,census2011,592,904055
-Madhya Pradesh,ANUPPUR,390.0,748969,census2011,612,924759
-Madhya Pradesh,ASHOKNAGAR,391.0,853627,census2011,921,1053981
-Madhya Pradesh,BALAGHAT,392.0,1719592,census2011,1487,2123196
-Madhya Pradesh,BARWANI,393.0,1396706,census2011,774,1724526
-Madhya Pradesh,BETUL,394.0,1587755,census2011,1525,1960416
-Madhya Pradesh,BHIND,395.0,1714851,census2011,1015,2117343
-Madhya Pradesh,BHOPAL,396.0,2394283,blended,527,2956244
-Madhya Pradesh,BURHANPUR,397.0,764922,census2011,284,944456
-Madhya Pradesh,CHHATARPUR,398.0,1773767,census2011,1318,2190087
-Madhya Pradesh,CHHINDWARA,399.0,1758035,census2011,1896,2170662
-Madhya Pradesh,DAMOH,400.0,1270782,census2011,1303,1569046
-Madhya Pradesh,DATIA,401.0,814930,blended,681,1006202
-Madhya Pradesh,DEWAS,402.0,1565513,census2011,1195,1932954
-Madhya Pradesh,DHAR,403.0,2209041,census2011,1616,2727524
-Madhya Pradesh,DINDORI,404.0,708943,census2011,984,875339
-Madhya Pradesh,GUNA,406.0,1252959,census2011,1387,1547040
-Madhya Pradesh,GWALIOR,407.0,1786856,census2011,685,2206248
-Madhya Pradesh,HARDA,408.0,572678,census2011,581,707091
-Madhya Pradesh,INDORE,410.0,3284309,census2011,656,4055167
-Madhya Pradesh,JABALPUR,411.0,2462879,census2011,1479,3040940
-Madhya Pradesh,JHABUA,412.0,1032337,census2011,905,1274636
-Madhya Pradesh,KATNI,413.0,1289000,census2011,984,1591540
-Madhya Pradesh,KHANDWA,405.0,1318984,census2011,785,1628562
-Madhya Pradesh,KHARGONE,414.0,1872693,census2011,1473,2312232
-Madhya Pradesh,MAIHAR,784.0,664682,census2011,598,820689
-Madhya Pradesh,MANDLA,415.0,1057658,census2011,1393,1305900
-Madhya Pradesh,MANDSAUR,416.0,1305748,census2011,981,1612219
-Madhya Pradesh,MAUGANJ,766.0,712182,census2011,1075,879338
-Madhya Pradesh,MORENA,417.0,1970545,census2011,878,2433050
-Madhya Pradesh,NARMADAPURAM,409.0,1243287,census2011,1029,1535098
-Madhya Pradesh,NARSIMHAPUR,418.0,1095960,census2011,1129,1353192
-Madhya Pradesh,NEEMUCH,419.0,855651,blended,869,1056480
-Madhya Pradesh,NIWARI,722.0,373537,census2011,314,461210
-Madhya Pradesh,PANDHURNA,785.0,355617,census2011,354,439084
-Madhya Pradesh,PANNA,420.0,1016107,census2011,1119,1254597
-Madhya Pradesh,RAISEN,421.0,1334817,census2011,1556,1648111
-Madhya Pradesh,RAJGARH,422.0,1553615,census2011,1806,1918263
-Madhya Pradesh,RATLAM,423.0,1465778,census2011,1120,1809810
-Madhya Pradesh,REWA,424.0,1672808,census2011,1734,2065432
-Madhya Pradesh,SAGAR,425.0,2397709,census2011,2165,2960474
-Madhya Pradesh,SATNA,426.0,1566479,census2011,1503,1934146
-Madhya Pradesh,SEHORE,427.0,1290235,census2011,1117,1593065
-Madhya Pradesh,SEONI,428.0,1392697,census2011,1755,1719576
-Madhya Pradesh,SHAHDOL,429.0,1067595,census2011,888,1318170
-Madhya Pradesh,SHAJAPUR,430.0,837626,census2011,649,1034225
-Madhya Pradesh,SHEOPUR,431.0,692341,census2011,621,854840
-Madhya Pradesh,SHIVPURI,432.0,1660003,census2011,1508,2049621
-Madhya Pradesh,SIDHI,433.0,1134389,census2011,1228,1400641
-Madhya Pradesh,SINGRAULI,638.0,1186141,census2011,855,1464539
-Madhya Pradesh,TIKAMGARH,434.0,1071922,census2011,746,1323512
-Madhya Pradesh,UJJAIN,435.0,1992615,census2011,1138,2460300
-Madhya Pradesh,UMARIA,436.0,646430,census2011,682,798153
-Madhya Pradesh,VIDISHA,437.0,1469029,census2011,1680,1813824
-Maharashtra,AHILYANAGAR,466.0,4594157,census2011,1622,5286450
-Maharashtra,AKOLA,467.0,1825283,census2011,978,2100335
-Maharashtra,AMRAVATI,468.0,2926382,census2011,1999,3367358
-Maharashtra,BEED,470.0,2509210,census2011,1376,2887322
-Maharashtra,BHANDARA,471.0,1247203,blended,926,1435144
-Maharashtra,BULDHANA,472.0,2618732,census2011,1436,3013348
-Maharashtra,CHANDRAPUR,473.0,2231211,census2011,1837,2567432
-Maharashtra,CHHATRAPATI SAMBHAJI NAGAR,469.0,3708626,census2011,1366,4267478
-Maharashtra,DHARASHIV,488.0,1671758,census2011,749,1923675
-Maharashtra,DHULE,474.0,2076247,census2011,711,2389116
-Maharashtra,GADCHIROLI,475.0,1086700,census2011,1721,1250455
-Maharashtra,GONDIA,476.0,1267008,census2011,958,1457933
-Maharashtra,HINGOLI,477.0,1222167,blended,711,1406335
-Maharashtra,JALGAON,478.0,4278498,census2011,1550,4923224
-Maharashtra,JALNA,479.0,1946494,census2011,976,2239811
-Maharashtra,KOLHAPUR,480.0,3918249,census2011,1273,4508689
-Maharashtra,LATUR,481.0,2550024,blended,951,2934287
-Maharashtra,MUMBAI,482.0,2298910,blended,1,2645332
-Maharashtra,MUMBAI SUBURBAN,483.0,9018344,census2011,1,10377317
-Maharashtra,NAGPUR,484.0,4706255,census2011,1959,5415440
-Maharashtra,NANDED,485.0,3367424,census2011,1685,3874860
-Maharashtra,NANDURBAR,486.0,1662510,census2011,989,1913033
-Maharashtra,NASHIK,487.0,6185807,census2011,1947,7117945
-Maharashtra,PALGHAR,665.0,6127681,census2011,911,7051060
-Maharashtra,PARBHANI,489.0,1837872,blended,854,2114821
-Maharashtra,PUNE,490.0,9556382,census2011,1884,10996431
-Maharashtra,RAIGAD,491.0,2642879,blended,2083,3041134
-Maharashtra,RATNAGIRI,492.0,1632611,census2011,1547,1878629
-Maharashtra,SANGLI,493.0,2850435,census2011,753,3279967
-Maharashtra,SATARA,494.0,3036991,census2011,1800,3494635
-Maharashtra,SINDHUDURG,495.0,857446,census2011,754,986654
-Maharashtra,SOLAPUR,496.0,4354852,census2011,1174,5011084
-Maharashtra,THANE,497.0,5244419,census2011,830,6034700
-Maharashtra,WARDHA,498.0,1315903,census2011,1421,1514196
-Maharashtra,WASHIM,499.0,1192360,census2011,781,1372036
-Maharashtra,YAVATMAL,500.0,2807302,census2011,2146,3230334
-Manipur,BISHNUPUR,252.0,266125,village_census,67,308544
+Lakshadweep,Lakshadweep,553.0,64473,census2011,25,70000
+Madhya Pradesh,AGAR MALWA,667.0,571278,subdistrict_census,528,705362
+Madhya Pradesh,ALIRAJPUR,639.0,728999,census2011,592,900102
+Madhya Pradesh,ANUPPUR,390.0,749237,census2011,612,925090
+Madhya Pradesh,ASHOKNAGAR,391.0,845071,census2011,921,1043417
+Madhya Pradesh,BALAGHAT,392.0,1701698,census2011,1487,2101102
+Madhya Pradesh,BARWANI,393.0,1385881,census2011,774,1711160
+Madhya Pradesh,BETUL,394.0,1575362,census2011,1525,1945114
+Madhya Pradesh,BHIND,395.0,1703005,census2011,1015,2102716
+Madhya Pradesh,BHOPAL,396.0,2371061,census2011,527,2927571
+Madhya Pradesh,BURHANPUR,397.0,757847,census2011,284,935721
+Madhya Pradesh,CHHATARPUR,398.0,1762375,census2011,1318,2176021
+Madhya Pradesh,CHHINDWARA,399.0,1716612,subdistrict_census,1896,2119517
+Madhya Pradesh,DAMOH,400.0,1264219,census2011,1303,1560943
+Madhya Pradesh,DATIA,401.0,786754,subdistrict_census,681,971413
+Madhya Pradesh,DEWAS,402.0,1563715,census2011,1195,1930734
+Madhya Pradesh,DHAR,403.0,2185793,census2011,1616,2698819
+Madhya Pradesh,DINDORI,404.0,704524,census2011,984,869882
+Madhya Pradesh,GUNA,406.0,1241519,census2011,1387,1532915
+Madhya Pradesh,GWALIOR,407.0,2032036,subdistrict_census,685,2508974
+Madhya Pradesh,HARDA,408.0,570465,census2011,581,704359
+Madhya Pradesh,INDORE,410.0,3276697,census2011,656,4045768
+Madhya Pradesh,JABALPUR,411.0,2463289,census2011,1479,3041446
+Madhya Pradesh,JHABUA,412.0,1025048,census2011,905,1265636
+Madhya Pradesh,KATNI,413.0,1292042,census2011,984,1595296
+Madhya Pradesh,KHANDWA,405.0,1310061,census2011,785,1617545
+Madhya Pradesh,KHARGONE,414.0,1873046,census2011,1473,2312667
+Madhya Pradesh,MAIHAR,784.0,742901,subdistrict_census,598,917267
+Madhya Pradesh,MANDLA,415.0,1054905,census2011,1393,1302501
+Madhya Pradesh,MANDSAUR,416.0,1340411,census2011,981,1655018
+Madhya Pradesh,MAUGANJ,766.0,617634,subdistrict_census,1075,762599
+Madhya Pradesh,MORENA,417.0,1965970,census2011,878,2427402
+Madhya Pradesh,NARMADAPURAM,409.0,1241350,census2011,1029,1532706
+Madhya Pradesh,NARSIMHAPUR,418.0,1091854,census2011,1129,1348122
+Madhya Pradesh,NEEMUCH,419.0,826067,census2011,869,1019953
+Madhya Pradesh,NIWARI,722.0,404807,subdistrict_census,314,499819
+Madhya Pradesh,PANDHURNA,785.0,374310,subdistrict_census,354,462164
+Madhya Pradesh,PANNA,420.0,1016520,census2011,1119,1255107
+Madhya Pradesh,RAISEN,421.0,1331597,census2011,1556,1644135
+Madhya Pradesh,RAJGARH,422.0,1545814,census2011,1807,1908631
+Madhya Pradesh,RATLAM,423.0,1455069,census2011,1120,1796587
+Madhya Pradesh,REWA,424.0,1747472,subdistrict_census,1734,2157620
+Madhya Pradesh,SAGAR,425.0,2378458,census2011,2165,2936704
+Madhya Pradesh,SATNA,426.0,1486034,subdistrict_census,1503,1834820
+Madhya Pradesh,SEHORE,427.0,1311332,census2011,1117,1619114
+Madhya Pradesh,SEONI,428.0,1379131,census2011,1755,1702826
+Madhya Pradesh,SHAHDOL,429.0,1066063,census2011,888,1316278
+Madhya Pradesh,SHAJAPUR,430.0,941403,subdistrict_census,649,1162359
+Madhya Pradesh,SHEOPUR,431.0,687861,census2011,621,849308
+Madhya Pradesh,SHIVPURI,432.0,1726050,census2011,1508,2131170
+Madhya Pradesh,SIDHI,433.0,1127033,census2011,1228,1391558
+Madhya Pradesh,SINGRAULI,638.0,1178273,census2011,855,1454825
+Madhya Pradesh,TIKAMGARH,434.0,1040359,subdistrict_census,746,1284541
+Madhya Pradesh,UJJAIN,435.0,1986864,census2011,1138,2453200
+Madhya Pradesh,UMARIA,436.0,644758,census2011,682,796089
+Madhya Pradesh,VIDISHA,437.0,1458875,census2011,1680,1801287
+Maharashtra,AHILYANAGAR,466.0,4543159,census2011,1622,5227767
+Maharashtra,AKOLA,467.0,1813906,census2011,978,2087243
+Maharashtra,AMRAVATI,468.0,2888445,census2011,1999,3323704
+Maharashtra,BEED,470.0,2585049,census2011,1376,2974590
+Maharashtra,BHANDARA,471.0,1200334,census2011,926,1381212
+Maharashtra,BULDHANA,472.0,2586258,census2011,1436,2975981
+Maharashtra,CHANDRAPUR,473.0,2204307,census2011,1837,2536474
+Maharashtra,CHHATRAPATI SAMBHAJI NAGAR,469.0,3701282,census2011,1366,4259028
+Maharashtra,DHARASHIV,488.0,1657576,census2011,749,1907356
+Maharashtra,DHULE,474.0,2050862,census2011,711,2359906
+Maharashtra,GADCHIROLI,475.0,1072942,census2011,1721,1234623
+Maharashtra,GONDIA,476.0,1322507,census2011,958,1521795
+Maharashtra,HINGOLI,477.0,1177345,census2011,711,1354759
+Maharashtra,JALGAON,478.0,4229917,census2011,1550,4867322
+Maharashtra,JALNA,479.0,1959046,census2011,976,2254254
+Maharashtra,KOLHAPUR,480.0,3876001,census2011,1273,4460075
+Maharashtra,LATUR,481.0,2454196,census2011,951,2824018
+Maharashtra,MUMBAI,482.0,3085411,census2011,1,3550351
+Maharashtra,MUMBAI SUBURBAN,483.0,9356962,census2011,1,10766961
+Maharashtra,NAGPUR,484.0,4653570,census2011,1959,5354816
+Maharashtra,NANDED,485.0,3361292,census2011,1685,3867804
+Maharashtra,NANDURBAR,486.0,1648295,census2011,989,1896676
+Maharashtra,NASHIK,487.0,6107187,census2011,1947,7027478
+Maharashtra,PALGHAR,665.0,2990116,subdistrict_census,911,3440696
+Maharashtra,PARBHANI,489.0,1836086,census2011,854,2112765
+Maharashtra,PUNE,490.0,9429408,census2011,1884,10850324
+Maharashtra,RAIGAD,491.0,2634200,census2011,2083,3031147
+Maharashtra,RATNAGIRI,492.0,1615069,census2011,1547,1858443
+Maharashtra,SANGLI,493.0,2822143,census2011,753,3247411
+Maharashtra,SATARA,494.0,3003741,census2011,1800,3456374
+Maharashtra,SINDHUDURG,495.0,849651,census2011,754,977685
+Maharashtra,SOLAPUR,496.0,4317756,census2011,1174,4968398
+Maharashtra,THANE,497.0,8070032,subdistrict_census,830,9286104
+Maharashtra,WARDHA,498.0,1300774,census2011,1421,1496787
+Maharashtra,WASHIM,499.0,1197160,census2011,781,1377560
+Maharashtra,YAVATMAL,500.0,2772348,census2011,2146,3190113
+Manipur,BISHNUPUR,252.0,243529,village_census,64,282347
 Manipur,CHANDEL,253.0,81568,village_census,263,94570
 Manipur,CHURACHANDPUR,254.0,225604,village_census,508,261565
-Manipur,IMPHAL EAST,255.0,364671,village_census,169,422798
-Manipur,IMPHAL WEST,256.0,516565,village_census,136,598904
+Manipur,IMPHAL EAST,255.0,378239,village_census,166,438529
+Manipur,IMPHAL WEST,256.0,535391,village_census,140,620731
 Manipur,JIRIBAM,713.0,43840,village_census,53,50828
-Manipur,KAKCHING,711.0,140147,village_census,50,162486
+Manipur,KAKCHING,711.0,139158,village_census,52,161339
 Manipur,KAMJANG,717.0,51513,village_census,145,59724
-Manipur,KANGPOKPI,712.0,199606,village_census,469,231423
-Manipur,NONEY,714.0,42119,village_census,74,48833
-Manipur,PHERZAWL,715.0,47400,village_census,94,54955
+Manipur,KANGPOKPI,712.0,189539,village_census,468,219751
+Manipur,NONEY,714.0,42324,village_census,75,49070
+Manipur,PHERZAWL,715.0,47195,village_census,93,54718
 Manipur,SENAPATI,257.0,288062,village_census,151,333978
-Manipur,TAMENGLONG,258.0,112108,village_census,160,129978
+Manipur,TAMENGLONG,258.0,112108,village_census,159,129978
 Manipur,TENGNOUPAL,716.0,60040,village_census,172,69610
-Manipur,THOUBAL,259.0,279454,village_census,70,323998
+Manipur,THOUBAL,259.0,280711,village_census,70,325456
 Manipur,UKHRUL,260.0,136973,village_census,94,158806
-Meghalaya,EAST GARO HILLS,273.0,138090,village_census,487,160110
-Meghalaya,EAST JAINTIA HILLS,657.0,122953,village_census,208,142559
-Meghalaya,EAST KHASI HILLS,274.0,827381,village_census,999,959318
-Meghalaya,EASTERN WEST KHASI HILLS,740.0,113666,village_census,216,131792
-Meghalaya,NORTH GARO HILLS,656.0,185239,village_census,653,214778
-Meghalaya,RI-BHOI,276.0,256964,village_census,624,297940
-Meghalaya,SOUTH GARO HILLS,277.0,139433,village_census,785,161667
-Meghalaya,SOUTH WEST GARO HILLS,663.0,160607,village_census,472,186218
-Meghalaya,SOUTH WEST KHASI HILLS,658.0,100290,village_census,314,116283
-Meghalaya,WEST GARO HILLS,278.0,480198,village_census,1198,556772
-Meghalaya,WEST JAINTIA HILLS,275.0,272217,village_census,335,315626
-Meghalaya,WEST KHASI HILLS,279.0,169852,village_census,605,196937
-Mizoram,AIZAWL,261.0,374392,village_census,92,434036
-Mizoram,CHAMPHAI,262.0,74578,village_census,53,86459
-Mizoram,HNAHTHIAL,726.0,24737,village_census,24,28678
-Mizoram,KHAWZAWL,728.0,33518,village_census,32,38858
-Mizoram,KOLASIB,263.0,79591,village_census,52,92270
-Mizoram,LAWNGTLAI,264.0,117963,village_census,173,136756
-Mizoram,LUNGLEI,265.0,136787,village_census,178,158578
-Mizoram,MAMIT,266.0,85768,village_census,128,99432
-Mizoram,SAIHA,267.0,56607,village_census,64,65625
-Mizoram,SAITUAL,727.0,48012,village_census,37,55661
-Mizoram,SERCHHIP,268.0,65252,village_census,46,75647
-Nagaland,CHUMOUKEDIMA,758.0,155660,village_census,120,180482
-Nagaland,DIMAPUR,244.0,192375,village_census,32,223052
-Nagaland,KIPHIRE,614.0,70531,village_census,99,81778
-Nagaland,KOHIMA,245.0,211313,village_census,74,245010
-Nagaland,LONGLENG,615.0,50101,village_census,54,58090
-Nagaland,MOKOKCHUNG,246.0,195890,village_census,122,227127
-Nagaland,MON,247.0,251050,village_census,148,291083
-Nagaland,NIULAND,764.0,29689,village_census,82,34423
-Nagaland,NOKLAK,736.0,55477,village_census,47,64324
-Nagaland,PEREN,613.0,95168,village_census,122,110344
-Nagaland,PHEK,248.0,163687,village_census,134,189789
-Nagaland,SHAMATOR,765.0,34250,village_census,41,39712
-Nagaland,TSEMINYU,757.0,56256,village_census,41,65227
-Nagaland,TUENSANG,249.0,110411,village_census,78,128017
-Nagaland,WOKHA,250.0,166472,village_census,165,193018
-Nagaland,ZUNHEBOTO,251.0,140172,village_census,205,162524
-Odisha,ANUGUL,344.0,1278364,census2011,2013,1360680
-Odisha,BALANGIR,345.0,1656207,census2011,1884,1762853
-Odisha,BALASORE,346.0,2288803,blended,2937,2436182
-Odisha,BARGARH,347.0,1489763,census2011,1273,1585691
-Odisha,BHADRAK,348.0,1509383,census2011,1341,1606574
-Odisha,BOUDH,349.0,437709,census2011,1212,465894
-Odisha,CUTTACK,350.0,2562401,census2011,2029,2727398
-Odisha,DEOGARH,351.0,344217,blended,791,366382
-Odisha,DHENKANAL,352.0,1198420,census2011,1294,1275588
-Odisha,GAJAPATI,353.0,597456,census2011,1646,635927
-Odisha,GANJAM,354.0,3509631,census2011,3286,3735621
-Odisha,JAGATSINGHPUR,355.0,1120368,census2011,1308,1192510
-Odisha,JAJAPUR,356.0,1827539,census2011,1823,1945217
-Odisha,JHARSUGUDA,357.0,576512,census2011,376,613634
-Odisha,KALAHANDI,358.0,1587807,census2011,2370,1690048
-Odisha,KANDHAMAL,359.0,736044,census2011,2572,783439
-Odisha,KENDRAPARA,360.0,1435818,census2011,1554,1528272
-Odisha,KEONJHAR (KENDUJHAR),361.0,1813034,census2011,2223,1929778
-Odisha,KHORDHA,362.0,2328203,blended,1606,2478120
-Odisha,KORAPUT,363.0,1331301,census2011,2165,1417025
-Odisha,MALKANGIRI,364.0,611005,census2011,1104,650349
-Odisha,MAYURBHANJ,365.0,2537026,census2011,3985,2700389
-Odisha,NABARANGAPUR,366.0,1255642,census2011,939,1336495
-Odisha,NAYAGARH,367.0,968483,census2011,1741,1030845
-Odisha,NUAPARHA,368.0,610869,census2011,707,650204
-Odisha,PURI,369.0,1661299,census2011,1718,1768273
-Odisha,RAYAGARHA,370.0,968528,census2011,2758,1030893
-Odisha,SAMBALPUR,371.0,1018640,census2011,1427,1084232
-Odisha,SUBARNAPUR,372.0,609308,census2011,1004,648542
-Odisha,SUNDARGARH,373.0,2104437,census2011,1936,2239945
-Puducherry,KARAIKAL,598.0,213890,blended,37,301137
-Puducherry,PUDUCHERRY,600.0,1034063,blended,92,1455863
-Punjab,AMRITSAR,27.0,2474668,census2011,752,2793523
-Punjab,BARNALA,605.0,566686,census2011,141,639702
-Punjab,BATHINDA,28.0,1377241,census2011,289,1554695
-Punjab,FARIDKOT,29.0,614060,census2011,168,693180
-Punjab,FATEHGARH SAHIB,30.0,615114,blended,453,694370
-Punjab,FAZILKA,651.0,1111052,census2011,352,1254209
-Punjab,FIROZPUR,31.0,1141005,blended,652,1288021
-Punjab,GURDASPUR,32.0,1624472,blended,1210,1833781
-Punjab,HOSHIARPUR,33.0,1580486,census2011,1411,1784128
-Punjab,JALANDHAR,34.0,2183992,census2011,983,2465394
-Punjab,KAPURTHALA,35.0,783786,census2011,651,884775
-Punjab,LUDHIANA,36.0,3500704,census2011,933,3951762
-Punjab,MALER KOTLA,737.0,309314,census2011,190,349168
-Punjab,MANSA,37.0,750708,census2011,239,847435
-Punjab,MOGA,38.0,951125,census2011,319,1073675
-Punjab,PATHANKOT,662.0,649590,blended,534,733288
-Punjab,PATIALA,41.0,1874583,census2011,969,2116119
-Punjab,RUPNAGAR,42.0,658391,census2011,604,743223
-Punjab,SANGRUR,43.0,1327502,census2011,397,1498548
-Punjab,SAS NAGAR (SAHIBZADA AJIT SINGH NAGAR),608.0,1015066,blended,420,1145855
-Punjab,SHAHID BHAGAT SINGH NAGAR,40.0,603567,blended,436,681335
-Punjab,SRI MUKTSAR SAHIB,39.0,918375,census2011,235,1036706
-Punjab,TARN TARAN,609.0,1111849,census2011,492,1255108
-Rajasthan,AJMER,86.0,2107301,census2011,775,2571304
-Rajasthan,ALWAR,87.0,2070779,census2011,1134,2526740
-Rajasthan,BALOTRA,775.0,880365,census2011,1136,1074211
-Rajasthan,BANSWARA,88.0,1799884,census2011,1547,2196197
-Rajasthan,BARAN,89.0,1262272,census2011,1225,1540210
-Rajasthan,BARMER,90.0,1745353,census2011,2099,2129659
-Rajasthan,BEAWAR,774.0,1228962,blended,761,1499565
-Rajasthan,BHARATPUR,91.0,1456602,census2011,825,1777329
-Rajasthan,BHILWARA,92.0,2354551,census2011,1909,2872996
-Rajasthan,BIKANER,93.0,2377392,census2011,955,2900866
-Rajasthan,BUNDI,94.0,1146808,blended,896,1399322
-Rajasthan,CHITTAURGARH,95.0,1559901,census2011,1783,1903373
-Rajasthan,CHURU,96.0,2049146,census2011,918,2500344
-Rajasthan,DAUSA,97.0,1616038,blended,1149,1971871
-Rajasthan,DEEG,767.0,1082254,census2011,702,1320554
-Rajasthan,DHAULPUR,98.0,1212071,census2011,854,1478955
-Rajasthan,DIDWANA-KUCHAMAN,768.0,1281344,census2011,800,1563481
-Rajasthan,DUNGARPUR,99.0,1393591,census2011,1056,1700443
-Rajasthan,GANGANAGAR,100.0,2032807,blended,3060,2480407
-Rajasthan,HANUMANGARH,101.0,1726674,census2011,1916,2106867
-Rajasthan,JAIPUR,102.0,5807971,census2011,2001,7086818
-Rajasthan,JAISALMER,103.0,652420,census2011,855,796075
-Rajasthan,JALOR,104.0,1829860,census2011,836,2232774
-Rajasthan,JHALAWAR,105.0,1445945,census2011,1631,1764325
-Rajasthan,JHUNJHUNUN,106.0,2142406,census2011,1003,2614139
-Rajasthan,JODHPUR,107.0,2154269,census2011,1247,2628614
-Rajasthan,KARAULI,108.0,1464151,census2011,901,1786540
-Rajasthan,KHAIRTHAL-TIJARA,770.0,893274,census2011,559,1089962
-Rajasthan,KOTA,109.0,1782425,census2011,881,2174894
-Rajasthan,KOTPUTLI-BEHROR,782.0,1439664,blended,599,1756661
-Rajasthan,NAGAUR,110.0,2041094,census2011,860,2490519
-Rajasthan,PALI,111.0,1639592,census2011,792,2000611
-Rajasthan,PHALODI,772.0,1455219,blended,761,1775641
-Rajasthan,PRATAPGARH,629.0,895895,blended,1023,1093161
-Rajasthan,RAJSAMAND,112.0,1069418,census2011,1063,1304891
-Rajasthan,SALUMBAR,777.0,685734,census2011,605,836725
-Rajasthan,SAWAI MADHOPUR,113.0,1317184,census2011,833,1607213
-Rajasthan,SIKAR,114.0,2687651,census2011,1217,3279440
-Rajasthan,SIROHI,115.0,1028416,census2011,512,1254861
-Rajasthan,TONK,116.0,1405527,census2011,1216,1715008
-Rajasthan,UDAIPUR,117.0,2326226,census2011,1919,2838434
-Sikkim,GANGTOK,225.0,141388,blended,62,163948
-Sikkim,GYALSHING,228.0,87137,census2011,70,101041
-Sikkim,MANGAN,226.0,41404,census2011,53,48010
-Sikkim,NAMCHI,227.0,159720,blended,150,185205
-Sikkim,PAKYONG,741.0,138925,blended,60,161092
-Sikkim,SORENG,742.0,42002,census2011,53,48704
-Tamil Nadu,ARIYALUR,610.0,751396,census2011,215,807625
-Tamil Nadu,CHENGALPATTU,730.0,2317192,census2011,647,2490594
-Tamil Nadu,CHENNAI,568.0,4800777,blended,17,5160033
-Tamil Nadu,COIMBATORE,569.0,3474900,census2011,303,3734937
-Tamil Nadu,CUDDALORE,570.0,2614548,census2011,885,2810202
-Tamil Nadu,DHARMAPURI,571.0,1497068,census2011,512,1609098
-Tamil Nadu,DINDIGUL,572.0,2166838,census2011,415,2328989
-Tamil Nadu,ERODE,573.0,2254975,census2011,375,2423721
-Tamil Nadu,KALLAKURICHI,729.0,1592286,census2011,593,1711441
-Tamil Nadu,KANCHEEPURAM,574.0,1473781,census2011,468,1584068
-Tamil Nadu,KANNIYAKUMARI,575.0,1865449,census2011,187,2005046
-Tamil Nadu,KARUR,576.0,1066780,census2011,186,1146610
-Tamil Nadu,KRISHNAGIRI,577.0,1879645,census2011,673,2020304
-Tamil Nadu,MADURAI,578.0,3045675,census2011,639,3273592
-Tamil Nadu,MAYILADUTHURAI,735.0,761559,census2011,280,818549
-Tamil Nadu,NAGAPATTINAM,579.0,819013,blended,235,880302
-Tamil Nadu,NAMAKKAL,580.0,1730444,census2011,423,1859938
-Tamil Nadu,PERAMBALUR,581.0,565303,census2011,165,607606
-Tamil Nadu,PUDUKKOTTAI,582.0,1619694,census2011,773,1740900
-Tamil Nadu,RAMANATHAPURAM,583.0,1398313,blended,404,1502953
-Tamil Nadu,RANIPET,731.0,1203706,census2011,338,1293783
-Tamil Nadu,SALEM,584.0,3476082,census2011,681,3736207
-Tamil Nadu,SIVAGANGA,585.0,1325518,census2011,542,1424710
-Tamil Nadu,TENKASI,733.0,1284215,census2011,242,1380317
-Tamil Nadu,THANJAVUR,586.0,2396267,census2011,866,2575587
-Tamil Nadu,THE NILGIRIS,587.0,736475,census2011,60,791588
-Tamil Nadu,THENI,588.0,1255133,census2011,129,1349058
-Tamil Nadu,THIRUVARUR,590.0,1239764,census2011,539,1332539
-Tamil Nadu,THOOTHUKUDI,594.0,1815163,census2011,477,1950997
-Tamil Nadu,TIRUCHIRAPPALLI,591.0,2715244,census2011,514,2918434
-Tamil Nadu,TIRUNELVELI,592.0,1759531,census2011,320,1891202
-Tamil Nadu,TIRUPATHUR,732.0,1280426,census2011,237,1376244
-Tamil Nadu,TIRUPPUR,634.0,2471839,census2011,356,2656814
-Tamil Nadu,TIRUVALLUR,589.0,3734997,blended,665,4014498
-Tamil Nadu,TIRUVANNAMALAI,593.0,2475833,census2011,1106,2661107
-Tamil Nadu,VELLORE,595.0,1461111,census2011,372,1570450
-Tamil Nadu,VILUPPURAM,596.0,1936560,census2011,918,2081478
-Tamil Nadu,VIRUDHUNAGAR,597.0,1883529,census2011,620,2024479
-Telangana,ADILABAD,501.0,674156,census2011,505,753674
-Telangana,BHADRADRI KOTHAGUDEM,690.0,1247399,census2011,382,1394532
-Telangana,HANUMAKONDA,686.0,474679,blended,144,530668
-Telangana,HYDERABAD,507.0,3392182,blended,17,3792297
-Telangana,JAGTIAL,681.0,893382,census2011,295,998758
-Telangana,JANGAON,689.0,577703,census2011,176,645844
-Telangana,JAYASHANKAR BHUPALPALLI,687.0,811331,blended,223,907029
-Telangana,JOGULAMBA GADWAL,695.0,564910,census2011,199,631542
-Telangana,KAMAREDDY,685.0,1187358,census2011,465,1327410
-Telangana,KARIMNAGAR,508.0,674372,census2011,210,753916
-Telangana,KHAMMAM,509.0,742073,census2011,368,829602
-Telangana,KUMURAM BHEEM,699.0,760426,census2011,432,850120
-Telangana,MAHABUBABAD,688.0,920503,blended,291,1029078
-Telangana,MAHBUBNAGAR,512.0,787117,blended,298,879959
-Telangana,MANCHERIAL,684.0,651377,blended,376,728208
-Telangana,MEDAK,513.0,855523,census2011,370,956434
-Telangana,MEDCHAL-MALKAJGIRI,700.0,929902,census2011,89,1039586
-Telangana,MULUGU,720.0,999768,blended,343,1117693
-Telangana,NAGARKURNOOL,694.0,1365623,census2011,348,1526701
-Telangana,NALGONDA,514.0,1763672,census2011,553,1971701
-Telangana,NARAYANPET,721.0,519614,census2011,246,580904
-Telangana,NIRMAL,680.0,630668,census2011,424,705057
-Telangana,NIZAMABAD,516.0,1325808,census2011,437,1482190
-Telangana,PEDDAPALLI,682.0,691833,census2011,204,773436
-Telangana,RAJANNA SIRCILLA,683.0,574279,blended,165,642017
-Telangana,RANGA REDDY,518.0,2873373,blended,466,3212294
-Telangana,SANGAREDDY,691.0,1362895,census2011,583,1523651
-Telangana,SIDDIPET,692.0,1068817,blended,373,1194886
-Telangana,SURYAPET,696.0,876020,census2011,270,979349
-Telangana,VIKARABAD,698.0,2567002,blended,497,2869785
-Telangana,WANAPARTHY,693.0,486966,census2011,224,544405
-Telangana,WARANGAL,522.0,482466,census2011,172,539374
-Telangana,YADADRI BHUVANAGIRI,697.0,826422,census2011,310,923900
-Tripura,DHALAI,269.0,428864,census2011,154,497279
-Tripura,GOMTI,654.0,531185,census2011,133,615922
-Tripura,KHOWAI,652.0,668098,census2011,79,774677
-Tripura,NORTH TRIPURA,270.0,754,village_census,89,874
-Tripura,SEPAHIJALA,653.0,677812,census2011,118,785940
-Tripura,SOUTH TRIPURA,271.0,460198,census2011,137,533611
-Tripura,UNAKOTI,655.0,272196,census2011,78,315618
-Tripura,WEST TRIPURA,272.0,634811,census2011,112,736079
-Uttar Pradesh,AGRA,118.0,4413547,census2011,951,5364381
-Uttar Pradesh,ALIGARH,119.0,3612713,census2011,1169,4391019
-Uttar Pradesh,AMBEDKAR NAGAR,121.0,2380555,census2011,1702,2893411
-Uttar Pradesh,AMETHI,640.0,1830485,blended,992,2224836
-Uttar Pradesh,AMROHA,154.0,1751264,blended,1079,2128548
-Uttar Pradesh,AURAIYA,122.0,1373322,census2011,849,1669184
-Uttar Pradesh,AYODHYA,140.0,2392949,census2011,1185,2908475
-Uttar Pradesh,AZAMGARH,123.0,4575122,census2011,4011,5560765
-Uttar Pradesh,BAGHPAT,124.0,1301696,blended,333,1582127
-Uttar Pradesh,BAHRAICH,125.0,3613786,blended,1386,4392324
-Uttar Pradesh,BALLIA,126.0,3236025,census2011,2363,3933179
-Uttar Pradesh,BALRAMPUR,127.0,2139353,census2011,1021,2600245
-Uttar Pradesh,BANDA,128.0,1745940,census2011,740,2122077
-Uttar Pradesh,BARA BANKI,129.0,3326533,census2011,1813,4043186
-Uttar Pradesh,BAREILLY,130.0,4609133,blended,2074,5602104
-Uttar Pradesh,BASTI,131.0,2383410,census2011,3203,2896881
-Uttar Pradesh,BHADOHI,179.0,1579386,census2011,1190,1919642
-Uttar Pradesh,BIJNOR,132.0,3815815,blended,3010,4637877
-Uttar Pradesh,BUDAUN,133.0,3050495,census2011,1699,3707680
-Uttar Pradesh,BULANDSHAHR,134.0,3625639,blended,1256,4406730
-Uttar Pradesh,CHANDAULI,135.0,1952344,census2011,1640,2372948
-Uttar Pradesh,CHITRAKOOT,136.0,1027573,blended,652,1248949
-Uttar Pradesh,DEORIA,137.0,3102392,blended,2094,3770757
-Uttar Pradesh,ETAH,138.0,1715419,census2011,880,2084981
-Uttar Pradesh,ETAWAH,139.0,1571012,census2011,694,1909464
-Uttar Pradesh,FARRUKHABAD,141.0,1883226,census2011,984,2288940
-Uttar Pradesh,FATEHPUR,142.0,2625245,census2011,1482,3190816
-Uttar Pradesh,FIROZABAD,143.0,2485673,census2011,810,3021175
-Uttar Pradesh,GAUTAM BUDDHA NAGAR,144.0,1549760,census2011,144,1883633
-Uttar Pradesh,GHAZIABAD,145.0,2142834,blended,198,2604476
-Uttar Pradesh,GHAZIPUR,146.0,3640397,census2011,3386,4424667
-Uttar Pradesh,GONDA,147.0,3435213,blended,1811,4175280
-Uttar Pradesh,GORAKHPUR,148.0,4394233,census2011,3175,5340906
-Uttar Pradesh,HAMIRPUR,149.0,1017332,census2011,617,1236501
-Uttar Pradesh,HAPUR,661.0,2812752,blended,356,3418718
-Uttar Pradesh,HARDOI,150.0,4115222,census2011,2065,5001787
-Uttar Pradesh,HATHRAS,163.0,1607232,blended,669,1953487
-Uttar Pradesh,JALAUN,151.0,1700205,census2011,1155,2066489
-Uttar Pradesh,JAUNPUR,152.0,4523887,census2011,3292,5498492
-Uttar Pradesh,JHANSI,153.0,1983741,census2011,835,2411109
-Uttar Pradesh,KANNAUJ,155.0,1657803,census2011,756,2014952
-Uttar Pradesh,KANPUR DEHAT,156.0,1771861,census2011,1002,2153583
-Uttar Pradesh,KANPUR NAGAR,157.0,4696811,blended,1015,5708670
-Uttar Pradesh,KASGANJ,633.0,1417162,census2011,726,1722469
-Uttar Pradesh,KAUSHAMBI,158.0,1422716,census2011,817,1729219
-Uttar Pradesh,KHERI,159.0,4005925,census2011,1819,4868943
-Uttar Pradesh,KUSHINAGAR,160.0,3575534,census2011,1460,4345831
-Uttar Pradesh,LALITPUR,161.0,1232534,census2011,754,1498065
-Uttar Pradesh,LUCKNOW,162.0,4609742,census2011,726,5602844
-Uttar Pradesh,MAHOBA,165.0,907617,blended,526,1103150
-Uttar Pradesh,MAHRAJGANJ,164.0,2773435,census2011,1219,3370931
-Uttar Pradesh,MAINPURI,166.0,1936062,census2011,844,2353158
-Uttar Pradesh,MATHURA,167.0,2543699,census2011,820,3091702
-Uttar Pradesh,MAU,168.0,2244991,census2011,1523,2728642
-Uttar Pradesh,MEERUT,169.0,3349313,blended,679,4070874
-Uttar Pradesh,MIRZAPUR,170.0,2450090,census2011,1970,2977926
-Uttar Pradesh,MORADABAD,171.0,3074996,blended,1175,3737459
-Uttar Pradesh,MUZAFFARNAGAR,172.0,2748495,census2011,707,3340618
-Uttar Pradesh,PILIBHIT,173.0,2104412,blended,1446,2557777
-Uttar Pradesh,PRATAPGARH,174.0,3216206,census2011,2064,3909091
-Uttar Pradesh,PRAYAGRAJ,120.0,6226243,blended,2875,7567596
-Uttar Pradesh,RAE BARELI,175.0,2912306,census2011,1571,3539720
-Uttar Pradesh,RAMPUR,176.0,2118122,census2011,1172,2574441
-Uttar Pradesh,SAHARANPUR,177.0,3478916,census2011,1586,4228398
-Uttar Pradesh,SAMBHAL,659.0,2487430,blended,1019,3023311
-Uttar Pradesh,SANT KABIR NAGAR,178.0,1766854,blended,1594,2147497
-Uttar Pradesh,SHAHJAHANPUR,180.0,2768288,census2011,2312,3364675
-Uttar Pradesh,SHAMLI,660.0,1336986,census2011,330,1625020
-Uttar Pradesh,SHRAWASTI,181.0,861826,census2011,538,1047494
-Uttar Pradesh,SIDDHARTHNAGAR,182.0,2567547,census2011,2397,3120688
-Uttar Pradesh,SITAPUR,183.0,4521870,census2011,2344,5496041
-Uttar Pradesh,SONBHADRA,184.0,1929876,census2011,1444,2345640
-Uttar Pradesh,SULTANPUR,185.0,2311346,census2011,1725,2809292
-Uttar Pradesh,UNNAO,186.0,3092807,census2011,1801,3759107
-Uttar Pradesh,VARANASI,187.0,3649663,census2011,1248,4435930
-Uttarakhand,ALMORA,45.0,647552,census2011,2312,769965
-Uttarakhand,BAGESHWAR,46.0,261148,census2011,958,310515
-Uttarakhand,CHAMOLI,47.0,404823,census2011,1237,481350
-Uttarakhand,CHAMPAWAT,48.0,275638,blended,735,327744
-Uttarakhand,DEHRADUN,49.0,1729458,census2011,714,2056394
-Uttarakhand,HARIDWAR,50.0,1844391,census2011,619,2193054
-Uttarakhand,NAINITAL,51.0,950209,census2011,1070,1129836
-Uttarakhand,PAURI GARHWAL,52.0,685807,census2011,3430,815452
-Uttarakhand,PITHORAGARH,53.0,498561,census2011,1651,592809
-Uttarakhand,RUDRAPRAYAG,54.0,257206,blended,679,305828
-Uttarakhand,TEHRI GARHWAL,55.0,638239,census2011,1956,758891
-Uttarakhand,UDHAM SINGH NAGAR,56.0,1554979,blended,674,1848931
-Uttarakhand,UTTARKASHI,57.0,338282,census2011,744,402231
-West Bengal,ALIPUR DUAR,664.0,1816447,census2011,435,2000445
-West Bengal,BANKURA,305.0,3732194,census2011,3835,4110250
-West Bengal,BIRBHUM,307.0,3626993,census2011,2465,3994392
-West Bengal,DAKSHIN DINAJPUR,310.0,1795889,blended,1620,1977805
-West Bengal,DARJILING,309.0,1222299,census2011,660,1346113
-West Bengal,HAORA,313.0,4998562,census2011,789,5504895
-West Bengal,HUGLI,312.0,5703426,census2011,1944,6281159
-West Bengal,JALPAIGURI,314.0,2194449,census2011,476,2416737
-West Bengal,JHARGRAM,703.0,2028750,census2011,2992,2234254
-West Bengal,KALIMPONG,702.0,658379,census2011,192,725070
-West Bengal,KOCH BIHAR,308.0,2896852,blended,1187,3190291
-West Bengal,KOLKATA,315.0,4773938,blended,1,5257518
-West Bengal,MALDAH,316.0,4096094,census2011,1803,4511011
-West Bengal,MURSHIDABAD,319.0,7381110,census2011,2218,8128785
-West Bengal,NADIA,320.0,5288858,census2011,1363,5824597
-West Bengal,NORTH TWENTY-FOUR PARGANAS,303.0,6919130,census2011,1635,7620009
-West Bengal,PASCHIM BARDDHAMAN,704.0,1838968,census2011,406,2025248
-West Bengal,PASCHIM MEDINIPUR,318.0,4140174,census2011,5716,4559556
-West Bengal,PURBA BARDDHAMAN,306.0,6176302,census2011,2191,6801935
-West Bengal,PURBA MEDINIPUR,317.0,5248008,blended,3023,5779609
-West Bengal,PURULIYA,321.0,3021637,census2011,2700,3327716
-West Bengal,SOUTH 24 PARGANAS,304.0,8744368,blended,2174,9630136
-West Bengal,UTTAR DINAJPUR,311.0,2973287,census2011,1500,3274469
+Meghalaya,EAST GARO HILLS,273.0,138112,village_census,487,160136
+Meghalaya,EAST JAINTIA HILLS,657.0,122973,village_census,208,142583
+Meghalaya,EAST KHASI HILLS,274.0,827516,village_census,999,959475
+Meghalaya,EASTERN WEST KHASI HILLS,740.0,113685,village_census,215,131814
+Meghalaya,NORTH GARO HILLS,656.0,184173,village_census,653,213542
+Meghalaya,RI-BHOI,276.0,257006,village_census,624,297989
+Meghalaya,SOUTH GARO HILLS,277.0,139828,village_census,785,162125
+Meghalaya,SOUTH WEST GARO HILLS,663.0,160633,village_census,472,186248
+Meghalaya,SOUTH WEST KHASI HILLS,658.0,100306,village_census,314,116301
+Meghalaya,WEST GARO HILLS,278.0,480276,village_census,1198,556862
+Meghalaya,WEST JAINTIA HILLS,275.0,272261,village_census,335,315677
+Meghalaya,WEST KHASI HILLS,279.0,170120,village_census,606,197248
+Mizoram,AIZAWL,261.0,374449,village_census,93,434102
+Mizoram,CHAMPHAI,262.0,74534,village_census,53,86408
+Mizoram,HNAHTHIAL,726.0,24722,village_census,24,28660
+Mizoram,KHAWZAWL,728.0,33498,village_census,32,38835
+Mizoram,KOLASIB,263.0,79544,village_census,52,92216
+Mizoram,LAWNGTLAI,264.0,117894,village_census,173,136675
+Mizoram,LUNGLEI,265.0,136706,village_census,178,158484
+Mizoram,MAMIT,266.0,86364,village_census,128,100123
+Mizoram,SAIHA,267.0,56574,village_census,64,65587
+Mizoram,SAITUAL,727.0,47984,village_census,37,55628
+Mizoram,SERCHHIP,268.0,64937,village_census,45,75282
+Nagaland,CHUMOUKEDIMA,758.0,155539,village_census,120,180342
+Nagaland,DIMAPUR,244.0,194358,village_census,32,225351
+Nagaland,KIPHIRE,614.0,70476,village_census,99,81714
+Nagaland,KOHIMA,245.0,211149,village_census,74,244819
+Nagaland,LONGLENG,615.0,50062,village_census,54,58045
+Nagaland,MOKOKCHUNG,246.0,195738,village_census,122,226951
+Nagaland,MON,247.0,250260,village_census,148,290167
+Nagaland,NIULAND,764.0,29666,village_census,82,34397
+Nagaland,NOKLAK,736.0,55434,village_census,47,64274
+Nagaland,PEREN,613.0,95094,village_census,122,110258
+Nagaland,PHEK,248.0,163560,village_census,134,189642
+Nagaland,SHAMATOR,765.0,34223,village_census,41,39680
+Nagaland,TSEMINYU,757.0,56212,village_census,41,65176
+Nagaland,TUENSANG,249.0,110325,village_census,78,127918
+Nagaland,WOKHA,250.0,166343,village_census,165,192868
+Nagaland,ZUNHEBOTO,251.0,140063,village_census,205,162398
+Odisha,ANUGUL,344.0,1273821,census2011,2013,1355844
+Odisha,BALANGIR,345.0,1648997,census2011,1884,1755178
+Odisha,BALASORE,346.0,2320529,census2011,2938,2469951
+Odisha,BARGARH,347.0,1481255,census2011,1273,1576635
+Odisha,BHADRAK,348.0,1506337,census2011,1341,1603332
+Odisha,BOUDH,349.0,441162,census2011,1212,469569
+Odisha,CUTTACK,350.0,2624470,census2011,2029,2793464
+Odisha,DEOGARH,351.0,312520,census2011,791,332644
+Odisha,DHENKANAL,352.0,1192811,census2011,1294,1269618
+Odisha,GAJAPATI,353.0,577817,census2011,1647,615023
+Odisha,GANJAM,354.0,3529031,census2011,3286,3756271
+Odisha,JAGATSINGHPUR,355.0,1136971,census2011,1308,1210182
+Odisha,JAJAPUR,356.0,1827192,census2011,1823,1944848
+Odisha,JHARSUGUDA,357.0,579505,census2011,376,616820
+Odisha,KALAHANDI,358.0,1576869,census2011,2370,1678406
+Odisha,KANDHAMAL,359.0,733110,census2011,2572,780316
+Odisha,KENDRAPARA,360.0,1440361,census2011,1554,1533108
+Odisha,KEONJHAR (KENDUJHAR),361.0,1801733,census2011,2223,1917749
+Odisha,KHORDHA,362.0,2251673,census2011,1606,2396662
+Odisha,KORAPUT,363.0,1379647,census2011,2165,1468485
+Odisha,MALKANGIRI,364.0,613192,census2011,1104,652676
+Odisha,MAYURBHANJ,365.0,2519738,census2011,3985,2681988
+Odisha,NABARANGAPUR,366.0,1220946,census2011,939,1299565
+Odisha,NAYAGARH,367.0,962789,census2011,1741,1024784
+Odisha,NUAPARHA,368.0,610382,census2011,707,649685
+Odisha,PURI,369.0,1698730,census2011,1718,1808114
+Odisha,RAYAGARHA,370.0,967911,census2011,2758,1030236
+Odisha,SAMBALPUR,371.0,1041099,census2011,1427,1108137
+Odisha,SUBARNAPUR,372.0,610183,census2011,1004,649474
+Odisha,SUNDARGARH,373.0,2093437,census2011,1936,2228236
+Puducherry,KARAIKAL,598.0,200222,census2011,37,281894
+Puducherry,PUDUCHERRY,600.0,1047731,subdistrict_census,92,1475106
+Punjab,AMRITSAR,27.0,2490656,census2011,752,2811571
+Punjab,BARNALA,605.0,595527,census2011,141,672259
+Punjab,BATHINDA,28.0,1388525,census2011,289,1567433
+Punjab,FARIDKOT,29.0,617508,census2011,168,697072
+Punjab,FATEHGARH SAHIB,30.0,600163,census2011,453,677493
+Punjab,FAZILKA,651.0,1203445,subdistrict_census,352,1358506
+Punjab,FIROZPUR,31.0,825629,subdistrict_census,652,932009
+Punjab,GURDASPUR,32.0,1621725,subdistrict_census,1210,1830680
+Punjab,HOSHIARPUR,33.0,1586625,census2011,1411,1791058
+Punjab,JALANDHAR,34.0,2193590,census2011,983,2476229
+Punjab,KAPURTHALA,35.0,815168,census2011,651,920200
+Punjab,LUDHIANA,36.0,3498739,census2011,933,3949543
+Punjab,MALER KOTLA,737.0,429754,subdistrict_census,190,485127
+Punjab,MANSA,37.0,769751,census2011,239,868932
+Punjab,MOGA,38.0,995746,census2011,319,1124045
+Punjab,PATHANKOT,662.0,676598,subdistrict_census,534,763776
+Punjab,PATIALA,41.0,1895686,census2011,969,2139941
+Punjab,RUPNAGAR,42.0,684627,census2011,604,772840
+Punjab,SANGRUR,43.0,1225415,subdistrict_census,397,1383307
+Punjab,SAS NAGAR (SAHIBZADA AJIT SINGH NAGAR),608.0,994628,census2011,420,1122783
+Punjab,SHAHID BHAGAT SINGH NAGAR,40.0,612310,census2011,436,691205
+Punjab,SRI MUKTSAR SAHIB,39.0,901896,census2011,235,1018103
+Punjab,TARN TARAN,609.0,1119627,census2011,492,1263888
+Rajasthan,AJMER,86.0,2015936,subdistrict_census,775,2459822
+Rajasthan,ALWAR,87.0,2084447,subdistrict_census,1133,2543418
+Rajasthan,BALOTRA,775.0,948694,subdistrict_census,1136,1157585
+Rajasthan,BANSWARA,88.0,1797485,census2011,1547,2193270
+Rajasthan,BARAN,89.0,1222755,census2011,1225,1491991
+Rajasthan,BARMER,90.0,1655057,subdistrict_census,2099,2019481
+Rajasthan,BEAWAR,774.0,999146,subdistrict_census,761,1219146
+Rajasthan,BHARATPUR,91.0,1475707,subdistrict_census,825,1800641
+Rajasthan,BHILWARA,92.0,2408523,census2011,1909,2938852
+Rajasthan,BIKANER,93.0,2363937,census2011,955,2884448
+Rajasthan,BUNDI,94.0,1110906,census2011,896,1355515
+Rajasthan,CHITTAURGARH,95.0,1544338,census2011,1783,1884383
+Rajasthan,CHURU,96.0,2039547,census2011,918,2488631
+Rajasthan,DAUSA,97.0,1634409,census2011,1150,1994287
+Rajasthan,DEEG,767.0,1072755,subdistrict_census,702,1308963
+Rajasthan,DHAULPUR,98.0,1206516,census2011,854,1472177
+Rajasthan,DIDWANA-KUCHAMAN,768.0,1625837,subdistrict_census,800,1983827
+Rajasthan,DUNGARPUR,99.0,1388552,census2011,1056,1694295
+Rajasthan,GANGANAGAR,100.0,1969168,census2011,3060,2402756
+Rajasthan,HANUMANGARH,101.0,1774692,census2011,1916,2165458
+Rajasthan,JAIPUR,102.0,6046835,subdistrict_census,2001,7378277
+Rajasthan,JAISALMER,103.0,669919,census2011,855,817427
+Rajasthan,JALOR,104.0,1828730,census2011,836,2231395
+Rajasthan,JHALAWAR,105.0,1411129,census2011,1631,1721843
+Rajasthan,JHUNJHUNUN,106.0,2137045,census2011,1003,2607597
+Rajasthan,JODHPUR,107.0,3122605,subdistrict_census,1247,3810166
+Rajasthan,KARAULI,108.0,1458248,census2011,901,1779337
+Rajasthan,KHAIRTHAL-TIJARA,770.0,966821,subdistrict_census,559,1179704
+Rajasthan,KOTA,109.0,1951014,census2011,881,2380605
+Rajasthan,KOTPUTLI-BEHROR,782.0,1202254,subdistrict_census,599,1466976
+Rajasthan,NAGAUR,110.0,1681906,subdistrict_census,860,2052242
+Rajasthan,PALI,111.0,1605543,subdistrict_census,792,1959065
+Rajasthan,PHALODI,772.0,564560,subdistrict_census,761,688870
+Rajasthan,PRATAPGARH,629.0,867848,census2011,1023,1058938
+Rajasthan,RAJSAMAND,112.0,1156597,census2011,1063,1411266
+Rajasthan,SALUMBAR,777.0,570775,subdistrict_census,605,696453
+Rajasthan,SAWAI MADHOPUR,113.0,1335551,census2011,833,1629624
+Rajasthan,SIKAR,114.0,2677333,census2011,1217,3266850
+Rajasthan,SIROHI,115.0,1036346,census2011,512,1264537
+Rajasthan,TONK,116.0,1421326,census2011,1216,1734285
+Rajasthan,UDAIPUR,117.0,2497645,subdistrict_census,1919,3047597
+Sikkim,GANGTOK,225.0,219450,subdistrict_census,62,254465
+Sikkim,GYALSHING,228.0,71675,subdistrict_census,70,83112
+Sikkim,MANGAN,226.0,43709,census2011,53,50683
+Sikkim,NAMCHI,227.0,146850,subdistrict_census,149,170281
+Sikkim,PAKYONG,741.0,64133,subdistrict_census,60,74366
+Sikkim,SORENG,742.0,64760,subdistrict_census,53,75093
+Tamil Nadu,ARIYALUR,610.0,754894,census2011,215,811385
+Tamil Nadu,CHENGALPATTU,730.0,1635993,subdistrict_census,647,1758419
+Tamil Nadu,CHENNAI,568.0,7355047,subdistrict_census,17,7905446
+Tamil Nadu,COIMBATORE,569.0,3458045,census2011,303,3716820
+Tamil Nadu,CUDDALORE,570.0,2605914,census2011,885,2800922
+Tamil Nadu,DHARMAPURI,571.0,1506843,census2011,512,1619604
+Tamil Nadu,DINDIGUL,572.0,2159775,census2011,415,2321397
+Tamil Nadu,ERODE,573.0,2251744,census2011,375,2420249
+Tamil Nadu,KALLAKURICHI,729.0,1694258,subdistrict_census,593,1821044
+Tamil Nadu,KANCHEEPURAM,574.0,1156680,subdistrict_census,468,1243238
+Tamil Nadu,KANNIYAKUMARI,575.0,1870374,census2011,187,2010340
+Tamil Nadu,KARUR,576.0,1064493,census2011,186,1144152
+Tamil Nadu,KRISHNAGIRI,577.0,1879809,census2011,673,2020481
+Tamil Nadu,MADURAI,578.0,3038252,census2011,639,3265613
+Tamil Nadu,MAYILADUTHURAI,735.0,918356,subdistrict_census,280,987079
+Tamil Nadu,NAGAPATTINAM,579.0,698094,subdistrict_census,235,750334
+Tamil Nadu,NAMAKKAL,580.0,1726601,census2011,423,1855808
+Tamil Nadu,PERAMBALUR,581.0,565223,census2011,165,607520
+Tamil Nadu,PUDUKKOTTAI,582.0,1618345,census2011,773,1739450
+Tamil Nadu,RAMANATHAPURAM,583.0,1353445,census2011,404,1454727
+Tamil Nadu,RANIPET,731.0,1199301,subdistrict_census,338,1289048
+Tamil Nadu,SALEM,584.0,3482056,census2011,681,3742628
+Tamil Nadu,SIVAGANGA,585.0,1339101,census2011,542,1439310
+Tamil Nadu,TENKASI,733.0,1384937,subdistrict_census,242,1488576
+Tamil Nadu,THANJAVUR,586.0,2405890,census2011,866,2585930
+Tamil Nadu,THE NILGIRIS,587.0,735394,census2011,60,790426
+Tamil Nadu,THENI,588.0,1245899,census2011,129,1339133
+Tamil Nadu,THIRUVARUR,590.0,1264277,census2011,539,1358887
+Tamil Nadu,THOOTHUKUDI,594.0,1750176,census2011,477,1881147
+Tamil Nadu,TIRUCHIRAPPALLI,591.0,2722290,census2011,514,2926007
+Tamil Nadu,TIRUNELVELI,592.0,1692296,subdistrict_census,320,1818935
+Tamil Nadu,TIRUPATHUR,732.0,1224467,subdistrict_census,237,1316097
+Tamil Nadu,TIRUPPUR,634.0,2479052,census2011,356,2664567
+Tamil Nadu,TIRUVALLUR,589.0,2225368,subdistrict_census,665,2391899
+Tamil Nadu,TIRUVANNAMALAI,593.0,2464875,census2011,1106,2649329
+Tamil Nadu,VELLORE,595.0,1512563,subdistrict_census,372,1625752
+Tamil Nadu,VILUPPURAM,596.0,1764615,subdistrict_census,918,1896666
+Tamil Nadu,VIRUDHUNAGAR,597.0,1942288,census2011,620,2087635
+Telangana,ADILABAD,501.0,708972,subdistrict_census,505,781505
+Telangana,BHADRADRI KOTHAGUDEM,690.0,1115724,subdistrict_census,382,1229870
+Telangana,HANUMAKONDA,686.0,920853,subdistrict_census,144,1015063
+Telangana,HYDERABAD,507.0,3943323,subdistrict_census,17,4346751
+Telangana,JAGTIAL,681.0,988913,subdistrict_census,295,1090086
+Telangana,JANGAON,689.0,561422,subdistrict_census,176,618859
+Telangana,JAYASHANKAR BHUPALPALLI,687.0,410963,subdistrict_census,223,453007
+Telangana,JOGULAMBA GADWAL,695.0,609990,subdistrict_census,199,672396
+Telangana,KAMAREDDY,685.0,974227,subdistrict_census,465,1073897
+Telangana,KARIMNAGAR,508.0,983931,subdistrict_census,210,1084594
+Telangana,KHAMMAM,509.0,1401639,subdistrict_census,368,1545036
+Telangana,KUMURAM BHEEM,699.0,520719,subdistrict_census,432,573992
+Telangana,MAHABUBABAD,688.0,754845,subdistrict_census,291,832071
+Telangana,MAHBUBNAGAR,512.0,925974,subdistrict_census,298,1020707
+Telangana,MANCHERIAL,684.0,802130,subdistrict_census,376,884193
+Telangana,MEDAK,513.0,801131,subdistrict_census,370,883092
+Telangana,MEDCHAL-MALKAJGIRI,700.0,2440073,subdistrict_census,89,2689709
+Telangana,MULUGU,720.0,300471,subdistrict_census,343,331211
+Telangana,NAGARKURNOOL,694.0,833087,subdistrict_census,348,918317
+Telangana,NALGONDA,514.0,1618416,subdistrict_census,553,1783991
+Telangana,NARAYANPET,721.0,569942,subdistrict_census,246,628251
+Telangana,NIRMAL,680.0,709418,subdistrict_census,424,781996
+Telangana,NIZAMABAD,516.0,1577108,subdistrict_census,437,1738457
+Telangana,PEDDAPALLI,682.0,791836,subdistrict_census,204,872846
+Telangana,RAJANNA SIRCILLA,683.0,548850,subdistrict_census,165,605001
+Telangana,RANGA REDDY,518.0,2446265,subdistrict_census,466,2696534
+Telangana,SANGAREDDY,691.0,1495503,subdistrict_census,583,1648503
+Telangana,SIDDIPET,692.0,1023577,subdistrict_census,373,1128296
+Telangana,SURYAPET,696.0,1099560,subdistrict_census,270,1212052
+Telangana,VIKARABAD,698.0,946109,subdistrict_census,497,1042902
+Telangana,WANAPARTHY,693.0,578329,subdistrict_census,224,637496
+Telangana,WARANGAL,522.0,876004,subdistrict_census,172,965625
+Telangana,YADADRI BHUVANAGIRI,697.0,770833,subdistrict_census,310,849694
+Tripura,DHALAI,269.0,378230,census2011,154,438567
+Tripura,GOMTI,654.0,463284,land_share,133,537190
+Tripura,KHOWAI,652.0,431995,land_share,79,500909
+Tripura,NORTH TRIPURA,270.0,377882,land_share,89,438164
+Tripura,SEPAHIJALA,653.0,404668,land_share,118,469223
+Tripura,SOUTH TRIPURA,271.0,405822,land_share,137,470561
+Tripura,UNAKOTI,655.0,316065,land_share,78,366485
+Tripura,WEST TRIPURA,272.0,895971,land_share,112,1038901
+Uttar Pradesh,AGRA,118.0,4418797,census2011,951,5370762
+Uttar Pradesh,ALIGARH,119.0,3673889,census2011,1169,4465375
+Uttar Pradesh,AMBEDKAR NAGAR,121.0,2397888,census2011,1702,2914478
+Uttar Pradesh,AMETHI,640.0,2050133,subdistrict_census,992,2491804
+Uttar Pradesh,AMROHA,154.0,1840221,census2011,1079,2236670
+Uttar Pradesh,AURAIYA,122.0,1379545,census2011,849,1676748
+Uttar Pradesh,AYODHYA,140.0,2470996,census2011,1185,3003336
+Uttar Pradesh,AZAMGARH,123.0,4613913,census2011,4011,5607913
+Uttar Pradesh,BAGHPAT,124.0,1303048,census2011,333,1583771
+Uttar Pradesh,BAHRAICH,125.0,3487731,subdistrict_census,1386,4239112
+Uttar Pradesh,BALLIA,126.0,3239774,census2011,2363,3937736
+Uttar Pradesh,BALRAMPUR,127.0,2148665,census2011,1021,2611564
+Uttar Pradesh,BANDA,128.0,1799410,census2011,740,2187067
+Uttar Pradesh,BARA BANKI,129.0,3260699,census2011,1813,3963169
+Uttar Pradesh,BAREILLY,130.0,4448359,census2011,2073,5406693
+Uttar Pradesh,BASTI,131.0,2464464,census2011,3203,2995397
+Uttar Pradesh,BHADOHI,179.0,1578213,census2011,1190,1918216
+Uttar Pradesh,BIJNOR,132.0,3682713,census2011,3011,4476100
+Uttar Pradesh,BUDAUN,133.0,3127621,subdistrict_census,1699,3801421
+Uttar Pradesh,BULANDSHAHR,134.0,3499171,census2011,1256,4253016
+Uttar Pradesh,CHANDAULI,135.0,1952756,census2011,1640,2373449
+Uttar Pradesh,CHITRAKOOT,136.0,991730,census2011,652,1205384
+Uttar Pradesh,DEORIA,137.0,3100946,census2011,2094,3769000
+Uttar Pradesh,ETAH,138.0,1774480,census2011,880,2156766
+Uttar Pradesh,ETAWAH,139.0,1581810,census2011,694,1922588
+Uttar Pradesh,FARRUKHABAD,141.0,1885204,census2011,984,2291344
+Uttar Pradesh,FATEHPUR,142.0,2632733,census2011,1482,3199917
+Uttar Pradesh,FIROZABAD,143.0,2498156,census2011,810,3036347
+Uttar Pradesh,GAUTAM BUDDHA NAGAR,144.0,1648115,subdistrict_census,144,2003177
+Uttar Pradesh,GHAZIABAD,145.0,3343334,subdistrict_census,198,4063607
+Uttar Pradesh,GHAZIPUR,146.0,3620268,census2011,3386,4400202
+Uttar Pradesh,GONDA,147.0,3433919,census2011,1811,4173707
+Uttar Pradesh,GORAKHPUR,148.0,4440895,census2011,3175,5397621
+Uttar Pradesh,HAMIRPUR,149.0,1104285,census2011,617,1342187
+Uttar Pradesh,HAPUR,661.0,1338311,subdistrict_census,356,1626631
+Uttar Pradesh,HARDOI,150.0,4092845,census2011,2065,4974589
+Uttar Pradesh,HATHRAS,163.0,1564708,census2011,669,1901802
+Uttar Pradesh,JALAUN,151.0,1689974,census2011,1155,2054054
+Uttar Pradesh,JAUNPUR,152.0,4494204,census2011,3292,5462415
+Uttar Pradesh,JHANSI,153.0,1998603,census2011,835,2429173
+Uttar Pradesh,KANNAUJ,155.0,1656616,census2011,756,2013510
+Uttar Pradesh,KANPUR DEHAT,156.0,1796184,census2011,1002,2183146
+Uttar Pradesh,KANPUR NAGAR,157.0,4581268,census2011,1015,5568235
+Uttar Pradesh,KASGANJ,633.0,1436719,census2011,726,1746239
+Uttar Pradesh,KAUSHAMBI,158.0,1599596,subdistrict_census,817,1944206
+Uttar Pradesh,KHERI,159.0,4021243,census2011,1819,4887561
+Uttar Pradesh,KUSHINAGAR,160.0,3564544,census2011,1460,4332473
+Uttar Pradesh,LALITPUR,161.0,1221592,census2011,754,1484766
+Uttar Pradesh,LUCKNOW,162.0,4589838,census2011,726,5578652
+Uttar Pradesh,MAHOBA,165.0,875958,subdistrict_census,526,1064670
+Uttar Pradesh,MAHRAJGANJ,164.0,2684703,census2011,1219,3263083
+Uttar Pradesh,MAINPURI,166.0,1868529,census2011,844,2271076
+Uttar Pradesh,MATHURA,167.0,2547184,census2011,820,3095938
+Uttar Pradesh,MAU,168.0,2205968,census2011,1523,2681212
+Uttar Pradesh,MEERUT,169.0,3443689,census2011,679,4185582
+Uttar Pradesh,MIRZAPUR,170.0,2496970,census2011,1970,3034906
+Uttar Pradesh,MORADABAD,171.0,3126507,subdistrict_census,1174,3800067
+Uttar Pradesh,MUZAFFARNAGAR,172.0,2869934,subdistrict_census,707,3488219
+Uttar Pradesh,PILIBHIT,173.0,2031007,subdistrict_census,1446,2468558
+Uttar Pradesh,PRATAPGARH,174.0,3209141,census2011,2064,3900504
+Uttar Pradesh,PRAYAGRAJ,120.0,5954391,census2011,2875,7237178
+Uttar Pradesh,RAE BARELI,175.0,2903507,subdistrict_census,1571,3529025
+Uttar Pradesh,RAMPUR,176.0,2335819,census2011,1173,2839037
+Uttar Pradesh,SAHARANPUR,177.0,3466382,census2011,1586,4213164
+Uttar Pradesh,SAMBHAL,659.0,2199774,subdistrict_census,1019,2673683
+Uttar Pradesh,SANT KABIR NAGAR,178.0,1715183,census2011,1594,2084694
+Uttar Pradesh,SHAHJAHANPUR,180.0,3006538,census2011,2312,3654253
+Uttar Pradesh,SHAMLI,660.0,1273578,subdistrict_census,330,1547952
+Uttar Pradesh,SHRAWASTI,181.0,1117361,subdistrict_census,538,1358080
+Uttar Pradesh,SIDDHARTHNAGAR,182.0,2559297,census2011,2397,3110660
+Uttar Pradesh,SITAPUR,183.0,4483992,census2011,2344,5450003
+Uttar Pradesh,SONBHADRA,184.0,1862559,census2011,1444,2263820
+Uttar Pradesh,SULTANPUR,185.0,2249036,subdistrict_census,1725,2733558
+Uttar Pradesh,UNNAO,186.0,3108367,census2011,1801,3778019
+Uttar Pradesh,VARANASI,187.0,3676841,census2011,1248,4468963
+Uttarakhand,ALMORA,45.0,622506,census2011,2312,740184
+Uttarakhand,BAGESHWAR,46.0,259898,census2011,958,309029
+Uttarakhand,CHAMOLI,47.0,391605,census2011,1237,465634
+Uttarakhand,CHAMPAWAT,48.0,259648,census2011,735,308732
+Uttarakhand,DEHRADUN,49.0,1696694,census2011,714,2017436
+Uttarakhand,HARIDWAR,50.0,1890422,census2011,619,2247787
+Uttarakhand,NAINITAL,51.0,954605,census2011,1070,1135063
+Uttarakhand,PAURI GARHWAL,52.0,687271,census2011,3431,817192
+Uttarakhand,PITHORAGARH,53.0,483439,census2011,1651,574828
+Uttarakhand,RUDRAPRAYAG,54.0,242285,census2011,679,288087
+Uttarakhand,TEHRI GARHWAL,55.0,618931,census2011,1955,735933
+Uttarakhand,UDHAM SINGH NAGAR,56.0,1648902,census2011,674,1960610
+Uttarakhand,UTTARKASHI,57.0,330086,census2011,744,392485
+West Bengal,ALIPUR DUAR,664.0,1609315,land_share,435,1772332
+West Bengal,BANKURA,305.0,3596674,census2011,3835,3961002
+West Bengal,BIRBHUM,307.0,3502404,census2011,2464,3857183
+West Bengal,DAKSHIN DINAJPUR,310.0,1676276,census2011,1621,1846076
+West Bengal,DARJILING,309.0,1588088,land_share,660,1748955
+West Bengal,HAORA,313.0,4850029,census2011,790,5341316
+West Bengal,HUGLI,312.0,5519145,census2011,1945,6078211
+West Bengal,JALPAIGURI,314.0,2263531,land_share,476,2492817
+West Bengal,JHARGRAM,703.0,1158180,subdistrict_census,2991,1275499
+West Bengal,KALIMPONG,702.0,258735,land_share,193,284944
+West Bengal,KOCH BIHAR,308.0,2819086,census2011,1187,3104647
+West Bengal,KOLKATA,315.0,4496694,subdistrict_census,1,4952190
+West Bengal,MALDAH,316.0,3988845,census2011,1803,4392898
+West Bengal,MURSHIDABAD,319.0,7103807,census2011,2218,7823393
+West Bengal,NADIA,320.0,5167600,census2011,1363,5691056
+West Bengal,NORTH TWENTY-FOUR PARGANAS,303.0,10009781,subdistrict_census,1635,11023730
+West Bengal,PASCHIM BARDDHAMAN,704.0,3165128,land_share,406,3485742
+West Bengal,PASCHIM MEDINIPUR,318.0,4755277,land_share,5716,5236966
+West Bengal,PURBA BARDDHAMAN,306.0,4552435,subdistrict_census,2191,5013577
+West Bengal,PURBA MEDINIPUR,317.0,5095875,census2011,3021,5612066
+West Bengal,PURULIYA,321.0,2930115,census2011,2700,3226923
+West Bengal,SOUTH 24 PARGANAS,304.0,8161961,subdistrict_census,2174,8988733
+West Bengal,UTTAR DINAJPUR,311.0,3007134,census2011,1499,3311744

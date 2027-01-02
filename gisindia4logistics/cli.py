@@ -46,8 +46,6 @@ def _load_env_file(path):
 
 def cmd_serve(args):
     """Launch the FastAPI REST API Server (REST API and MCP over HTTP at /mcp)."""
-    if args.env_file:
-        _load_env_file(args.env_file)
     _require_data_or_exit()
     import uvicorn
     from server.config import settings
@@ -140,6 +138,8 @@ def cmd_cost(args):
     if res.get('dfc_rail'):
         print(f"  3. DFC Rail      : INR {res['dfc_rail']['cost_per_ton_inr']:,.2f} / tonne (Total: INR {res['dfc_rail']['total_shipment_cost_inr']:,.2f})")
     print("-" * 60)
+    for caution in res.get("dfc_station_warnings", []):
+        print(f"  Warning: {caution}")
     print(f"  OPTIMAL MODE     : {res['optimal_mode'].upper()}")
     print(f"  MODAL SAVINGS    : {res['modal_shift_savings_pct']:.1f}% (INR {res['modal_shift_savings_per_ton_inr']:,.2f} / tonne)")
     break_even = res.get('break_even_distance_km')
@@ -227,10 +227,91 @@ def cmd_tolls(args):
                      ensure_ascii=False, indent=2, allow_nan=False))
 
 
+def _csv_list(text):
+    if not text:
+        return None
+    items = [part.strip() for part in text.split(",") if part.strip()]
+    return items or None
+
+
+def cmd_optimize_hubs(args):
+    """Select well-placed logistics hubs across India's NH network (a good set, not a proven best one)."""
+    import json
+    from gisindia4logistics.sdk import optimize_hub_locations, plot_hub_network_map
+    result = optimize_hub_locations(
+        num_hubs=args.num_hubs,
+        candidate_pools=_csv_list(args.pools),
+        objective=args.objective,
+        target_hours=args.target_hours,
+        weight_by=args.weight_by,
+        demand_states=_csv_list(args.demand_states),
+        candidate_states=_csv_list(args.candidate_states),
+        fixed_hubs=_csv_list(args.fixed_hubs),
+        include_assignments=args.include_assignments or bool(args.map),
+    )
+    if args.map:
+        result["map"] = plot_hub_network_map(result, output_path=args.map)
+        if not args.include_assignments:
+            del result["assignments"]
+    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_plot_route(args):
+    """Render a static PNG highway route map."""
+    import json
+    from gisindia4logistics.sdk import plot_route_map
+    result = plot_route_map(
+        _route_end(args.origin),
+        _route_end(args.dest),
+        include_tolls=not args.no_tolls,
+        include_dfc=not args.no_dfc,
+        output_path=args.output,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def cmd_plot_catchment(args):
+    """Render a static PNG isochrone or port hinterland catchment map."""
+    import json
+    from gisindia4logistics.sdk import plot_catchment_map
+    custom_caps = None
+    if args.custom_capacities:
+        def _reject(val):
+            raise ValueError("Non-finite JSON input")
+        try:
+            custom_caps = json.loads(args.custom_capacities, parse_constant=_reject)
+        except ValueError:
+            pass
+        if not isinstance(custom_caps, dict) or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in custom_caps.values()):
+            from server.models.insight_vocabulary import ToolInputError
+            raise ToolInputError('--custom-capacities takes a JSON object of ports and their MT a year, such as {"Mundra": 220}. '
+                                 'The shell must leave its double quotes in place.')
+    result = plot_catchment_map(
+        mode=args.mode,
+        hub_name=args.hub,
+        hub_kind=args.hub_kind,
+        scope=args.scope,
+        alpha=args.alpha,
+        beta=args.beta,
+        custom_port_capacities=custom_caps,
+        state=args.state,
+        output_path=args.output,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def _write_utf8():
+    """What goes into a file or another program is UTF-8 on every system; a terminal takes care of itself."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
+
+
 def _dispatch(args):
-    if args.command in {"route", "cost", "district", "search", "locate", "rank", "ports", "tolls"}:
+    if args.command in {"route", "cost", "district", "search", "locate", "rank", "ports", "tolls",
+                        "optimize-hubs", "plot-route", "plot-catchment", "plan"}:
         from server.models.insight_vocabulary import ToolInputError
-        from server.services.error_contract import route_error_contract
+        from server.services.error_contract import caller_error_contract
         from server.services.exceptions import ServiceError
         from gisindia4logistics.data_root import DataNotFoundError
         try:
@@ -241,7 +322,7 @@ def _dispatch(args):
             if isinstance(exc, ToolInputError):
                 print(f"error: {exc}", file=sys.stderr)
                 raise SystemExit(2) from None
-            contract = route_error_contract(exc)
+            contract = caller_error_contract(exc)
             message = str(exc) if isinstance(exc, ServiceError) else contract["message"]
             print(f"error: {message}", file=sys.stderr)
             raise SystemExit(2 if contract['status'] in {400, 404, 409, 422} else 1) from None
@@ -349,12 +430,55 @@ def main():
     p_plot.add_argument("--output", type=str, help="Custom output path")
     p_plot.set_defaults(func=cmd_plot_villages)
 
+    # optimize-hubs
+    p_opt = subparsers.add_parser("optimize-hubs", help="Choose 1-10 warehouse/DC hubs over the NH graph (heuristic)")
+    p_opt.add_argument("--num-hubs", "-k", type=int, default=3, help="Number of hubs to select (1-10, default: 3)")
+    p_opt.add_argument("--pools", type=str, default=None, help="Comma-separated candidate pools (default: mmlps,icds)")
+    p_opt.add_argument("--objective", choices=["p_median", "max_coverage"], default="p_median", help="Objective (default: p_median)")
+    p_opt.add_argument("--target-hours", type=float, default=12.0, help="Coverage threshold in hours (default: 12.0)")
+    p_opt.add_argument("--weight-by", choices=["pop_2026_projected", "pop_2011", "uniform"], default="pop_2026_projected", help="Demand weight (default: pop_2026_projected)")
+    p_opt.add_argument("--demand-states", type=str, default=None, help="Comma-separated demand state filter")
+    p_opt.add_argument("--candidate-states", type=str, default=None, help="Comma-separated candidate state filter")
+    p_opt.add_argument("--fixed-hubs", type=str, default=None, help="Comma-separated hub names to lock in")
+    p_opt.add_argument("--include-assignments", action="store_true", help="Include per-district hub assignments")
+    p_opt.add_argument("--map", type=str, default=None, metavar="PATH", help="Also draw the hubs and their districts (PNG)")
+    p_opt.set_defaults(func=cmd_optimize_hubs)
+
+    # plot-route
+    p_proute = subparsers.add_parser("plot-route", help="Render a static PNG highway route map with tolls and DFC")
+    p_proute.add_argument("--origin", required=True, help=end)
+    p_proute.add_argument("--dest", required=True, help=end)
+    p_proute.add_argument("--no-tolls", action="store_true", help="Hide OSM toll plaza overlay")
+    p_proute.add_argument("--no-dfc", action="store_true", help="Hide DFC rail corridor overlay")
+    p_proute.add_argument("--output", type=str, default=None, help="Custom PNG output path")
+    p_proute.set_defaults(func=cmd_plot_route)
+
+    # plot-catchment
+    p_pcatch = subparsers.add_parser("plot-catchment", help="Render a PNG drive-time isochrone or port hinterland catchment map")
+    p_pcatch.add_argument("--mode", choices=["isochrone", "hinterland"], default="isochrone", help="Map mode (default: isochrone)")
+    p_pcatch.add_argument("--hub", type=str, default=None, help="Port or MMLP name/alias/code (required for isochrone mode)")
+    p_pcatch.add_argument("--hub-kind", choices=["auto", "port", "mmlp"], default="auto", help="Hub kind filter (default: auto)")
+    p_pcatch.add_argument("--scope", choices=["commercial", "major"], default="commercial", help="Port universe for hinterland mode (default: commercial)")
+    p_pcatch.add_argument("--alpha", type=float, default=0.85, help="Capacity sensitivity exponent (default: 0.85)")
+    p_pcatch.add_argument("--beta", type=float, default=1.65, help="Distance decay exponent (default: 1.65)")
+    p_pcatch.add_argument("--custom-capacities", type=str, default=None, help="JSON map of port name/alias/code to capacity MT")
+    p_pcatch.add_argument("--state", type=str, default=None, help="Optional state/UT filter for hinterland mode")
+    p_pcatch.add_argument("--output", type=str, default=None, help="Custom PNG output path")
+    p_pcatch.set_defaults(func=cmd_plot_catchment)
+
+    # plan
+    from gisindia4logistics.plan_cli import add_commands
+    add_commands(subparsers)
+
     # audit
-    p_audit = subparsers.add_parser("audit", help="Run the full 652-check national spatial data integrity audit (use --fast to skip geometry/recomputation)")
+    p_audit = subparsers.add_parser("audit", help="Run the full data integrity audit (use --fast to skip geometry/recomputation)")
     p_audit.add_argument("--fast", action="store_true", help="Run fast verification")
     p_audit.set_defaults(func=cmd_audit)
 
     args = parser.parse_args()
+    _write_utf8()
+    if getattr(args, "env_file", None):
+        _load_env_file(args.env_file)       # first of all: server.config reads the settings once, when it is imported
     if hasattr(args, "func"):
         from gisindia4logistics.data_root import DataNotFoundError
         try:

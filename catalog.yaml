@@ -64,21 +64,28 @@ datasets:
     verbatim via normalize_sub_district_code / scripts/clean/restore_subdistrict_codes.py; 0 within-state
     duplicates and only 3 genuine raw ABDB cross-state collisions (3606, 6148, 6479 = 6 rows total);
     district_code follows the district layer''s LGD code (source value kept as abdb_district_code);
-    mojibake fixed; 22 MB GeoPackage as regular git blob with GeoParquet twin'
+    mojibake fixed; 22 MB GeoPackage as regular git blob with GeoParquet twin. Numbers up to 5924 are those of
+    Census 2011, which LGD took over. Of the 1,010 higher ones (sub-districts formed since) most are Survey of
+    India''s own: 768 belong to another state''s sub-district in LGD, so a join by number alone gives wrong matches;
+    state and district or name must agree too. Four polygons carry the number of a distant sub-district: Mumbai 519
+    (Rajakhera, Dhaulpur), Rajakhera 461 (Raisinghnagar, Ganganagar), Ramgarh in Palamu 3031 (Odagaon, Nayagarh) and
+    Bari Pattan in Rajauri 3606 (Khirkiya, Harda). Kept as in the source.'
 - name: India district boundaries (Census 2011)
   category: administrative
   description: 640 districts with census state/district codes and LGD state codes
   provider: DataMeet community (based on official sources)
   source_url: https://github.com/datameet/maps
   license: CC BY 4.0
-  vintage: 2011 (current districts ~780 — use GADM or Bhuvan for post-2011 splits)
+  vintage: 2011 (the 780 current districts are the layer india_districts_lgd)
   resolution: district
   access: committed
   path: data/administrative/india_districts.geojson
   fetch_script: scripts/fetch/fetch_admin_boundaries.py
   quality_status: verified
   quality_notes: 640 features after dropping 1 placeholder; joins 1:1 with census2011_district_key_indicators.csv
-    via district_key
+    via state and district_key (ten district names occur in two states). In Manipur the outline named Imphal West is
+    the Jiribam area and the one named Imphal East is the whole Imphal valley, so the Census figures of these two sit
+    in the wrong place. Kept as in the source.
 - name: LGD district directory (official snapshot)
   category: administrative
   description: Every district in the Local Government Directory with its LGD code and Census 2011 / 2001 codes
@@ -105,7 +112,7 @@ datasets:
   path: data/administrative/lgd_subdistricts.csv
   fetch_script: scripts/fetch/fetch_lgd_subdistricts.py
   quality_status: verified
-  quality_notes: "7,112 unique LGD sub_district_codes across 36 states/UTs and 788/790 official LGD districts (2 urban-only districts, 315 Kolkata and 482 Mumbai, have 0 sub-districts in LGD). Joins 6,094/6,215 pure-numeric ABDB sub_district_code features (98.05%; 6,094/6,557 = 92.94% of all coded features once Audit Item #18 restores the 342 alphanumeric ABDB carveout codes, vs 6,427/6,557 = 98.02% prior to #18 when truncated carveouts matched parent numeric codes). 5,568/7,112 rows (78.29%) carry a 5-digit zero-padded census2011_code (1,544 blank for post-2011 formations), of which 5,567/5,568 (99.98%) join directly to census2011_subdistrict_key_indicators.csv."
+  quality_notes: "7,112 unique LGD sub_district_codes across 36 states/UTs and 788/790 official LGD districts (2 urban-only districts, 315 Kolkata and 482 Mumbai, have 0 sub-districts in LGD). 6,094 of the 6,215 numeric sub_district_code values of the ABDB layer also occur here, but 926 of those are above 5924 and only 138 of them mean the same sub-district (see the boundary layer): never join by number alone. 5,568/7,112 rows (78.29%) carry a 5-digit zero-padded census2011_code (1,544 blank for post-2011 formations), of which 5,567/5,568 (99.98%) join directly to census2011_subdistrict_key_indicators.csv."
 - name: District code crosswalk (SoI ABDB -> LGD)
   category: administrative
   description: Maps each of the 780 boundary-layer districts from its ABDB source code to its LGD code
@@ -277,7 +284,7 @@ datasets:
 - name: Village accessibility analysis (nearest facility)
   category: analysis
   description: Straight-line distance from every village to nearest rail station / ICD / port / air-cargo
-    / ICP; per-district summaries with Census-2011 population weighting — ALL 36 states/UTs covered
+    / ICP, with village summaries by district and population-weighted state means for all 36 states/UTs
   provider: derived in this repo (SoI villages x facility layers)
   source_url: null
   license: mixed upstream (see inputs)
@@ -293,9 +300,10 @@ datasets:
     representative point is assigned to the same-state district polygon containing it (sliver ties by
     largest overlap; 142 coastal/border points outside every same-state polygon take the nearest one,
     flagged district_assignment=nearest); source_district/source_district_code keep the SoI values.
-    Summaries have one row per current district (780) keyed by (state, district_code), population joined
-    exactly on that key; __STATE__ rows are population-weighted; headline metric - pop-weighted mean
-    distance to a rail station 14.2 km, to an ICD 131.2 km across all 36 states
+    Summaries have one row per current district (780). Population joins by state and district code, or by
+    state and exact district name for the four without a code. Shares are of villages; only the mean distance of a __STATE__ row is weighted, by the
+    residents of its districts. Weighted in the same way over all 36 states the mean distance is 13.8 km to a
+    rail station and 130.9 km to an ICD
 - name: Multi-Modal Generalized Freight Cost Engine
   category: analysis
   description: End-to-end financial freight cost comparison (INR/tonne) across Road Trucking, Conventional Rail, and DFC Heavy-Haul Rail for all 780 districts
@@ -311,7 +319,7 @@ datasets:
   quality_notes: "Among 776 mainland districts the mean modelled saving over road is 19.6%. DFC is cheapest for 139 districts. The shared model in freight_cost_core.py includes truck access to the corridor station and restricts DFC pricing to served ports. See data/analysis/producer_manifest.json."
 - name: Port Hinterland Gravity & Catchment Model
   category: analysis
-  description: Huff / Reilly Gravity Model estimating port market share probabilities P(ij) and hinterland contestability across all 780 districts for 12 Major Ports
+  description: Huff / Reilly Gravity Model estimating port market share probabilities P(ij) and hinterland contestability across all 780 districts for the 22 commercial ports
   provider: derived in this repo (IPA throughput x Dijkstra highway travel matrix)
   source_url: null
   license: MIT (code) / GODL-India derived
@@ -321,7 +329,7 @@ datasets:
   path: data/analysis/district_port_hinterland_catchment.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "780 districts: Captive Hinterland 22, Dominant / Mildly Contested 66, Highly Contested / Split Hinterland 688, Island / Isolated 4. Gravity parameters alpha 0.85 / beta 1.65 are UNCALIBRATED (sensitivity table in docs/model_assumptions.md). Populations from data/demographic/district_population_estimates.csv."
+  quality_notes: "780 districts: Captive Hinterland 11, Dominant / Mildly Contested 32, Highly Contested / Split Hinterland 733, Island / Isolated 4. Gravity parameters alpha 0.85 / beta 1.65 are UNCALIBRATED (sensitivity tables in docs/model_assumptions.md). Port volumes use FY 2023-24 cargo (port_throughput_annual.csv for the 12 major ports), except for Vizhinjam's designed capacity and 10.3 MMT at the APSEZ facility in Dahej for FY 2024-25 (https://connect.adani.com/annual_report/2025/apsez/ports.html). See docs/sources.md for scope and rounding. Populations from data/demographic/district_population_estimates.csv."
 - name: Commercial Ports & MMLP Drive-Time Isochrones
   category: analysis
   description: Vector drive-time catchment polygons at 4h, 8h, 12h, 24h around 22 commercial ports (12 major, 10 other) and at 4h, 8h, 12h around 20 Multimodal Logistics Parks
@@ -337,7 +345,7 @@ datasets:
   quality_notes: "88 port + 60 MMLP isochrone polygons, all status ok, valid geometries, clipped to land; hub_type as in ports.csv. Hubs snap to the nearest highway component of at least 1,000 nodes within 150 km (modelling policy; per-feature snap_feeder_km and snap_component_node_count recorded). Thresholds changed from 1/2/4/8h in the 2026-08 vintage. 15 of the 20 MMLP points are city-level (coord_precision = city in mmlps.csv: Indore, Jogighopa, Varanasi, Nashik, Patna, Hyderabad, Pune, Visakhapatnam, Silchar, Vijayawada, Surat, Kolkata, Coimbatore, Jammu, Sangrur), so their isochrones start from a city point, not the park site."
 - name: Railway stations
   category: rail
-  description: 9,924 Indian Railways stations (9,922 in India + 2 international Maitree Express) with station_code, former_station_code, zone/division, Survey of India state, coordinates, match_method and OSM URL
+  description: 9,924 Indian Railways stations (9,922 in India + 2 international Maitree Express) with station_code, former_station_code, zone/division, Survey of India state, coordinates, match_method and source URL
   provider: OpenStreetMap contributors (2026-12-27 India PBF extract); DataMeet railways 2016 for the stations OSM lacks; station_categories zone/division enrichment
   source_url: https://www.openstreetmap.org
   license: "ODbL; the 693 rows with match_method = baseline come from DataMeet 2016, licence not declared"
@@ -347,7 +355,7 @@ datasets:
   path: data/rail/railway_stations.csv
   fetch_script: scripts/fetch/build_osm_rail_stations.py
   quality_status: verified
-  quality_notes: "Reconciled, not replaced: all 8,697 codes of the 2016 table are in station_code or former_station_code, and the build stops if one is missing. match_method: 7,939 osm_code, 12 osm_name, 53 recoded (Indian Railways changed the code), 1,227 osm_new, 693 baseline (not in OSM, or OSM has the code at an implausible place; includes cabins, yards and possibly closed stations). Stations mapped in OSM as nodes, ways or relations are read; metro, tram and monorail are excluded. States by Survey of India polygon; 0 duplicate codes, 0 duplicate coordinates; 98.6% of station_categories.csv joins, including every NSG1-NSG4 station. Codes OSM has far from the known station are in docs/review/railway_station_code_conflicts.csv. DSN (Darsana) and DHCA (Dhaka Cantt.), in Bangladesh, are kept with blank state."
+  quality_notes: "Reconciled, not replaced: all 8,697 codes of the 2016 table are in station_code or former_station_code, and the build stops if one is missing. match_method: 7,939 osm_code, 12 osm_name, 53 recoded (Indian Railways changed the code), 1,227 osm_new, 693 baseline (not in OSM, or OSM has the code at an implausible place; includes cabins, yards and possibly closed stations). Stations mapped in OSM as nodes, ways or relations are read; metro, tram and monorail are excluded. States by Survey of India polygon; 0 duplicate codes, 0 duplicate coordinates; 98.6% of station_categories.csv joins, including every NSG1-NSG4 station. PMPR is Prempur per Indian Railways station_name.pdf, row 2602. Codes OSM has far from the known station are in docs/review/railway_station_code_conflicts.csv. DSN (Darsana) and DHCA (Dhaka Cantt.), in Bangladesh, are kept with blank state."
 - name: Station categories (NSG1-6)
   category: rail
   description: 5,938 committed station-category records (2017+ classification; NSG*P suburban variants)
@@ -381,17 +389,21 @@ datasets:
   quality_notes: Single-track centerlines extracted from OSM relations 12145132 (WDFC) and 11154478 (EDFC + Dadri-Khurja link), geodesic lengths 1,460.0 / 1,256.6 / 43.3 km against DFCCIL official 1,506 / 1,337 / 46 km (difference reflects short unmapped under-construction tail sections near JNPT/Vaitarna and Sahnewal/Pilkhani); valid on re-read in both GeoJSON and GeoParquet
 - name: DFC Junction Stations & Crossing Yards
   category: rail
-  description: 54 DFC junction stations, crossing yards, and interchange points with coordinates, corridor, and IR feeder links
-  provider: DFCCIL operational roster
-  source_url: https://dfccil.com
-  license: GODL-India / Public Information
-  vintage: 2026-08
+  description: Model sample of 54 DFC stations and yards with corridors and indicative feeder links
+  provider: Project compilation checked against DFCCIL documents and OpenStreetMap contributors
+  source_url: https://dfccil.com/upload/03.07.2025----EOI-updated_revised1_1KHM.pdf
+  license: Public information (DFCCIL), ODbL (OpenStreetMap points)
+  vintage: "2026-08 sample, locations reviewed in 2027-01"
   resolution: national rail points
   access: committed
   path: data/rail/dfc_stations.csv
   fetch_script: scripts/fetch/build_dfc_network.py
   quality_status: sample
-  quality_notes: 54 stations with coordinates bounded in India; chainages are nominal and do not match the coordinates; covers major yards including New Dadri, New Rewari, New Sanand, New Khurja, New Bhaupur, New DDU, New Sonnagar
+  quality_notes: "Of 54 records, 52 have coordinates in the stated district. New Dadri, New Rewari, New Meerut,
+    New Hapur, New Khurja, New Tundla, New Ateli and New Dabla have OpenStreetMap site evidence. The other 44
+    points are approximate, up to 9.4 km from the track (median 1.8 km). New Prempur and New Bhabua Road await confirmation
+    and are excluded from distance calculations. 21 of the approximate rows have a name that is not in the DFCCIL station list
+    of July 2025; their note says so. They are the nearest station of 62 of the 165 districts with a corridor price. The station codes are internal keys and the chainages are nominal. See docs/sources.md."
 - name: Industrial Corridors & NICDC Manufacturing Nodes
   category: logistics_hubs
   description: 20 smart industrial cities and manufacturing clusters across DMIC, CBIC, AKIC, VCIC, HBIC, BMIC, and HNIC
@@ -469,7 +481,40 @@ datasets:
     attribution in source_url); every point must lie inside the row's state polygon (the audit
     re-checks all 84). Lajkura, Nipania and Samba
     carry the station's own state, not the railway division's; 306 GCTs approved / 118+ commissioned
-    per PIB 2025 — list covers the 2023 identification annexure only."
+    per PIB 2025 — list covers the 2023 identification annexure only. What opened since is in the register below."
+- name: Freight terminal register
+  category: rail
+  description: 127 Gati Shakti Cargo Terminals with a permanent ID (GCT-NNNN) - the 84 places proposed in 2023 and 43
+    terminals that later documents name
+  provider: Ministry of Railways via PIB; DFCCIL statement as reported by PSU Connect
+  source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380
+  license: GODL-India
+  vintage: 2023-03 to 2026-09 (date of each document in the file)
+  resolution: national points (43 without a coordinate)
+  access: committed
+  path: data/rail/terminal_facilities.csv
+  fetch_script: scripts/fetch/build_terminal_register.py
+  quality_status: sample
+  quality_notes: "Not a complete list. 45 of the 150 terminals commissioned by September 2026 are named in the documents
+    used; for most states the ministry gives only numbers. The 43 later terminals have a serving station or a place name
+    but no coordinate (coordinate pending): a station is not the terminal. A station code is given only when the station
+    lies in the district the document names."
+- name: Freight terminal evidence
+  category: rail
+  description: 153 dated statements of public documents about the terminals of the register - proposed, approved,
+    commissioned, or a cargo that is handled - each with the document's address, its date and the date it was read
+  provider: Ministry of Railways via PIB; DFCCIL statement as reported by PSU Connect
+  source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380
+  license: GODL-India
+  vintage: 2023-03 to 2026-09 (observed_on of each row)
+  resolution: per terminal
+  access: committed
+  path: data/rail/terminal_evidence.csv
+  fetch_script: scripts/fetch/build_terminal_register.py
+  quality_status: sample
+  quality_notes: "A commissioning notice shows that a terminal opened, not which cargo, customers or destinations it
+    serves, so no rail service is documented by this file yet and freight studies keep saying verify service. Rows added
+    by hand survive a rerun of the builder."
 - name: Rail lines
   category: rail
   description: Rail network geometry incl. usage/electrification tags
@@ -518,7 +563,9 @@ datasets:
   access: committed
   path: data/logistics_hubs/icps.csv
   quality_status: verified
-  quality_notes: 19 rows; some border coordinates approximate (flagged per row). 17 rows cite the LPAI page or report that names the ICP; Zorinpui and Sunauli keep Wikipedia (docs/review/hub_source_check.csv)
+  quality_notes: "19 rows. coord_precision - 9 site, 3 village, 2 station, 2 town, 2 city, 1 unverified. Seven points were corrected in January 2027 from
+    OpenStreetMap and the Survey of India village layer; Attari had stood 55 km and Darranga 64 km away, in other districts. 17 rows cite the LPAI page or
+    report that names the ICP; Zorinpui and Sunauli keep Wikipedia (docs/review/hub_source_check.csv)"
 - name: ICDs / CFSs
   category: logistics_hubs
   description: Inland container depots and container freight stations (CBIC-notified core)
@@ -530,8 +577,9 @@ datasets:
   access: committed
   path: data/logistics_hubs/icds.csv
   quality_status: community
-  quality_notes: 44 rows; 6 have no document that names them (docs/review/hub_source_check.csv); coordinates are city/depot approximations (flagged per row) — spot-check before
-    publication-grade use
+  quality_notes: "44 rows; 6 have no document that names them (docs/review/hub_source_check.csv). coord_precision - 4 site, 2 station, 19 city, 19 unverified: spot-check
+    before publication-grade use. Whitefield, Melpakkam and Kanjikode were moved 17 to 26 km in January 2027. CFS Urse is open: the name is a village in Pune
+    district, the town and the point are Panvel, 63 km away, and no document settles it"
 - name: Air cargo terminals
   category: logistics_hubs
   description: IATA airports with cargo terminals
@@ -556,7 +604,8 @@ datasets:
   access: committed
   path: data/logistics_hubs/mmlps.csv
   quality_status: verified
-  quality_notes: awarded vs identified-only status flagged per row in capacity_notes
+  quality_notes: "awarded vs identified-only status flagged per row in capacity_notes. coord_precision - 15 city, 2 village, 1 station, 2 unverified; the awarded parks
+    at Mappedu, Muddalinganahalli and Sindi were moved 12 to 22 km to the place they are named after in January 2027"
 - name: Inland waterway terminals (IWAI)
   category: logistics_hubs
   description: 40 terminals across NW-1/2/3/4/5/16 with official capacities where published
@@ -568,7 +617,8 @@ datasets:
   access: committed
   path: data/logistics_hubs/inland_waterway_terminals.csv
   quality_status: verified
-  quality_notes: NW number in every capacity_notes; NW-5 rows cite Jal Shakti PDF (IWAI page JS-rendered)
+  quality_notes: "NW number in every capacity_notes; NW-5 rows cite Jal Shakti PDF (IWAI page JS-rendered). coord_precision - 26 unverified, 7 city, 5 village, 1 site, 1 town;
+    Hatsingimari, Vedadri, Muktyala, Jenapur and Pankapal were moved 12 to 32 km to the villages of these names in January 2027"
 - name: FCI food godowns (major depots)
   category: logistics_hubs
   description: 77 notable FCI depots/regional hubs across all 5 zones
@@ -581,7 +631,7 @@ datasets:
   path: data/logistics_hubs/fci_depots.csv
   quality_status: community
   quality_notes: "FCI publishes no complete depot register (JS site); city-level coordinates with caveat
-    per row (1 town-level point: Niwari). All 77 rows cite https://fci.gov.in/. The 10 rows noted as
+    per row (4 town-level points: Niwari, Hirakud, Shahdol, Gangtok; the last three were moved 10 to 35 km in January 2027). All 77 rows cite https://fci.gov.in/. The 10 rows noted as
     recognised in FCI best-depot awards took that from an FCI social-media post (link removed); PIB PRID
     2274785 (Depot Darpan, 18 Jun 2026) names none of these depots, so the award notes are unconfirmed."
 - name: Census 2011 district key indicators
@@ -626,7 +676,7 @@ datasets:
   quality_notes: "All 36 States/UTs transcribed directly from Table 21 (pp. 259-260) of the official MoHFW report (DNH + DD merged to current UT). Allocated proportionally to 780 districts as pop_2026_projected (1,423,436,000 total; exact state conservation) alongside pop_2011 in district_population_estimates.csv."
 - name: District population estimates (780 current LGD districts)
   category: demographic
-  description: 2011 Census population mapped to all 780 current LGD districts via geometric overlay and village-count blending
+  description: Census 2011 residents of the 780 current districts, from villages, unchanged districts and 2011 sub-districts
   provider: derived in-repo (Census 2011 PCA x Survey of India LGD boundaries)
   source_url: derived in-repo
   license: GODL-India (underlying census data)
@@ -636,7 +686,7 @@ datasets:
   path: data/demographic/district_population_estimates.csv
   fetch_script: scripts/analyze/allocate_population.py
   quality_status: verified
-  quality_notes: "Covers all 780 current districts (485 exact census, 155 summed from NWDP village populations, 140 blended), keyed by LGD district_code, or by state + name for the 4 districts without one (Nazul, Shahdara, Mirpur, Muzaffarabad; Mirpur and Muzaffarabad were not enumerated in Census 2011 and carry 0); 2011 parents are keyed by state + name; national sum 1,210,854,974 matches 1,210,854,977 to rounding (every state group is scaled to its Census total, DNH&DD included). Areas in ESRI:102028 (equal-area); villages counted per current district by point-in-polygon. Known weakness outside the 9 NWDP states: village count is a poor population proxy in tribal agency areas (e.g. Alluri Sitarama Raju is over-estimated); village-level Census population (NWDP) fixes it where available"
+  quality_notes: "All 780 current districts, keyed by LGD district_code, or by state + name for the 4 without one. Column method: village_census 153 (sum of villages, nine states), census2011 408 (continues one 2011 district), subdistrict_census 205 (sum of 2011 sub-districts lying in it), land_share 14 (residents the Census lists under no sub-district that still exists, by town land and other land: 7 in Tripura, 6 in West Bengal, Nazul). Sum 1,210,854,977, and every state its Census total. Against published 2011 figures: 22 new districts of Telangana 0.5% off (median), 23 in Andhra Pradesh, Maharashtra, Tripura and West Bengal 0.6%. A sub-district divided after 2011 counts whole where the old one lies: where such divisions are common, half of the divided districts are under 4.7% off, one in three is over 10% off and nearly one in four over 20%; Chennai is 9% above and Chengalpattu 36% below the figure on its own page. Land shares are up to a third off in Tripura and 10% in West Bengal. Mirpur and Muzaffarabad were not enumerated in 2011 and Nazul is the bed of the Yamuna: 0."
 - name: Indian Railways annual freight loading
   category: freight
   description: Revenue-earning originating freight loading by major commodity group (FY 2019-20 through 2024-25, excl. KRCL)
@@ -701,4 +751,4 @@ datasets:
   path: data/analysis/nh_district_port_matrix.csv
   fetch_script: scripts/analyze/stage4_generate.py
   quality_status: verified
-  quality_notes: "Each of 12 major and 10 non-major ports has a drive-time column in hours and a road distance column in km. The gravity model defaults to the 12 major ports."
+  quality_notes: "Each of 12 major and 10 non-major ports has a drive-time column in hours and a road distance column in km. The gravity model uses all 22 ports by default."

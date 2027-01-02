@@ -18,6 +18,13 @@ from server.services.facilities import geodesic_distances_km, list_hubs
 from server.services.freight import simulate_freight_cost
 
 
+def test_equal_village_medians_are_equal_numbers():
+    """(a + b) / 2 leaves noise such as 1541.2800000000002, which broke ties in rankings, and differently on pandas 2 and 3."""
+    summary = pd.read_csv("data/analysis/india_district_access_summary.csv")
+    medians = summary.filter(like="_median_km")
+    assert medians.shape[1] == 12 and medians.round(3).equals(medians)
+
+
 def test_scorecard_exposes_ten_km_value_and_deprecated_five_km_alias():
     store = SimpleNamespace(
         districts_df=pd.DataFrame(

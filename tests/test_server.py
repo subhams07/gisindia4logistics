@@ -75,7 +75,11 @@ def test_rail_stations_and_dfc():
     res_dfc = client.get("/api/v1/hubs/rail/dfc")
     assert res_dfc.status_code == 200
     dfc = res_dfc.json()
-    assert dfc["stations_count"] >= 50
+    assert dfc["stations_count"] == len(dfc["stations"]) == 54
+    pending = [s for s in dfc["stations"] if s["coord_precision"] == "pending"]
+    assert {s["station_code"] for s in pending} == {"NBUR", "NPRM"}
+    assert all(s["latitude"] is None and s["longitude"] is None for s in pending)
+    assert all(s["source_url"] for s in dfc["stations"] if s["coord_precision"] == "site")
     assert len(dfc["corridors"]) == 3
 
 
@@ -150,7 +154,7 @@ def test_mcp_tools_rpc(tmp_path, monkeypatch):
     res_list = handle_rpc_request(req_list)
     assert "result" in res_list
     tools = res_list["result"]["tools"]
-    assert len(tools) == 22
+    assert len(tools) == 25
     assert {tool["name"] for tool in tools} == {
         "gis_get_district_scorecard",
         "gis_calculate_intermodal_freight_cost", "gis_find_nearest_facilities",
@@ -160,6 +164,7 @@ def test_mcp_tools_rpc(tmp_path, monkeypatch):
         "gis_rank_districts", "gis_compare_districts", "gis_get_port_options", "gis_get_facility_catchment",
         "gis_find_underserved_villages", "gis_route_toll_plazas", "gis_distance_matrix",
         "gis_plot_district_map", "gis_get_dataset_info",
+        "gis_optimize_hub_locations", "gis_plot_route_map", "gis_plot_catchment_map",
     }
 
     # 2. tools/call gis_get_district_scorecard

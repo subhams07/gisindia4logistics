@@ -15,6 +15,11 @@ class LocationNotFoundError(GISIndia4LogisticsError):
         self.location_query = location_query or {}
 
 
+class PlaceNotFoundError(LocationNotFoundError):
+    """A name or code that was not found. The message is written for the caller and never repeats what was asked: every
+    interface shows it."""
+
+
 class InvalidLocationError(GISIndia4LogisticsError):
     """Raised when a location query is malformed or out of valid bounds."""
     pass
@@ -51,6 +56,10 @@ class ServiceError(GISIndia4LogisticsError):
 
 class NotFoundError(ServiceError, LocationNotFoundError):
     status_code = 404
+
+
+class UnknownDistrictError(NotFoundError, PlaceNotFoundError):
+    """No district has the name, and some have a word of it."""
 
 
 class AmbiguousError(ServiceError, AmbiguousLocationError):

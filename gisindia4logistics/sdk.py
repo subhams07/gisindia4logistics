@@ -4,7 +4,7 @@ High-level typed Python SDK for GISIndia4Logistics.
 """
 
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from pydantic import BaseModel
 
@@ -121,9 +121,14 @@ def calculate_freight_cost(
     dfc_handling_cost: float | None = None,
     dfc_commercial_speed_kmh: float | None = None,
     dfc_yard_transfer_hours: float | None = None,
+    road_co2_g_per_tkm: float | None = None,
+    rail_co2_g_per_tkm: float | None = None,
+    dfc_co2_g_per_tkm: float | None = None,
 ) -> Dict[str, Any]:
     """
-    Simulate and optimize generalized freight cost (INR/tonne) and transit hours
+    Simulate and optimize generalized freight cost (INR/tonne), CO2 emissions
+    (kg/tonne and shipment totals, road and rail factors of NITI Aayog & RMI, June 2021,
+    DFC factor assumed by this project) and transit hours
     across Road Trucking, Conventional Indian Railways, and Dedicated Freight Corridor (DFC).
     Shipment weight scales totals continuously; only truck_payload_tons changes
     vehicle capacity used to allocate toll cost per tonne.
@@ -157,6 +162,9 @@ def calculate_freight_cost(
         "dfc_handling_cost": dfc_handling_cost,
         "dfc_commercial_speed_kmh": dfc_commercial_speed_kmh,
         "dfc_yard_transfer_hours": dfc_yard_transfer_hours,
+        "road_co2_g_per_tkm": road_co2_g_per_tkm,
+        "rail_co2_g_per_tkm": rail_co2_g_per_tkm,
+        "dfc_co2_g_per_tkm": dfc_co2_g_per_tkm,
     }
     override_kwargs.update({key: value for key, value in additional_overrides.items() if value is not None})
 
@@ -198,16 +206,27 @@ def simulate_port_catchment(
     alpha: float = 0.85,
     beta: float = 1.65,
     custom_port_capacities: Optional[Dict[str, float]] = None,
+    *,
+    scope: str = "commercial",
 ) -> List[Dict[str, Any]]:
     """
-    Simulate national port hinterland market share and captured population across
-    all 12 Major Commercial Ports using the Huff/Reilly gravity model.
+    Simulate national port hinterland market share and captured population using
+    the Huff/Reilly gravity model.
 
     Args:
+        alpha: port throughput capacity sensitivity exponent (default: 0.85)
+        beta: drive-time decay friction exponent (default: 1.65)
         custom_port_capacities: optional capacity overrides in MT keyed by port name,
-            e.g. {"Paradip Port": 160.0}, as on the REST endpoint
+            alias or UN/LOCODE, e.g. {"Paradip Port": 160.0}, as on the REST endpoint
+        scope: 'commercial' (all 22 commercial ports: 12 IPA major + 10 non-major, default)
+            or 'major' (12 IPA major ports only)
     """
-    req = PortGravitySimulationRequest(alpha=alpha, beta=beta, custom_port_capacities=custom_port_capacities)
+    req = PortGravitySimulationRequest(
+        alpha=alpha,
+        beta=beta,
+        scope=scope,
+        custom_port_capacities=custom_port_capacities,
+    )
     store = get_data_store()
     return simulate_port_gravity(req, store)
 
@@ -319,9 +338,12 @@ def compare_districts(
     *,
     metrics: Optional[List[str]] = None,
     weights: Optional[Dict[str, float]] = None,
-    missing_value_policy: str = "exclude_and_renormalize",
+    missing_value_policy: str = "exclude_metric",
 ) -> Dict[str, Any]:
-    """Score and rank 2-50 candidate districts across registered metrics with optional weights."""
+    """Score and rank 2-50 candidate districts across registered metrics with optional weights.
+
+    ``missing_value_policy``: ``exclude_metric`` (default), ``worst_score``, ``state_median`` or ``national_median``.
+    """
     from server.services import logistics_insights as insights
     payload: Dict[str, Any] = {"districts": districts, "missing_value_policy": missing_value_policy}
     if metrics is not None:
@@ -430,7 +452,11 @@ def calculate_od_freight_cost(
     payload_tons: float = 20.0,
     custom_parameters: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Compare Road vs Conventional Rail vs DFC freight cost between any two routable Indian locations."""
+    """Compare Road vs Conventional Rail vs DFC freight cost and CO2 emissions between any two routable Indian locations.
+
+    ``custom_parameters`` accepts any ``CostParametersOverride`` field including
+    ``road_co2_g_per_tkm``, ``rail_co2_g_per_tkm``, and ``dfc_co2_g_per_tkm``.
+    """
     from server.services.freight import simulate_od_freight_cost
     params = CostParametersOverride(**custom_parameters).model_dump(mode="python") if custom_parameters else None
     return simulate_od_freight_cost(
@@ -440,3 +466,231 @@ def calculate_od_freight_cost(
         custom_parameters=params,
         store=get_data_store(),
     )
+
+
+def optimize_hub_locations(
+    num_hubs: int = 3,
+    *,
+    candidate_pools: Optional[List[str]] = None,
+    custom_candidates: Optional[List[Dict[str, Any]]] = None,
+    objective: str = "p_median",
+    target_hours: float = 12.0,
+    weight_by: str = "pop_2026_projected",
+    demand_states: Optional[List[str]] = None,
+    candidate_states: Optional[List[str]] = None,
+    fixed_hubs: Optional[List[str]] = None,
+    include_assignments: bool = False,
+) -> Dict[str, Any]:
+    """Select warehouse/DC sites for 1-10 hubs over India's National Highway network.
+
+    Uses deterministic greedy initialization (seeded with ``fixed_hubs``) followed by Teitz-Bart 1-swap
+    local search: a good set from a large pool, not a proven best one. ``plan_warehouses`` proves the best
+    1-3 sites from your own short list and demand. The candidates are the logistics parks and container depots,
+    or your ``custom_candidates`` alone if you give any; ``candidate_pools`` names other pools or adds them.
+    """
+    from server.services.hub_optimizer import optimize_hub_locations as _optimize
+    return _optimize(
+        get_data_store(),
+        num_hubs=num_hubs,
+        candidate_pools=candidate_pools,
+        custom_candidates=custom_candidates,
+        objective=objective,
+        target_hours=target_hours,
+        weight_by=weight_by,
+        demand_states=demand_states,
+        candidate_states=candidate_states,
+        fixed_hubs=fixed_hubs,
+        include_assignments=include_assignments,
+    )
+
+
+def plot_route_map(
+    origin: Tuple[float, float] | dict[str, Any] | LocationReference,
+    destination: Tuple[float, float] | dict[str, Any] | LocationReference,
+    *,
+    include_tolls: bool = True,
+    include_dfc: bool = True,
+    output_path: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Render a static PNG highway route map with optional OSM toll plaza and DFC overlays."""
+    from server.services.logistics_maps import route_map
+    return route_map(
+        get_data_store(),
+        _location(origin),
+        _location(destination),
+        include_tolls=include_tolls,
+        include_dfc=include_dfc,
+        output_dir=settings.OUTPUT_PATH / "maps",
+        output_path=Path(output_path) if output_path is not None else None,
+    )
+
+
+def plot_catchment_map(
+    mode: str = "isochrone",
+    *,
+    hub_name: Optional[str] = None,
+    hub_kind: str = "auto",
+    scope: str = "commercial",
+    alpha: float = 0.85,
+    beta: float = 1.65,
+    custom_port_capacities: Optional[Dict[str, float]] = None,
+    state: Optional[str] = None,
+    output_path: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Render a static PNG drive-time isochrone map (port/MMLP) or live Huff port hinterland catchment map."""
+    from server.services.logistics_maps import catchment_map
+    return catchment_map(
+        get_data_store(),
+        mode,
+        hub_name=hub_name,
+        hub_kind=hub_kind,
+        scope=scope,
+        alpha=alpha,
+        beta=beta,
+        custom_port_capacities=custom_port_capacities,
+        state=state,
+        output_dir=settings.OUTPUT_PATH / "maps",
+        output_path=Path(output_path) if output_path is not None else None,
+    )
+
+
+def plot_hub_network_map(
+    optimization: Dict[str, Any], *, output_path: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Draw a result of ``optimize_hub_locations(include_assignments=True)``: hubs and the districts each serves (PNG)."""
+    from server.services.logistics_maps import hub_network_map
+    return hub_network_map(
+        get_data_store(),
+        optimization,
+        output_dir=settings.OUTPUT_PATH / "maps",
+        output_path=Path(output_path) if output_path is not None else None,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Planning studies: freight, warehouse locations, resilience and networks
+# --------------------------------------------------------------------------- #
+
+
+def _planned(calculate: Callable[..., Any], request: Any, fields: Dict[str, Any], progress: Optional[Callable[[str, int, int], None]]) -> Dict[str, Any]:
+    """Run a study on a request given as a dict, as keywords, or as a dict with some fields replaced by keywords."""
+    from server.services.planning.contract import Progress
+    given = request.model_dump(mode="json", exclude_unset=True) if isinstance(request, BaseModel) else dict(request or {})
+    return calculate({**given, **fields}, get_data_store(), Progress(progress)).model_dump(mode="json")
+
+
+def _saved_run(run: Any) -> Any:
+    """A saved study from its run.json, the folder that holds it, or its content as a dict."""
+    from server.services.planning import exports
+    if isinstance(run, (dict, BaseModel)):
+        return exports.read_run(run.model_dump(mode="json") if isinstance(run, BaseModel) else run)
+    path = Path(run)
+    return exports.read_run((path / exports.RUN if path.is_dir() else path).read_bytes())
+
+
+def compare_freight(request: Optional[Dict[str, Any]] = None, *, progress: Optional[Callable[[str, int, int], None]] = None, **fields: Any) -> Dict[str, Any]:
+    """
+    Rank ports and modes for the freight of one district, and show what would change the order.
+
+    Example:
+        >>> result = gis.compare_freight(origin={"type": "district", "district": "Indore", "state": "Madhya Pradesh"}, tonnes_per_month=500,
+        ...                              scenarios=[{"case_id": "no-dahej", "exclude_port_codes": ["PRT-016"]}])
+        >>> [(r["port_name"], r["mode"]) for r in result["cases"][0]["totals"]["shortlist"][:2]]
+
+    ``progress`` is called with the stage, the steps done and their number.
+    """
+    from server.services.planning.freight import compare_freight as calculate
+    return _planned(calculate, request, fields, progress)
+
+
+def plan_warehouses(request: Optional[Dict[str, Any]] = None, *, progress: Optional[Callable[[str, int, int], None]] = None, **fields: Any) -> Dict[str, Any]:
+    """Find the best 1-3 new sites of your list for your demand and time limit, by checking every set."""
+    from server.services.planning.warehouses import plan_warehouses as calculate
+    return _planned(calculate, request, fields, progress)
+
+
+def assess_resilience(request: Optional[Dict[str, Any]] = None, *, progress: Optional[Callable[[str, int, int], None]] = None, **fields: Any) -> Dict[str, Any]:
+    """Compare today with a closed facility or road, a slower road, a new terminal or a new expressway."""
+    from server.services.planning.resilience import assess_resilience as calculate
+    return _planned(calculate, request, fields, progress)
+
+
+def plan_network(request: Optional[Dict[str, Any]] = None, *, progress: Optional[Callable[[str, int, int], None]] = None, **fields: Any) -> Dict[str, Any]:
+    """Rebuild today's network from your shipments and lanes, and find the least-cost plan within your limits. See ``read_network``."""
+    from server.services.planning.network import plan_network as calculate
+    return _planned(calculate, request, fields, progress)
+
+
+def list_road_sections(request: Optional[Dict[str, Any]] = None, **fields: Any) -> Dict[str, Any]:
+    """Mapped road sections around a place (``near``, ``radius_km``) or along a route (``origin``, ``destination``), to close or slow down."""
+    from server.services.planning.graph_edit import road_sections
+    return road_sections({**(request or {}), **fields}, get_data_store())
+
+
+def read_places(kind: str, source: Any, *, mapping: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """
+    Check a CSV file (or DataFrame) of ``sites``, ``demand``, ``facilities`` or ``records``.
+
+    ``records`` in the answer fits into a study once ``ready`` is true; ``issues`` names every problem with its line.
+    ``mapping`` says which column holds a field, e.g. ``{"weight": "MT per month"}``.
+    """
+    from server.services.planning.place_import import read_places as read
+    content = source.to_csv(index=False) if hasattr(source, "to_csv") else Path(source).read_bytes()
+    found = read(kind, content, get_data_store(), mapping=mapping)
+    return {**found.preview(), "records": found.rows}
+
+
+def read_network(source: Any, *, mapping: Optional[Dict[str, Dict[str, str]]] = None, scenarios: Any = (), compare_without_sites: Any = (),
+                 solver_seconds: float = 120.0) -> Dict[str, Any]:
+    """
+    Check the files of a network study: a folder with study.json and the CSV files, or their texts by file name.
+
+    ``request`` in the answer goes to ``plan_network`` once ``ready`` is true. ``planning_templates()`` has blank files and an example.
+    """
+    from server.services.planning import network_import
+    files = source if isinstance(source, dict) else network_import.files_in(Path(source))
+    found = network_import.read_network(files, get_data_store(), mapping=mapping, scenarios=scenarios,
+                                        settings={"compare_without_sites": list(compare_without_sites), "solver_seconds": solver_seconds})
+    return {**found.preview(), "request": found.request.model_dump(mode="json", exclude_unset=True) if found.request else None}
+
+
+def export_study(folder: Union[str, Path], *, kind: str, run: Any = None, request: Optional[Dict[str, Any]] = None,
+                 result: Optional[Dict[str, Any]] = None, overwrite: bool = False) -> str:
+    """
+    Write a study to a new folder, in full or not at all.
+
+    ``kind="private"`` has every input, the tables and a page to print. ``kind="shared"`` has only measures without names, places or rates.
+    The study is a ``request`` with its ``result``, or a saved ``run`` (its folder, run.json or content).
+    """
+    from server.models.insight_vocabulary import ToolInputError
+    from server.services.planning import exports
+    if (run is None) == (request is None or result is None):
+        raise ToolInputError("Give either run, or request and result.")
+    store = get_data_store()
+    study = exports.checked(_saved_run(run), store) if run is not None else exports.run_of(request, result)
+    return str(exports.save(exports.files(study, kind, store), folder, overwrite=overwrite))
+
+
+def open_study(run: Any) -> Dict[str, Any]:
+    """A saved study (its folder, run.json or content), marked ``historical`` when data or software changed since."""
+    from server.services.planning import exports
+    return exports.opened(_saved_run(run), get_data_store())
+
+
+def rerun_study(run: Any, *, progress: Optional[Callable[[str, int, int], None]] = None) -> Dict[str, Any]:
+    """Ask a saved study's question again of today's data. The saved study is not changed."""
+    from server.services.planning import exports
+    from server.services.planning.contract import Progress
+    return exports.rerun(_saved_run(run), get_data_store(), Progress(progress)).model_dump(mode="json")
+
+
+def planning_options() -> Dict[str, Any]:
+    """Port codes, rate names with their defaults, units and limits of the planning studies."""
+    from server.services.planning.options import options
+    return options(get_data_store())
+
+
+def planning_templates() -> Dict[str, Dict[str, str]]:
+    """Blank CSV files by name, and a small made-up network study."""
+    from server.services.planning.options import templates
+    return templates()

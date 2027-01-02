@@ -4,9 +4,11 @@ Unit and regression tests for deterministic location resolution, alias matching,
 """
 
 from pathlib import Path
+import pandas as pd
 import pytest
 import yaml
 
+from server.config import settings
 from server.dependencies import DataStore
 from server.models.phase1 import (
     CoordinateLocation,
@@ -185,6 +187,18 @@ def test_resolve_freight_terminal_by_station_code(resolver, store):
     assert "Jogighopa" in res.canonical_name
     assert res.match_method == "exact_code"
     assert 26.0 <= res.latitude <= 26.5
+
+
+def test_a_freight_terminal_is_found_by_the_id_of_the_register(resolver, store):
+    """GCT-0001 is what the register, the atlas and its tables call a terminal."""
+    register = pd.read_csv(settings.DATA_PATH / "rail" / "terminal_facilities.csv")
+    placed = register[register.latitude.notna()]
+    assert len(placed) == 84
+    for t in placed.itertuples():
+        found = resolver.resolve(HubLocation(hub_type="freight_terminal", code=t.facility_id), store)
+        assert found.canonical_name == f"{t.roster_name} ({t.facility_id})"
+        assert (found.state, found.latitude, found.longitude) == (t.state, t.latitude, t.longitude)
+    assert resolver.resolve(HubLocation(hub_type="freight_terminal", name="Jogighopa", code="JPZ"), store).match_method == "exact_code"
 
 
 def test_freight_terminal_once_matched_in_another_state_now_resolves_in_assam(resolver, store):

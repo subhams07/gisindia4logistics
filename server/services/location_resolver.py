@@ -8,19 +8,23 @@ from typing import Optional
 import pandas as pd
 import yaml
 
+from scripts.clean.name_words import STATION_KIND_WORDS, named_by, similar, station_named, words
+from scripts.clean.port_names import port_label
 from scripts.clean.standardize import clean_state_name
 from server.config import settings
 from server.dependencies import DataStore
 from server.models.phase1 import (
     LocationReference, CoordinateLocation, DistrictLocation, HubLocation, PlaceLocation, ResolvedLocation,
 )
+from server.services.districts import close_districts
 from server.services.exceptions import (
-    LocationNotFoundError, AmbiguousLocationError, InvalidLocationError, DataIntegrityError,
+    LocationNotFoundError, AmbiguousLocationError, InvalidLocationError, DataIntegrityError, PlaceNotFoundError,
 )
 
 LOGGER = logging.getLogger(__name__)
 ESTATE_WORDS = re.compile(r"\b(?:midc|gidc|sipcot|riico|kiadb|hs?iidc|industrial (?:area|estate|park|complex))\b")
 STATION_WORDS = re.compile(r"\brailway station$")
+RAIL_KINDS = {"rail_station", "freight_terminal"}
 TOWN_WORDS = re.compile(r"\b(?:m cl|m corp|np|nagar panchayat|ct|m)$")  # Census town classes: "Chakan (M Cl)"
 SAME_PLACE_KM = 25.0  # places of one name closer than this are the same town (its station, port or estate)
 
@@ -136,7 +140,7 @@ class LocationResolver:
         if not (-90 <= loc.latitude <= 90 and -180 <= loc.longitude <= 180):
             raise InvalidLocationError("Coordinates are out of valid geographic range")
         return ResolvedLocation(
-            type="coordinate", canonical_name=loc.label or f"Coord ({loc.latitude:.4f}, {loc.longitude:.4f})",
+            type="coordinate", canonical_name=(loc.label or "").strip() or f"Coord ({loc.latitude:.4f}, {loc.longitude:.4f})",
             state=None, district=None, district_code=None, latitude=loc.latitude, longitude=loc.longitude,
             source_dataset="user_coordinate", match_method="coordinate",
         )
@@ -153,10 +157,11 @@ class LocationResolver:
             matches = df[pd.to_numeric(df.district_code, errors="coerce") == loc.district_code]
             method = "exact_code"
         elif name:
-            if self._district_name_matches(df, name).empty:
+            here = df if target_state is None else df[df.state.map(_state) == _state(target_state)]
+            if self._district_name_matches(here, name).empty:
                 # Resolve common aliases and Census 2011 former names (e.g. Gurgaon -> GURUGRAM, Kutch -> KACHCHH)
                 # at the service boundary so SDK, CLI, REST and MCP behave identically.
-                from server.services.logistics_insights import canonical_district
+                from server.services.logistics_insights import canonical_district, district_anywhere
                 canon_name, canon_state = canonical_district(store, loc.district, loc.state)
                 if _text(canon_name) != name:
                     name = _text(canon_name)
@@ -164,14 +169,22 @@ class LocationResolver:
                         target_state = canon_state
                     method = "alias_lookup"
                 else:
-                    # Also check if the alias exists in another state (conflicting state constraint).
+                    # Also check if the name or the alias exists in another state (conflicting state constraint).
+                    if not self._district_name_matches(df, name).empty:
+                        raise InvalidLocationError("Supplied district code, name and state constraints conflict")
                     if loc.state:
-                        any_name, _ = canonical_district(store, loc.district, None)
-                        if _text(any_name) != name and not self._district_name_matches(df, _text(any_name)).empty:
+                        any_name = _text(district_anywhere(store, loc.district))
+                        if any_name != name and not self._district_name_matches(df, any_name).empty:
                             raise InvalidLocationError("Supplied district code, name and state constraints conflict")
+                    close = close_districts(df, loc.district, loc.state)
+                    if close:
+                        raise PlaceNotFoundError(close, location_query=loc.model_dump())
                     raise LocationNotFoundError("District not found in official LGD register", location_query=loc.model_dump())
             else:
                 method = "exact_name"
+                if target_state is None:
+                    from server.services.logistics_insights import refuse_shared_name
+                    refuse_shared_name(store, loc.district)
             matches = df
         else:
             raise InvalidLocationError("District name or district_code must be provided")
@@ -225,7 +238,7 @@ class LocationResolver:
         if hub_type == "freight_terminal":
             df = getattr(store, "freight_terminals_df", None)
             name = "terminal_name" if isinstance(df, pd.DataFrame) and "terminal_name" in df else "name"
-            return df, name, ["matched_station_code", "station_code"], "freight_terminals.csv"
+            return df, name, ["facility_id", "matched_station_code", "station_code"], "freight_terminals.csv"
         keys = {"port": "ports", "icd": "icds", "mmlp": "mmlps", "air_cargo": "air_cargo",
                 "iw_terminal": "iw_terminals", "icp": "icps", "fci_depot": "fci_depots",
                 "cold_chain": "cold_chain", "mandi": "enam_mandis"}
@@ -247,15 +260,17 @@ class LocationResolver:
         if not isinstance(df, pd.DataFrame) or name_col not in df.columns:
             raise DataIntegrityError("Logistics hub identity source is unavailable or invalid")
         # Registry (alias) codes are external codes such as UN/LOCODEs, never the
-        # repository's own hub_code, so "does this row carry a registry code" looks
-        # only at the external columns; hub_code still matches a literal request.
-        registry_cols = [col for col in code_cols if col != "hub_code"]
+        # repository's own hub_code or facility_id, so "does this row carry a registry
+        # code" looks only at the external columns; our own still match a literal request.
+        registry_cols = [col for col in code_cols if col not in ("hub_code", "facility_id")]
         if df.empty:
             raise LocationNotFoundError("Logistics hub identity not found", location_query=loc.model_dump())
         alias = self._aliases.get(name)
         if alias and alias.get("type") and alias["type"] != loc.hub_type:
-            # A literal name in the requested table is not an alias to another category.
-            if df is not None and name_col in df and (df[name_col].map(_text) == name).any():
+            # A name in the requested table is not an alias to another category: "Pune" is the station, and as an ICD "ICD Pune".
+            # What stands in brackets does not count: "CFS Urse (JNPT hinterland)" is not JNPT.
+            if ((df[name_col].map(_text) == name).any()
+                    or named_by(name, df[name_col].astype("string").str.replace(r"\(.*?\)", " ", regex=True))):
                 alias = None
             else:
                 self._check_alias_type(alias, name, loc.hub_type)
@@ -286,6 +301,10 @@ class LocationResolver:
                 mask |= uncoded & (df[name_col].map(_text) == _text(entry.get("canonical_name")))
             matches = df[mask]
             if matches.empty:
+                if loc.hub_type == "freight_terminal":
+                    from server.services.logistics_insights import NO_POINT, pending_terminal
+                    if pending_terminal(store, code):
+                        raise PlaceNotFoundError(NO_POINT, location_query=loc.model_dump())
                 raise LocationNotFoundError("Logistics hub code not found", location_query=loc.model_dump())
         if name:
             wanted = _text(alias.get("canonical_name")) if alias else name
@@ -301,15 +320,21 @@ class LocationResolver:
                         coded |= matches[col].map(_text) == alias_code
                         uncoded &= matches[col].map(_text) == ""
                     name_mask &= coded | uncoded
-            matches = matches[name_mask]
-            if matches.empty:
+            named = matches[name_mask]
+            if loc.hub_type in RAIL_KINDS and (not alias or named.empty):
+                as_written, named = not named.empty, self._stations_named(loc.name, matches, name_col)
+                alias = not as_written
+            elif named.empty:
+                named, alias = self._hubs_named(loc.name, loc.hub_type, matches, name_col, code_cols), True
+            if named.empty:
                 if code:
                     raise InvalidLocationError("Supplied hub code and name constraints conflict")
-                raise LocationNotFoundError("Logistics hub name not found", location_query=loc.model_dump())
+                raise PlaceNotFoundError(self._no_hub(loc.name, loc.hub_type, df, name_col), location_query=loc.model_dump())
+            matches = named
         if len(matches) != 1:
-            candidates = [{"name": str(r[name_col]), "source_dataset": source,
+            candidates = [{"name": str(r[name_col]), "state": str(r["state"]) if pd.notna(r.get("state")) else None, "source_dataset": source,
                            "code": next((str(r[col]) for col in code_cols if col in r and pd.notna(r[col])), None)}
-                          for _, r in matches.iterrows()]
+                          for _, r in matches.head(10).iterrows()]
             raise AmbiguousLocationError("Logistics hub matches multiple records", candidates=candidates)
         row = matches.iloc[0]
         try:
@@ -332,6 +357,45 @@ class LocationResolver:
             match_method="exact_code" if code else "alias_lookup" if alias else "exact_name",
         )
 
+    def _hubs_named(self, asked, hub_type, df, name_col, code_cols):
+        """The hubs whose name has all the words, in any order: "Nagpur MMLP" is "MMLP Nagpur (Sindi)". For a port, as in every
+        other tool, a code and a common name ("Madras") as well."""
+        if hub_type != "port":
+            return df.iloc[named_by(asked, df[name_col])]
+        coded = df[[any(_text(row.get(col)) == _text(asked) for col in code_cols) for _, row in df.iterrows()]]
+        if len(coded):
+            return coded
+        label = port_label(asked, self.data_dir)
+        exact = df[df[name_col].map(_text) == _text(label)]
+        return exact if len(exact) else df.iloc[named_by(label, df[name_col])]
+
+    @staticmethod
+    def _stations_named(asked, df, name_col):
+        """The stations or terminals of this name. "Akola" is the station of that name and not the junction beside it, but
+        "Srinagar" is a station in Rajasthan and another one in Jammu and Kashmir, whose row says "Railway Station"."""
+        town = max(words(asked) - STATION_KIND_WORDS, key=len, default="")
+        df = df[df[name_col].astype("string").str.contains(town, case=False, regex=False).fillna(False)]
+        same, written = station_named(asked, df[name_col])
+        if len(same) > 1 and len(written) == 1:
+            from server.services.logistics_insights import geodesic_km
+            one, rows = df.iloc[written[0]], df.iloc[same]
+            km = geodesic_km(float(one["longitude"]), float(one["latitude"]), rows["longitude"].to_numpy(float), rows["latitude"].to_numpy(float))
+            if words(asked) & STATION_KIND_WORDS or (km <= SAME_PLACE_KM).all():
+                same = written
+        return df.iloc[same]
+
+    @staticmethod
+    def _no_hub(asked, hub_type, df, name_col) -> str:
+        names = df[name_col].astype("string").fillna("")
+        if hub_type == "port":
+            return f"No port has this name. The ports are: {', '.join(names)}."
+        towns = df["city"].astype("string").fillna("") if "city" in df else ""      # "Delhi" stands in the name of no ICD
+        labels = list(names)
+        if hub_type in RAIL_KINDS and "state" in df:
+            labels = [f"{name} ({state})" if pd.notna(state) else name for name, state in zip(names, df["state"])]
+        close = similar(asked, names + " " + towns, labels=labels)
+        return "No facility of this kind has this name." + (f" Close to it: {', '.join(close)}." if close else "")
+
     def _resolve_place(self, loc: PlaceLocation, store: DataStore) -> ResolvedLocation:
         """A place whose name, alias, former name or code is the query. Never a similar name: a route from the wrong
         town looks as good as a right one, so anything less certain is an error that lists the options."""
@@ -339,8 +403,8 @@ class LocationResolver:
 
         try:
             found = insights.search_places(store, query=loc.query, place_type="any", state=loc.state, limit=50, with_match=True)
-        except insights.PlaceNotFoundError as exc:
-            raise LocationNotFoundError(str(exc), location_query=loc.model_dump()) from None
+        except PlaceNotFoundError as exc:
+            raise PlaceNotFoundError(str(exc), location_query=loc.model_dump()) from None
         except insights.ToolInputError as exc:
             raise InvalidLocationError(str(exc)) from None
         located = [r for r in found["results"] if r.get("latitude") is not None and r.get("longitude") is not None]
@@ -349,6 +413,8 @@ class LocationResolver:
                 and not any(r["type"] == "district" for r in exact)):
             raise InvalidLocationError("The query is a state; name a district, town or facility in it")
         if not exact:
+            if insights.NO_POINT in found["notes"]:
+                raise PlaceNotFoundError(insights.NO_POINT, location_query=loc.model_dump())
             if not located:
                 raise LocationNotFoundError(f"Place '{loc.query}' could not be resolved to coordinates",
                                             location_query=loc.model_dump())
@@ -357,11 +423,20 @@ class LocationResolver:
         # "Nagpur" means the district, whatever smaller places share its name; among equals, all must be one place.
         rank = {"district": 0, "sub_district": 1, "village": 3}
         best = min(rank.get(r["type"], 2) for r in exact)
+        if best == 0 and not loc.state:
+            try:
+                insights.refuse_shared_name(store, loc.query)   # "South District" of Sikkim, and the South district of Delhi
+            except AmbiguousLocationError as shared:            # the candidates of a place all have a name and a kind
+                shared.candidates = [{"type": "district", "name": c["district"], **c} for c in shared.candidates]
+                raise
         same = [r for r in exact if rank.get(r["type"], 2) == best]
+        if all(self._by_code(loc.query, r) for r in same):  # Mora in Gujarat: villages, and the code of Moraiya station
+            same += [r for r in exact if r not in same and not self._by_code(loc.query, r)]
         top = same[0]
-        apart = insights.geodesic_km(top["longitude"], top["latitude"], [r["longitude"] for r in same], [r["latitude"] for r in same])
-        if float(max(apart)) > SAME_PLACE_KM:
-            raise AmbiguousLocationError("Several places have this name; choose one, or give its state",
+        if best == 1:                                       # Bandra: a sub-district of Bihar, and a station of Mumbai
+            same += self._elsewhere(store, top, [r for r in exact if rank.get(r["type"], 2) == 2 and not self._by_code(loc.query, r)])
+        if float(max(self._km(top, same))) > SAME_PLACE_KM:
+            raise AmbiguousLocationError("Several places have this name or code; choose one, or give its state",
                                          candidates=self._place_options(same))
         return ResolvedLocation(
             type="place",
@@ -375,6 +450,24 @@ class LocationResolver:
             match_method="place_search",
         )
 
+    @staticmethod
+    def _km(place, others):
+        from server.services.logistics_insights import geodesic_km
+        return geodesic_km(place["longitude"], place["latitude"], [r["longitude"] for r in others], [r["latitude"] for r in others])
+
+    def _elsewhere(self, store, place, others) -> list[dict]:
+        """Those of the others that are not at this sub-district: over SAME_PLACE_KM from its middle, and in another district
+        (Bhuj station is 29 km from the middle of its own large sub-district)."""
+        from server.services.logistics_insights import district_at
+        far = [r for r, km in zip(others, self._km(place, others)) if km > SAME_PLACE_KM] if others else []
+        home = district_at(store, place["latitude"], place["longitude"]) if far else None
+        return [r for r in far if home is None or district_at(store, r["latitude"], r["longitude"]) != home]
+
+    @staticmethod
+    def _by_code(query, place) -> bool:
+        """The query is the code of this place, and not its name."""
+        asked = _clean_name(query)
+        return asked != _clean_name(place["name"]) and asked in {_clean_name(place.get(k)) for k in ("code", "former_code", "unlocode")}
 
     @staticmethod
     def _same_name(query, place) -> bool:
@@ -389,8 +482,10 @@ class LocationResolver:
 
     @staticmethod
     def _place_options(places) -> list[dict]:
+        """What tells the places apart, with the point of each: the one that is meant can always be given by its coordinates."""
         return [{"name": p["name"], "type": p["type"], "district": p.get("district") or (p["name"] if p["type"] == "district" else None),
-                 "state": p.get("state"), "district_code": p.get("district_code"), "code": p.get("code")} for p in places[:10]]
+                 "state": p.get("state"), "district_code": p.get("district_code"), "code": p.get("code"),
+                 "latitude": p.get("latitude"), "longitude": p.get("longitude")} for p in places[:10]]
 
 
 def get_location_resolver() -> LocationResolver:

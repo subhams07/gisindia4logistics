@@ -66,7 +66,7 @@ def test_missing_custom_root_does_not_use_repo_sources(monkeypatch, tmp_path):
     custom.districts_df = pd.DataFrame([dict(district="Pune", state="Maharashtra", district_code=521)])
     custom.hubs_dict = {"ports": pd.DataFrame([dict(name="Jawaharlal Nehru Port (JNPT/Navi Mumbai)", latitude=19, longitude=73)])}
     with pytest.raises(LocationNotFoundError):
-        resolver.resolve(HubLocation(hub_type="port", name="JNPT"), custom)
+        resolver.resolve(HubLocation(hub_type="port", name="JNP"), custom)       # an alias of the repository's file
     with pytest.raises(LocationNotFoundError):
         resolver.resolve(DistrictLocation(district_code=521), custom)
     meta = MetadataService().get_metadata()

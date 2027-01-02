@@ -49,12 +49,17 @@ def test_initialize_advertises_resources_prompts_and_instructions():
 
 def test_every_tool_has_a_title_and_matching_annotations():
     tools = rpc("tools/list")["result"]["tools"]
-    assert len(tools) == 22
+    assert len(tools) == 25
     for tool in tools:
         assert tool["title"] and tool["annotations"]["title"] == tool["title"]
         assert tool["inputSchema"]["additionalProperties"] is False
     plots = {t["name"] for t in tools if not t["annotations"]["readOnlyHint"]}
-    assert plots == {"gis_plot_villages_map", "gis_plot_district_map"}
+    assert plots == {
+        "gis_plot_villages_map",
+        "gis_plot_district_map",
+        "gis_plot_route_map",
+        "gis_plot_catchment_map",
+    }
 
 
 def test_schema_enums_follow_the_vocabulary():
@@ -161,12 +166,89 @@ def test_input_errors_keep_the_contract_and_add_a_hint(name, arguments, expected
     assert result["content"][1]["text"].startswith("Hint: ") and expected in result["content"][1]["text"]
 
 
-def test_hints_never_echo_submitted_values():
-    result = call("gis_route_toll_plazas", {
-        "origin": {"type": "district", "district": "SECRET-VALUE", "colour": "SECRET-VALUE"},
-        "destination": {"type": "district", "district": "Pune"}})
-    assert result["isError"] is True and "SECRET-VALUE" not in json.dumps(result)
-    assert "Extra inputs are not permitted" in result["content"][1]["text"]
+PUNE = {"type": "district", "district": "Pune"}
+
+
+@pytest.mark.parametrize("name,arguments,expected", [
+    ("gis_route_toll_plazas", {"origin": {"type": "district", "district": "SECRET", "colour": "SECRET"}, "destination": PUNE},
+     "origin.district: has a field that is not known"),
+    ("gis_plan_highway_route", {"origin": {"type": "SECRET"}, "destination": PUNE}, "origin: type must be one of 'coordinate'"),
+    ("gis_plan_highway_route", {"origin": {"type": "district", "district": "Pune", "SECRET": 1}, "destination": PUNE},
+     "origin.district: has a field that is not known"),
+    ("gis_plot_catchment_map", {"mode": "hinterland", "custom_port_capacities": {"SECRET": "much"}}, "custom_port_capacities: Input should be"),
+    ("gis_compare_districts", {"districts": [{"district": "Pune"}, {"district": "Agra"}], "weights": {"SECRET": "x"}}, "weights: Input should be"),
+    ("gis_optimize_hub_locations", {"SECRET": 1}, "Unknown arguments; this tool takes: candidate_pools"),
+    ("gis_rank_districts", {"metric": "port_drive_time_hours", "SECRET": 1}, "Unknown arguments; this tool takes: limit"),
+])
+def test_hints_and_the_log_never_repeat_what_was_sent(name, arguments, expected, caplog):
+    """Neither the values nor names of fields and ports that the caller made up."""
+    result = call(name, arguments)
+    assert result["isError"] is True and expected in result["content"][1]["text"]
+    assert "SECRET" not in json.dumps(result) + caplog.text and name in caplog.text
+
+
+@pytest.mark.parametrize("name, arguments", [
+    ("gis_get_district_scorecard", {"district_name_or_code": "SECRET"}),
+    ("gis_calculate_intermodal_freight_cost", {"origin_district": "SECRET"}),
+    ("gis_plan_highway_route", {"origin": {"type": "place", "query": "SECRET"}, "destination": PUNE}),
+])
+def test_failed_lookups_do_not_log_the_query_in_a_traceback(name, arguments, caplog):
+    result = call(name, arguments)
+    assert result["isError"] is True and name in caplog.text
+    assert "SECRET" not in json.dumps(result) + caplog.text
+    assert not any(record.exc_info for record in caplog.records if record.name == "mcp_server.server")
+
+
+@pytest.mark.parametrize("name,handler,arguments,read", [
+    ("gis_plot_route_map", "tool_plot_route_map", {"origin": PUNE, "destination": PUNE, "include_tolls": "false"}, {"include_tolls": False}),
+    ("gis_route_toll_plazas", "tool_route_toll_plazas", {"origin": PUNE, "destination": PUNE, "buffer_m": "200"}, {"buffer_m": 200.0}),
+    ("gis_optimize_hub_locations", "tool_optimize_hub_locations", {"num_hubs": "2", "fixed_hubs": None}, {"num_hubs": 2}),
+])
+def test_a_tool_gets_its_arguments_as_they_were_read(name, handler, arguments, read, monkeypatch):
+    """"false" passed the check as false, and the tool then took the text for true."""
+    from mcp_server import server
+
+    seen = {}
+    monkeypatch.setattr(server, handler, lambda **given: seen.update(given) or {}, raising=False)
+    assert payload(call(name, arguments)) == {} and seen == {**arguments, **read}
+
+
+@pytest.mark.parametrize("name,arguments,code,why", [
+    ("gis_calculate_intermodal_freight_cost", {"origin_district": "South Andamans"}, "invalid_request", "is an island with no contiguous highway"),
+    ("gis_calculate_intermodal_freight_cost", {"origin_district": "Indore", "payload_tons": 1e308}, "invalid_request", "exceeds numerical range"),
+    ("gis_calculate_intermodal_freight_cost", {"origin_district": "Indore", "origin_state": "Gujarat"}, "invalid_request", "Conflicting supplied"),
+    ("gis_get_port_options", {"district": "Indore", "state": "Gujarat"}, "invalid_location", "that belong together"),
+])
+def test_a_refusal_says_why(store, name, arguments, code, why):
+    result = call(name, arguments)
+    assert json.loads(result["content"][0]["text"])["code"] == code and why in result["content"][1]["text"]
+    assert "Indore" not in json.dumps(result) and "Gujarat" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("name,field", [("gis_calculate_intermodal_freight_cost", "origin_district"), ("gis_get_port_options", "district"),
+                                        ("gis_get_district_scorecard", "district_name_or_code")])
+def test_two_districts_with_one_name_are_both_offered(store, name, field):
+    """Bilaspur is a district of Chhattisgarh and one of Himachal Pradesh, 1,000 km apart."""
+    refused = json.loads(call(name, {field: "Bilaspur"})["content"][0]["text"])
+    assert refused["code"] == "ambiguous_location"
+    assert {(c["state"], c["district_code"]) for c in refused["candidates"]} == {("Chhattisgarh", 375), ("Himachal Pradesh", 15)}
+
+
+def test_a_comparison_stays_small_enough_for_one_answer(store):
+    """Clients cut off or refuse an answer above about 25,000 tokens; 50 districts with every figure had 150,000."""
+    from server.models.insight_vocabulary import DEFAULT_COMPARISON_WEIGHTS, metric_registry
+
+    districts, every = [{"district_code": c} for c in range(490, 540)], list(metric_registry())
+    refused = call("gis_compare_districts", {"districts": districts, "metrics": every[:len(DEFAULT_COMPARISON_WEIGHTS) + 1]})
+    assert refused["isError"] is True and "compare fewer districts or name fewer metrics" in refused["content"][1]["text"]
+    for arguments in ({"districts": districts}, {"districts": districts[:5], "metrics": every}):
+        answer = call("gis_compare_districts", arguments)
+        assert payload(answer)["cohort_size"] == len(arguments["districts"]) and len(answer["content"][0]["text"]) < 25_000 * 3.3
+
+
+def test_an_unknown_tool_is_refused_without_its_name():
+    answer = rpc("tools/call", {"name": "gis_SECRET", "arguments": {}})
+    assert answer["error"]["code"] == -32601 and "SECRET" not in json.dumps(answer)
 
 
 def test_runtime_errors_carry_safe_hints(store):
@@ -174,7 +256,7 @@ def test_runtime_errors_carry_safe_hints(store):
 
     mmlp = call("gis_get_facility_catchment", {"facility": "Nagpur", "facility_type": "mmlp", "max_hours": 5})
     assert json.loads(mmlp["content"][0]["text"]) == INVALID
-    assert "4, 8, 12, 24" in mmlp["content"][1]["text"]
+    assert "one of 4, 8, 12 (" in mmlp["content"][1]["text"]
     state = call("gis_rank_districts", {"metric": "population", "state": "Atlantis"})
     assert json.loads(state["content"][0]["text"])["code"] == "location_not_found"
     assert state["content"][1]["text"] == f"Hint: Unknown state or UT. {NOT_FOUND_NOTE}"
@@ -391,6 +473,10 @@ def test_district_map_over_both_transports(store, monkeypatch, tmp_path):
     assert "caveats" not in json.loads(local["content"][0]["text"])           # Goa's gap closed in 2.3.0
     tripura = call("gis_plot_district_map", {"metric": "port_drive_time_hours", "state": "Tripura"})
     assert json.loads(tripura["content"][0]["text"])["caveats"]["long_detour_districts"] == 8
+    savings = call("gis_plot_district_map", {"metric": "modal_shift_savings_pct", "state": "Uttar Pradesh"})
+    caveats = json.loads(savings["content"][0]["text"])["caveats"]
+    assert caveats["unconfirmed_dfc_districts"] == 9 and "long_detour_districts" not in caveats
+    assert "New Etawah" in caveats["station_warnings"]["ETAWAH (Uttar Pradesh)"]
 
 
 def test_village_map_carries_the_boundary_disclaimer():

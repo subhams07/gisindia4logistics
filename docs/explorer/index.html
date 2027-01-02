@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GISIndia4Logistics atlas</title>
+  <meta name="description" content="Freight and logistics access in the districts of India: compare districts, screen industrial estates, explore port choice.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231e5468'/%3E%3Cpath d='M3 12 7 4l3 5 3-4' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#list-title" data-do="skip">Skip to the list</a>
+
+  <header id="top">
+    <h1>GISIndia4Logistics <span>atlas</span></h1>
+    <div class="search" role="search">
+      <label class="hidden-label" for="find">Find a district, station, port or other place</label>
+      <input id="find" type="text" placeholder="Find a district, station, port…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="tools">
+      <button type="button" data-do="share">Copy link</button>
+      <button type="button" data-do="print">Print a brief</button>
+      <button type="button" data-do="theme" id="theme">Dark</button>
+    </div>
+    <div class="turns">
+      <nav id="modes" aria-label="What to look at"></nav>
+      <div id="views" role="group" aria-label="Map or list">
+        <button type="button" data-do="view" data-arg="map">Map</button>
+        <button type="button" data-do="view" data-arg="both">Both</button>
+        <button type="button" data-do="view" data-arg="list">List</button>
+      </div>
+    </div>
+  </header>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="troubles"></div>
+
+  <main id="main">
+    <section id="side" aria-label="Choices and list">
+      <details id="choices" open><summary>Choices</summary><div id="controls"></div></details>
+      <div id="list-box">
+        <h2 id="list-title" tabindex="-1">Loading the districts…</h2>
+        <div id="list-filter">
+          <label class="hidden-label" for="within">Only rows with this text</label>
+          <input id="within" type="text" placeholder="Only rows with this text" autocomplete="off" spellcheck="false">
+          <button type="button" data-do="csv">Download CSV</button>
+        </div>
+        <div id="list-note"></div>
+        <div id="list-take" class="actions"></div>
+        <div id="list" tabindex="0" role="region" aria-labelledby="list-title"></div>
+      </div>
+    </section>
+
+    <section id="map-box" aria-label="Map">
+      <svg id="map" class="atlas-map" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of the districts of India. The list has the same content as text."></svg>
+      <div id="map-tools" role="group" aria-label="Map view">
+        <button type="button" data-do="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" data-do="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" data-do="zoom-home">All India</button>
+      </div>
+      <div id="legend"></div>
+      <p class="boundary">Indicative boundaries, drawn after the Survey of India map.</p>
+      <div id="tip" hidden></div>
+    </section>
+
+    <section id="page" hidden></section>
+    <aside id="detail" aria-label="Details" hidden></aside>
+  </main>
+
+  <footer>
+    <p id="boundary-note"><strong>Boundaries are indicative.</strong> They follow the political map of the Survey of India:
+      Aksai Chin and Gilgit-Baltistan are in Ladakh, Mirpur and Muzaffarabad are districts of Jammu and Kashmir, and
+      Arunachal Pradesh is shown in full. They have no legal standing.</p>
+    <p id="data-note"></p>
+  </footer>
+
+  <section id="brief" aria-hidden="true"></section>
+
+  <noscript><p class="trouble">This page needs JavaScript. The same data is in the CSV and Parquet files of the project.</p></noscript>
+  <script src="core.js"></script>
+  <script src="map.js"></script>
+  <script src="app.js"></script>
+  <script src="plan.js"></script>
+</body>
+</html>

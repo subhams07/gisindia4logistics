@@ -10,32 +10,20 @@ from pydantic import ValidationError
 from scripts.analyze import freight_cost_core as freight_core
 from scripts.analyze import producer_io
 from scripts.analyze.port_hinterland_model import (
-    ALL_COMMERCIAL_PORT_COLUMNS, NON_MAJOR_PORT_COLUMNS, canonical_port_capacities,
+    ALL_COMMERCIAL_PORT_COLUMNS, COMMERCIAL_PORT_MATRIX_DATA, NON_MAJOR_PORT_COLUMNS, PORT_MATRIX_DATA,
 )
-from scripts.clean.standardize import canonical_port_label, clean_state_name
+from scripts.clean.dfc_quality import station_warnings
+from scripts.clean.name_words import named_by
+from scripts.clean.port_names import port_label
+from scripts.clean.standardize import clean_state_name
+from server.config import settings
 from server.models.schemas import (
     FreightCostSimulationRequest, FreightCostSimulationResponse, ModalCostBreakdown, PortGravitySimulationRequest,
 )
-from server.services.districts import ISLAND_STATES, canonical_state
+from server.services.districts import ISLAND_STATES, canonical_state, district_candidates, unknown_district
 from server.services.exceptions import (
     AmbiguousError, DataUnavailableError, InvalidRequestError, NotFoundError,
 )
-
-PORT_MATRIX_DATA = {
-    "drive_hours_to_paradip": ("Paradip Port", 145.38),
-    "drive_hours_to_deendayal_(kandla)": ("Deendayal Port (Kandla)", 132.50),
-    "drive_hours_to_jawaharlal_nehru_(jnpt/navi_mumbai)": ("Jawaharlal Nehru Port (JNPT/Navi Mumbai)", 86.00),
-    "drive_hours_to_visakhapatnam": ("Visakhapatnam Port", 81.00),
-    "drive_hours_to_kolkata_(syama_prasad_mookerjee)_incl._haldia_dock_complex": ("Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex", 66.00),
-    "drive_hours_to_mumbai": ("Mumbai Port", 65.00),
-    "drive_hours_to_chennai": ("Chennai Port", 54.50),
-    "drive_hours_to_kamarajar_(ennore)": ("Kamarajar Port (Ennore)", 48.00),
-    "drive_hours_to_new_mangalore": ("New Mangalore Port", 46.00),
-    "drive_hours_to_v.o._chidambaranar_(tuticorin)": ("V.O. Chidambaranar Port (Tuticorin)", 41.50),
-    "drive_hours_to_cochin": ("Cochin Port", 36.50),
-    "drive_hours_to_mormugao": ("Mormugao Port", 20.50),
-}
-
 
 PORT_CODE_ALIASES = {
     "inixy": "Deendayal Port (Kandla)", "prt001": "Deendayal Port (Kandla)",
@@ -72,7 +60,28 @@ def _resolve_port_alias(value: str) -> str:
     norm = _normalize_port_name(value)
     if norm in PORT_CODE_ALIASES:
         return PORT_CODE_ALIASES[norm]
-    return canonical_port_label(value)
+    return port_label(value, settings.DATA_PATH)
+
+
+def resolve_port_capacity_aliases(custom_port_capacities: dict[str, float] | None) -> dict[str, float] | None:
+    """Capacity overrides keyed by official port name, from a name ("Visakhapatnam"), an alias or a UN/LOCODE."""
+    if not custom_port_capacities:
+        return custom_port_capacities
+    ports = list(ALL_COMMERCIAL_PORT_COLUMNS.values())
+    resolved: dict[str, float] = {}
+    for position, (raw_key, capacity) in enumerate(custom_port_capacities.items(), start=1):
+        name = _resolve_port_alias(raw_key)
+        if name not in ports:
+            matches = named_by(name, ports)
+            if len(matches) != 1:
+                raise InvalidRequestError(f"Key {position} of custom_port_capacities "
+                                          + ("fits several ports" if matches else "is not one of the 22 commercial ports")
+                                          + f". Use one of: {', '.join(ports)}.")
+            name = ports[matches[0]]
+        if name in resolved:
+            raise InvalidRequestError("custom_port_capacities names the same port twice.")
+        resolved[name] = capacity
+    return resolved
 
 
 def _finite_nonnegative(value, name: str, *, error: type[Exception] = InvalidRequestError) -> float:
@@ -103,14 +112,12 @@ def _requested_port_route(
     if is_island:
         raise InvalidRequestError(f"District '{district_row.get('district')}' is an island with no contiguous highway network connection to mainland major ports")
 
-    requested = _normalize_port_name(_resolve_port_alias(target_port))
-    if not requested:
+    requested = _resolve_port_alias(target_port)
+    if not _normalize_port_name(requested):
         raise InvalidRequestError("target_port must contain letters or digits")
-    exact = [(column, name) for column, name in ALL_COMMERCIAL_PORT_COLUMNS.items()
-             if _normalize_port_name(name) == requested]
-    matches = exact or [
-        (column, name) for column, name in ALL_COMMERCIAL_PORT_COLUMNS.items()
-        if requested in _normalize_port_name(name) or _normalize_port_name(name) in requested]
+    columns = list(ALL_COMMERCIAL_PORT_COLUMNS.items())
+    exact = [pair for pair in columns if _normalize_port_name(pair[1]) == _normalize_port_name(requested)]
+    matches = exact or [columns[i] for i in named_by(requested, ALL_COMMERCIAL_PORT_COLUMNS.values())]
 
     if len(matches) > 1:
         raise AmbiguousError("Ambiguous target_port")
@@ -173,33 +180,43 @@ def _positive_power(base: float, exponent: float, *, error: type[Exception]) -> 
     return value
 
 
-def _nearest_km(frame, longitude: float, latitude: float) -> float | None:
-    """Straight-line km to the nearest row with coordinates; None when the table offers none."""
+def _nearest(frame, longitude: float, latitude: float) -> tuple[float | None, str | None]:
+    """Keep the identity of the same station whose distance is used for pricing."""
     from server.services.logistics_insights import geodesic_km
     if frame is None or not {"latitude", "longitude"}.issubset(frame.columns):
-        return None
+        return None, None
     points = frame.dropna(subset=["latitude", "longitude"])
     if points.empty:
-        return None
-    return float(geodesic_km(longitude, latitude, points["longitude"].to_numpy(dtype=float),
-                             points["latitude"].to_numpy(dtype=float)).min())
+        return None, None
+    distances = geodesic_km(longitude, latitude, points["longitude"].to_numpy(dtype=float), points["latitude"].to_numpy(dtype=float))
+    index = int(distances.argmin())
+    return float(distances[index]), points.iloc[index].get("station_name")
 
 
-def _district_dfc_station_km(store, state: str, district: str, district_code) -> float | None:
-    """Straight-line km from a district to its nearest DFC station.
+def dfc_access(store, longitude: float, latitude: float) -> tuple[float | None, str | None]:
+    stations = _loaded(store, "dfc_stations_df")
+    km, name = _nearest(stations, longitude, latitude)
+    return km, station_warnings(stations).get(name)
 
-    None when the store has no DFC stations or district geometry (small test stores); the cost
-    core then falls back to corridor states.
-    """
+
+def _district_dfc_access(store, state: str, district: str, district_code) -> tuple[float | None, str | None]:
+    """Nearest station and any warning. Small test stores without geometry use corridor states."""
     data_dir = getattr(store, "data_dir", None)
     if data_dir is None or not (data_dir / "administrative" / "india_districts_lgd.parquet").is_file():
-        return None
+        return None, None
     from server.services.logistics_insights import _district_key, _district_points
     points = _district_points(store)
     hit = points[points["_key"] == _district_key(state, district_code, district)]
     if hit.empty:
-        return None
-    return _nearest_km(getattr(store, "dfc_stations_df", None), float(hit["longitude"].iloc[0]), float(hit["latitude"].iloc[0]))
+        return None, None
+    return dfc_access(store, float(hit["longitude"].iloc[0]), float(hit["latitude"].iloc[0]))
+
+
+def _loaded(store, name: str):
+    """Without the list of stations or terminals, rail would only seem to be out of reach."""
+    if (frame := getattr(store, name, None)) is None:
+        raise DataUnavailableError("The loaded data has no list of DFC stations or cargo terminals.")
+    return frame
 
 
 def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str, Any]:
@@ -222,17 +239,15 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
     origin_state = req.origin_state
     if req.origin_district_code is None and origin_district:
         exact_hit = (df.district.astype("string").str.lower() == origin_district.lower()).fillna(False).any()
-        if not exact_hit and hasattr(store, "data_dir") and getattr(store, "districts_df", None) is not None:
-            from server.services.logistics_insights import canonical_district
+        if hasattr(store, "data_dir") and getattr(store, "districts_df", None) is not None:
+            from server.services.logistics_insights import canonical_district, district_anywhere
             canon_name, canon_state = canonical_district(store, origin_district, origin_state)
             if str(canon_name).lower() != origin_district.lower():
                 origin_district = str(canon_name)
                 if origin_state is None and canon_state is not None:
                     origin_state = canon_state
-            elif origin_state is not None:
-                any_name, _ = canonical_district(store, origin_district, None)
-                if str(any_name).lower() != origin_district.lower():
-                    origin_district = str(any_name)
+            elif origin_state is not None and not exact_hit:
+                origin_district = district_anywhere(store, origin_district)
 
     m = df
     constraints = []
@@ -250,9 +265,10 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
         identity_constraints = constraints[:int(req.origin_district_code is not None) + int(bool(req.origin_district))]
         if len(constraints) > 1 and any(c.any() for c in identity_constraints):
             raise InvalidRequestError("Conflicting supplied district identifiers")
-        raise NotFoundError(f"District '{req.origin_district or req.origin_district_code}' not found with supplied identifiers")
+        raise unknown_district(df, req.origin_district, req.origin_state,
+                               f"District '{req.origin_district or req.origin_district_code}' not found with supplied identifiers")
     if len(m) != 1:
-        raise AmbiguousError(f"Ambiguous district identity '{req.origin_district or req.origin_district_code}'")
+        raise AmbiguousError(f"Ambiguous district identity '{req.origin_district or req.origin_district_code}'", candidates=district_candidates(m))
     match = m.iloc[0]
 
     # Validate source labels before island checks, matrix resolution or costs.
@@ -282,7 +298,7 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
     terminal = None if terminal is None or pd.isna(terminal) else terminal
     parameters = req.custom_parameters.model_dump(mode="python") if req.custom_parameters is not None else None
     payload = req.payload_tons if req.payload_tons is not None else FreightCostSimulationRequest.model_fields["payload_tons"].default
-    dfc_km = _district_dfc_station_km(store, st_name, d_name, match.get("district_code"))
+    dfc_km, station_warning = _district_dfc_access(store, st_name, d_name, match.get("district_code"))
     try:
         unit = freight_core.calculate_unit_costs(
             road_dist_km, drive_time_hrs, terminal, st_name, parameters, dfc_station_km=dfc_km,
@@ -297,11 +313,13 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
         # Keep freight's existing overflow compatibility, not routing's policy.
         raise InvalidRequestError("Freight calculation exceeds numerical range.") from None
 
-    def breakdown(mode, total):
+    def breakdown(mode, total, total_co2):
         return ModalCostBreakdown(
             cost_per_ton_inr=round(mode.cost_per_ton_inr, 1),
             total_shipment_cost_inr=round(total, 1),
             transit_time_hours=round(mode.transit_time_hours, 1),
+            co2_kg_per_ton=round(mode.co2_kg_per_ton, 2),
+            total_co2_kg=round(total_co2, 2),
         )
 
     try:
@@ -310,13 +328,17 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
             "state": st_name,
             "target_port": target_port,
             "road_distance_km": round(unit.road.distance_km, 1),
-            "road": breakdown(unit.road, shipment.road),
-            "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail),
-            "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail),
+            "road": breakdown(unit.road, shipment.road, shipment.road_co2_kg),
+            "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
+            "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
+            "dfc_station_warnings": [station_warning] if unit.dfc_rail is not None and station_warning else [],
             "optimal_mode": unit.optimal_mode,
             "modal_shift_savings_per_ton_inr": round(unit.modal_shift_savings_per_ton_inr, 1),
             "modal_shift_savings_total_inr": round(shipment.modal_shift_savings_total_inr, 1),
             "modal_shift_savings_pct": round(unit.modal_shift_savings_pct, 1),
+            "co2_savings_kg_per_ton": round(unit.co2_savings_kg_per_ton, 2),
+            "co2_savings_total_kg": round(shipment.co2_savings_total_kg, 2),
+            "co2_savings_pct": round(unit.co2_savings_pct, 1),
             "break_even_distance_km": unit.break_even_distance_km,
         }
         FreightCostSimulationResponse.model_validate(response)
@@ -349,33 +371,26 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store) -> list[dict
     except ValueError:
         raise DataUnavailableError("District population data not loaded or invalid") from None
 
-    port_data = PORT_MATRIX_DATA.copy()
+    scope = req.scope if req.scope is not None else "commercial"
+    if scope not in ("commercial", "major"):
+        raise InvalidRequestError("scope must be 'commercial' or 'major'")
+    port_data = (COMMERCIAL_PORT_MATRIX_DATA if scope == "commercial" else PORT_MATRIX_DATA).copy()
+    custom: dict[str, float] = {}
 
     if req.custom_port_capacities:
-        major_names = {name for name, _ in port_data.values()}
+        custom = resolve_port_capacity_aliases(req.custom_port_capacities)
+        # In scope='major', retain compatibility for explicit custom capacities on non-major ports.
         non_major_by_name = {name: col for col, name in NON_MAJOR_PORT_COLUMNS.items()}
-        supported = major_names | set(non_major_by_name)
-        aliased = {}
-        for raw_key, cap in req.custom_port_capacities.items():
-            resolved_key = _resolve_port_alias(raw_key)
-            if resolved_key in aliased:
-                raise InvalidRequestError("Duplicate custom port capacity key")
-            aliased[resolved_key] = cap
-        try:
-            custom = canonical_port_capacities(aliased)
-        except ValueError:
-            raise InvalidRequestError("Duplicate custom port capacity key") from None
-        if set(custom) - supported:
-            raise InvalidRequestError("Unrecognized custom port capacity key")
         for k, (p_name, _) in list(port_data.items()):
             if p_name in custom:
                 port_data[k] = (p_name, float(custom[p_name]))
-        for p_name, cap in custom.items():
-            if p_name in non_major_by_name:
-                col = non_major_by_name[p_name]
-                if col not in df_matrix.columns:
-                    raise DataUnavailableError(f"Port matrix lacks column for '{p_name}'")
-                port_data[col] = (p_name, float(cap))
+        if scope == "major":
+            for p_name, cap in custom.items():
+                if p_name in non_major_by_name:
+                    col = non_major_by_name[p_name]
+                    if col not in df_matrix.columns:
+                        raise DataUnavailableError(f"Port matrix lacks column for '{p_name}'")
+                    port_data[col] = (p_name, float(cap))
 
     capacity_utilities = {
         name: _positive_power(cap, alpha, error=InvalidRequestError)
@@ -402,7 +417,7 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store) -> list[dict
                     continue
                 denominator = _positive_power(drive_hrs / 5.0, beta, error=DataUnavailableError)
                 u = capacity_utilities[clean_name] / denominator
-                custom_port = req.custom_port_capacities and clean_name in req.custom_port_capacities
+                custom_port = clean_name in custom
                 error = InvalidRequestError if custom_port else DataUnavailableError
                 if not math.isfinite(u) or u <= 0:
                     raise error("Gravity input exceeds numerical range")
@@ -434,13 +449,13 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store) -> list[dict
 def _rail_access(store, place) -> dict[str, Any]:
     """How rail and DFC reach one end of a trip: is it a port, and how far are the nearest terminal and DFC station."""
     port = place.source_dataset == "ports.csv" or place.canonical_name in ALL_COMMERCIAL_PORT_COLUMNS.values()
-    dfc_km = _nearest_km(getattr(store, "dfc_stations_df", None), place.longitude, place.latitude)
+    dfc_km, caution = dfc_access(store, place.longitude, place.latitude)
     if port:
         served = freight_core.is_dfc_served_port(place.canonical_name)
         return {"port": True, "terminal_km": 0.0, "dfc_km": 0.0, "dfc_ok": None if dfc_km is None else served}
-    terminal_km = _nearest_km(getattr(store, "freight_terminals_df", None), place.longitude, place.latitude)
+    terminal_km, _ = _nearest(_loaded(store, "freight_terminals_df"), place.longitude, place.latitude)
     near = None if dfc_km is None else dfc_km <= freight_core.DFC_MAX_STATION_FEEDER_KM
-    return {"port": False, "terminal_km": terminal_km, "dfc_km": dfc_km, "dfc_ok": near}
+    return {"port": False, "warning": caution, "terminal_km": terminal_km, "dfc_km": dfc_km, "dfc_ok": near}
 
 
 def simulate_od_freight_cost(
@@ -497,11 +512,13 @@ def simulate_od_freight_cost(
     except freight_core.CalculationError:
         raise InvalidRequestError("Freight calculation exceeds numerical range.") from None
 
-    def breakdown(mode, total):
+    def breakdown(mode, total, total_co2):
         return {
             "cost_per_ton_inr": round(mode.cost_per_ton_inr, 1),
             "total_shipment_cost_inr": round(total, 1),
             "transit_time_hours": round(mode.transit_time_hours, 1),
+            "co2_kg_per_ton": round(mode.co2_kg_per_ton, 2),
+            "total_co2_kg": round(total_co2, 2),
         }
 
     return {
@@ -510,13 +527,17 @@ def simulate_od_freight_cost(
         "origin_state": canonical_orig_state,
         "destination_state": canonical_dest_state,
         "road_distance_km": round(unit.road.distance_km, 1),
-        "road": breakdown(unit.road, shipment.road),
-        "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail),
-        "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail),
+        "road": breakdown(unit.road, shipment.road, shipment.road_co2_kg),
+        "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
+        "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
+        "dfc_station_warnings": list(dict.fromkeys(end["warning"] for end in ends if end.get("warning"))) if unit.dfc_rail is not None else [],
         "optimal_mode": unit.optimal_mode,
         "modal_shift_savings_per_ton_inr": round(unit.modal_shift_savings_per_ton_inr, 1),
         "modal_shift_savings_total_inr": round(shipment.modal_shift_savings_total_inr, 1),
         "modal_shift_savings_pct": round(unit.modal_shift_savings_pct, 1),
+        "co2_savings_kg_per_ton": round(unit.co2_savings_kg_per_ton, 2),
+        "co2_savings_total_kg": round(shipment.co2_savings_total_kg, 2),
+        "co2_savings_pct": round(unit.co2_savings_pct, 1),
         "break_even_distance_km": unit.break_even_distance_km,
         "truck_legs_km": {
             "rail": round(unit.first_mile_km + unit.last_mile_km, 1),

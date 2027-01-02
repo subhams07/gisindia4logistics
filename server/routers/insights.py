@@ -1,6 +1,8 @@
 """REST API endpoints over server/services/logistics_insights.py (parity with MCP analysis tools)."""
 from __future__ import annotations
 
+from pathlib import Path
+import tempfile
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -12,7 +14,9 @@ from server.models.insight_vocabulary import (
     FACILITY_TYPES, PLACE_TYPES, VILLAGE_FACILITIES, metric_registry,
 )
 from server.models.phase1 import DistrictComparisonRequest, LocationReference, VehicleType
+from server.models.schemas import CatchmentMapRequest, RouteMapRequest
 from server.services import logistics_insights as insights
+from server.services import logistics_maps
 
 router = APIRouter(tags=["Logistics Insights & Spatial Analytics"])
 
@@ -170,13 +174,31 @@ def plot_district_map_png(
     store: DataStore = Depends(get_data_store),
 ):
     """Render a PNG choropleth map of a district metric for a state or all India."""
-    import tempfile
-    from pathlib import Path
     from scripts.analyze.plot_districts import render_district_map
 
     with tempfile.TemporaryDirectory(prefix="gis4l-distmap-") as tmp:
         result = render_district_map(store, metric=metric, state=state, output_dir=Path(tmp))
         png_bytes = Path(result["png_map_path"]).read_bytes()
+    return Response(content=png_bytes, media_type="image/png")
+
+
+@router.post("/insights/maps/route")
+def plot_route_map_png(req: RouteMapRequest, store: DataStore = Depends(get_data_store)):
+    """Render a static PNG highway route map with optional OSM toll plaza and DFC overlays."""
+    with tempfile.TemporaryDirectory(prefix="gis4l-routemap-") as tmp:
+        result = logistics_maps.route_map(
+            store, req.origin.model_dump(mode="python"), req.destination.model_dump(mode="python"),
+            include_tolls=req.include_tolls, include_dfc=req.include_dfc, output_dir=Path(tmp))
+        png_bytes = Path(result["output_path"]).read_bytes()
+    return Response(content=png_bytes, media_type="image/png")
+
+
+@router.post("/insights/maps/catchment")
+def plot_catchment_map_png(req: CatchmentMapRequest, store: DataStore = Depends(get_data_store)):
+    """Render a PNG drive-time isochrone map (port/MMLP) or live Huff port hinterland catchment map."""
+    with tempfile.TemporaryDirectory(prefix="gis4l-catchmap-") as tmp:
+        result = logistics_maps.catchment_map(store, **req.model_dump(mode="python"), output_dir=Path(tmp))
+        png_bytes = Path(result["output_path"]).read_bytes()
     return Response(content=png_bytes, media_type="image/png")
 
 

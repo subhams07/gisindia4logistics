@@ -1,6 +1,6 @@
 # Data Audit Report
 
-Checks: 675 — PASS 662 / WARN 13 / FAIL 0
+Checks: 684 — PASS 670 / WARN 14 / FAIL 0
 
 Stage: full geometry/recomputation
 
@@ -46,6 +46,7 @@ Stage: full geometry/recomputation
 | freight_terminals | 84/84 geocoded (0 coordinate-pending) | PASS | FAIL | 84 geocoded |
 | freight_terminals | geocoded coords in bbox | PASS | FAIL |  |
 | freight_terminals | each coordinate lies in its own state | PASS | FAIL |  |
+| terminal_register | facilities and dated statements follow the rules of the register | PASS | FAIL |  |
 | dfc_network | exists | PASS | FAIL |  |
 | dfc_network | valid geometries | PASS | FAIL |  |
 | dfc_network | 3 corridors (WDFC, EDFC, Dadri-Khurja link) | PASS | FAIL | 3 |
@@ -53,7 +54,8 @@ Stage: full geometry/recomputation
 | dfc_network | parquet valid geometries | PASS | FAIL |  |
 | dfc_stations | exists | PASS | FAIL |  |
 | dfc_stations | >= 40 stations | PASS | FAIL | 54 |
-| dfc_stations | coords in bbox | PASS | FAIL |  |
+| dfc_stations | coordinates or a reason for both being pending | PASS | FAIL | 52 located, 2 pending |
+| dfc_stations | each point in its own state and district, near its named place | PASS | FAIL |  |
 | hubs | ports.csv: schema | PASS | FAIL |  |
 | hubs | ports.csv: hub_code unique, PRT-NNN | PASS | FAIL |  |
 | hubs | ports.csv: coord_precision values; pending exactly where coordinates are missing | PASS | FAIL |  |
@@ -113,6 +115,8 @@ Stage: full geometry/recomputation
 | hubs | fci_depots.csv: coords in bbox + per-row source | PASS | FAIL |  |
 | hubs | fci_depots.csv: rows without coordinates are marked coordinate pending | PASS | FAIL | 0 pending |
 | hubs | fci_depots.csv: each point in its own state (5 km coastal tolerance) | PASS | FAIL |  |
+| hubs | points match the site review or lie within 10 km of the place they name, where that is known | PASS | FAIL |  |
+| hubs | every other point has a place of its name to compare it with | WARN | WARN | 29 checked for their state only: Demchok (planned/under development); ICD Kochi (Edappally); Farrakka Terminal; Amravati Terminal; Muktyala Terminal; Paradip Terminal; FCI Depot Bengaluru; FCI Depot Kochi; FCI Depot Itanagar; Vadalapudi; Jaggayyapet; Ramnagar FCI GCT Terminal; Lajkura; Virochan Nagar; Farukh Nagar; Shivpoor; Phulbasiya; Gua; Taloja Panchanand; New Makardhokda; Ghuggus; Moorsa; Dinegaon; Jaipur Keonjhar Road; Ras Babra; Tondiarpet Marshalling Yard; Salaibanwa; Campieganj; Shriraj Nagar |
 | hubs | source_url as recorded in hub_source_check.csv | PASS | FAIL |  |
 | hubs | every checked row has a document that names the facility | WARN | WARN | 8 rows without one: ICD Ranchi; ICD Bhubaneswar; ICD Siliguri; ICD Rajkot; ICD Thiruvananthapuram; CFS Urse (JNPT hinterland); Zorinpui ICP; Sunauli ICP |
 | hubs | no defence, space or nuclear site in any hub file | PASS | FAIL |  |
@@ -152,8 +156,12 @@ Stage: full geometry/recomputation
 | census | population total exact | PASS | FAIL | 1,210,854,977 |
 | census | district keys join to 2011 boundaries | PASS | WARN | 14 unmatched, e.g. [('andaman and nicobar islands', 'north and middle andaman'), ('bihar', 'kaimur (bhabua)'), ('chhattisgarh', 'janjgir - champa'), ('jammu and kashmir', 'leh(ladakh)'), ('madhya pradesh', 'khandwa (east nimar)')] |
 | population_estimates | 780 current districts | PASS | FAIL | 780 |
-| population_estimates | total population conserved (<0.01% delta) | PASS | FAIL | 1,210,854,974 (delta 3) |
-| population_estimates | valid allocation methods | PASS | FAIL | {'census2011': 485, 'village_census': 155, 'blended': 140} |
+| population_estimates | total equals the Census | PASS | FAIL | 1,210,854,977 |
+| population_estimates | every state's districts add up to its Census total | PASS | FAIL | 34 states and groups compared |
+| population_estimates | census2011 districts carry a figure of the Census | PASS | FAIL | 408 districts |
+| population_estimates | valid allocation methods | PASS | FAIL | {'census2011': 408, 'subdistrict_census': 205, 'village_census': 153, 'land_share': 14} |
+| population_estimates | residents of villages are in the district of their village (up to 2% of a state on borders) | PASS | FAIL | Arunachal Pradesh 0.00%, Assam 0.13%, Himachal Pradesh 0.00%, Jammu and Kashmir 0.26%, Ladakh 0.00%, Manipur 1.19%, Meghalaya 0.01%, Mizoram 0.03%, Nagaland 0.00% |
+| population_estimates | only Nazul, Mirpur and Muzaffarabad have no counted residents | PASS | FAIL | [('Delhi', 'NAZUL'), ('Jammu and Kashmir', 'MIRPUR'), ('Jammu and Kashmir', 'MUZAFFARABAD')] |
 | population_projections | 36 states/UTs | PASS | FAIL | 36 |
 | population_projections | district 2026 projection conserves MoHFW state total | PASS | FAIL | 1,423,436,000 vs 1,423,436,000 |
 | census_subdistricts | subdistricts == 5988 | PASS | FAIL |  |
@@ -181,7 +189,7 @@ Stage: full geometry/recomputation
 | geoparquet | subdistricts parquet >= 6,500 features | PASS | FAIL | 6636 |
 | catalog | parses | PASS | FAIL |  |
 | catalog | all committed paths exist | PASS | FAIL |  |
-| baseline | counts match baseline | PASS | FAIL | 105 series stable |
+| baseline | counts match baseline | PASS | FAIL | 107 series stable |
 | nh_network | valid geometries | PASS | FAIL |  |
 | nh_network | NH numbers clean | PASS | FAIL | 0 odd values |
 | nh_network | gap-fill links come with the reviewed long-detour list | PASS | FAIL | nh_long_detours.csv |
@@ -196,6 +204,7 @@ Stage: full geometry/recomputation
 | toll_plazas | source_url = https://www.openstreetmap.org/(node\|way)/<osm_node_id> | PASS | FAIL |  |
 | toll_plazas | coords in India bbox | PASS | FAIL |  |
 | stage4 | manifest matches the outputs, inputs and code | PASS | FAIL |  |
+| matrix | ports.csv and the gravity model list the same commercial ports | PASS | FAIL |  |
 | matrix | ports.csv and the gravity model list the same major ports | PASS | FAIL |  |
 | summary | expected columns | PASS | FAIL |  |
 | matrix | expected columns | PASS | FAIL |  |

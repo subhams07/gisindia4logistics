@@ -4,6 +4,8 @@ Configuration settings for GIS4Logistics API Server.
 """
 
 from pathlib import Path
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from gisindia4logistics import __version__
@@ -24,6 +26,7 @@ class Settings(BaseSettings):
     PORT: int = 8000
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8000"
     CORS_ALLOW_CREDENTIALS: bool = False
+    PLANNING_API: Literal["local", "on", "off"] = "local"  # who may send private planning studies (server/routers/planning.py)
     
     # Path mappings
     DATA_PATH: Path = DATA_DIR

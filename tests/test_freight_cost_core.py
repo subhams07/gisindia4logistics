@@ -25,6 +25,7 @@ DEFAULTS = {
     "dfc_linehaul_rate": 1.12, "dfc_handling_cost": 180.0,
     "dfc_commercial_speed_kmh": 60.0, "dfc_yard_transfer_hours": 3.0,
     "dfc_circuity_factor": 1.02, "inventory_holding_rate": 7.50,
+    "road_co2_g_per_tkm": 101.0, "rail_co2_g_per_tkm": 11.5, "dfc_co2_g_per_tkm": 9.5,
 }
 POSITIVE = {"truck_payload_tons", "toll_spacing_km", "rail_commercial_speed_kmh",
             "dfc_commercial_speed_kmh", "rail_circuity_factor", "dfc_circuity_factor"}
@@ -112,9 +113,10 @@ def test_existing_live_synthetic_store_comparison(state, terminal, overrides, mo
             assert mode.transit_time_hours == live[name].transit_time_hours
             assert getattr(shipment, name) == live[name].total_shipment_cost_inr
     for name in ("optimal_mode", "modal_shift_savings_per_ton_inr", "modal_shift_savings_pct",
-                 "break_even_distance_km"):
+                 "co2_savings_kg_per_ton", "co2_savings_pct", "break_even_distance_km"):
         assert getattr(result, name) == live[name]
     assert shipment.modal_shift_savings_total_inr == live["modal_shift_savings_total_inr"]
+    assert shipment.co2_savings_total_kg == live["co2_savings_total_kg"]
 
 
 @pytest.mark.parametrize("distance,expected", [
@@ -388,3 +390,89 @@ def test_break_even_is_where_the_costs_cross(terminal_km, road_rate):
         assert gap(5000.) > 0
     else:
         assert found > 0 and gap(found - 1.) > 0 and gap(found + 1.) < 0
+
+
+def test_co2_formulas_feeder_legs_savings_and_scaling():
+    # DFC-eligible route with explicit terminal & DFC station
+    r = calculate(road_km=500., drive_hours=8., terminal_km=25., state="Maharashtra",
+                  dfc_eligible=True, dfc_station_km=20., inland_destination=True,
+                  destination_terminal_km=15., destination_dfc_station_km=10.)
+    expected_road = 500. * 101.0 / 1000.0
+    expected_rail = (500. * 1.08 * 11.5 + (25. + 15.) * 101.0) / 1000.0
+    expected_dfc = (500. * 1.02 * 9.5 + (20. * 1.4 + 10. * 1.4) * 101.0) / 1000.0
+    assert r.road.co2_kg_per_ton == pytest.approx(expected_road)
+    assert r.conventional_rail.co2_kg_per_ton == pytest.approx(expected_rail)
+    assert r.dfc_rail.co2_kg_per_ton == pytest.approx(expected_dfc)
+    assert r.optimal_mode == "Dedicated Freight Corridor (DFC)"
+    assert r.co2_savings_kg_per_ton == pytest.approx(expected_road - expected_dfc)
+    assert r.co2_savings_pct == pytest.approx((expected_road - expected_dfc) / expected_road * 100.0)
+
+    ship = core.scale_shipment(r, 25.0)
+    assert ship.road_co2_kg == pytest.approx(expected_road * 25.0)
+    assert ship.conventional_rail_co2_kg == pytest.approx(expected_rail * 25.0)
+    assert ship.dfc_rail_co2_kg == pytest.approx(expected_dfc * 25.0)
+    assert ship.co2_savings_total_kg == pytest.approx(r.co2_savings_kg_per_ton * 25.0)
+
+    # Road optimal => 0.0 CO2 savings
+    road_win = calculate(road_km=50., drive_hours=1., terminal_km=30., state="Odisha")
+    assert road_win.optimal_mode == "Road Trucking"
+    assert road_win.co2_savings_kg_per_ton == 0.0 and road_win.co2_savings_pct == 0.0
+
+    # Road CO2 factor 0: rail still emits, and a share of nothing is reported as 0.0
+    zero_road_co2 = calculate(road_km=1000., drive_hours=16., terminal_km=10., state="Odisha",
+                              parameters={"road_co2_g_per_tkm": 0.0})
+    assert zero_road_co2.optimal_mode == "Conventional Rail"
+    assert zero_road_co2.road.co2_kg_per_ton == 0.0
+    assert zero_road_co2.co2_savings_kg_per_ton == pytest.approx(-1000. * 1.08 * 11.5 / 1000.0)
+    assert zero_road_co2.co2_savings_pct == 0.0
+
+    # Custom CO2 factors propagate cleanly
+    custom = calculate(road_km=200., drive_hours=3., terminal_km=10., state="Odisha",
+                       parameters={"road_co2_g_per_tkm": 80.0, "rail_co2_g_per_tkm": 20.0})
+    assert custom.road.co2_kg_per_ton == pytest.approx(200. * 80.0 / 1000.0)
+    assert custom.conventional_rail.co2_kg_per_ton == pytest.approx((200. * 1.08 * 20.0 + 10. * 80.0) / 1000.0)
+
+
+
+def test_a_cheapest_mode_that_emits_more_than_road_reports_a_negative_saving():
+    """Dear road haulage makes rail win a 60 km trip although its 95 km truck leg alone emits more than the direct truck."""
+    result = calculate(road_km=60., drive_hours=1.5, terminal_km=95., state="Odisha", parameters={"road_linehaul_rate": 30.})
+    assert result.optimal_mode == "Conventional Rail"
+    extra = (60. * 1.08 * 11.5 + 95. * 101.) / 1000. - 60. * 101. / 1000.
+    assert extra > 0 and result.co2_savings_kg_per_ton == pytest.approx(-extra)
+    assert result.co2_savings_pct == pytest.approx(-extra / (60. * 101. / 1000.) * 100.)
+    assert core.scale_shipment(result, 10.).co2_savings_total_kg == pytest.approx(-extra * 10.)
+
+
+@pytest.mark.parametrize("inland", [False, True])
+@pytest.mark.parametrize("parameters", [{}, {"toll_cost_per_plaza": 0., "inventory_holding_rate": 0.}])
+def test_the_cost_components_add_up_and_name_what_they_price(inland, parameters):
+    result = calculate(road_km=500., drive_hours=8., terminal_km=25., parameters=parameters, dfc_eligible=True,
+                       dfc_station_km=20., inland_destination=inland, destination_terminal_km=15.,
+                       destination_dfc_station_km=10.)
+    for mode in (result.road, result.conventional_rail, result.dfc_rail):
+        assert sum(asdict(mode.components).values()) == pytest.approx(mode.cost_per_ton_inr, abs=1e-9)
+    road, rail, dfc = (mode.components for mode in (result.road, result.conventional_rail, result.dfc_rail))
+    assert road.linehaul == 500. * 3.30 and road.handling == 140. and road.access_haulage == road.access_handling == 0.
+    assert road.tolls == pytest.approx(0. if parameters else 500. / 65. * 340. / 20.)
+    assert rail.tolls == dfc.tolls == 0.
+    assert rail.access_haulage == pytest.approx((25. + (15. if inland else 0.)) * 4.20)
+    assert dfc.access_haulage == pytest.approx((20. + (10. if inland else 0.)) * 1.4 * 4.20)
+    assert rail.access_handling == dfc.access_handling == (240. if inland else 120.)
+    assert rail.inventory_time == pytest.approx((500. * 1.08 / 25. + 12.) * (0. if parameters else 7.50))
+
+
+def test_the_terminal_cap_is_100_km_unless_another_is_asked_for():
+    default = calculate(terminal_km=363.8)
+    assert default.first_mile_km == 100. and calculate(terminal_km=363.8, terminal_cap_km=150).first_mile_km == 150.
+    whole = calculate(terminal_km=363.8, terminal_cap_km=None)
+    assert whole.first_mile_km == 363.8 and not whole.first_mile_fallback_used
+    assert whole.conventional_rail.cost_per_ton_inr - default.conventional_rail.cost_per_ton_inr == pytest.approx(263.8 * 4.20)
+    assert whole.road == default.road
+    # A missing distance is still 50 km, and the DFC leg has its own station distance.
+    assert calculate(terminal_km=None, terminal_cap_km=None).first_mile_km == 50.
+    capped, full = (calculate(terminal_km=363.8, dfc_eligible=True, dfc_station_km=20., terminal_cap_km=cap) for cap in (100., None))
+    assert capped.dfc_rail == full.dfc_rail
+    for bad in (-1., float("nan"), float("inf"), True, "100"):
+        with pytest.raises(core.ParameterValidationError):
+            calculate(terminal_cap_km=bad)

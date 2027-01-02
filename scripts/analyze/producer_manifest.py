@@ -6,6 +6,7 @@ the tests recompute the hashes: an edited output, input or producer file is repo
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.metadata
 import json
 import os
@@ -45,6 +46,7 @@ FIXED_INPUTS = (
 )
 HIGHWAY_SOURCES = ("roads/india_nh_network.parquet", "roads/india_nh_network.geojson")
 RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+TEXT_SUFFIXES = frozenset({".csv", ".geojson", ".py"})  # What .gitattributes stores with LF line endings.
 LIMITATIONS = (
     "Strategic highway estimates, not navigation: multi-candidate snapping (up to 4 nodes/component) without one-way rules or congestion.",
     "Freight costs and tolls are modelled; break-even distances are solved analytically; DFC needs a station within 150 km, whose truck leg is charged, and a port on the Western DFC or its feeders.",
@@ -115,8 +117,27 @@ def _describe(path) -> dict:
     return entry
 
 
+def sha256_as_committed(path) -> str:
+    """SHA-256 of the bytes Git stores for ``path``: text files with LF, whatever line endings this copy has.
+
+    pandas writes CRLF on Windows and Git turns it into LF on commit, so a hash of the raw bytes would match
+    only on the computer that made the run.
+    """
+    path = Path(path)
+    if path.suffix not in TEXT_SUFFIXES:
+        return sha256_file(path)
+    digest, held = hashlib.sha256(), b""
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            block = held + block
+            held = b"\r" if block.endswith(b"\r") else b""  # Its "\n" may start the next block.
+            digest.update(block[:len(block) - len(held)].replace(b"\r\n", b"\n"))
+    digest.update(held)
+    return digest.hexdigest()
+
+
 def hash_files(paths) -> dict[str, str]:
-    return {name: sha256_file(path) for name, path in sorted(paths.items())}
+    return {name: sha256_as_committed(path) for name, path in sorted(paths.items())}
 
 
 def write_manifest(path, *, run_id, inputs, code_hashes, graph, config, elapsed_seconds) -> dict:

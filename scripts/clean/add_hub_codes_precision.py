@@ -11,7 +11,8 @@ Audit items 46 and 52. For the seven transport hub files in data/logistics_hubs/
   non-major ports verified against the UNECE UN/LOCODE directory).
 - `coord_precision`: what the point represents, from evidence only:
     pending     no coordinates
-    station / town / village   the row's notes say the point is that node
+    station / town / village   the row's notes say the point is that node, or that
+                village or town of the Survey of India layer
     site        confirmed against the facility itself in OSM
                 (docs/review/hub_site_check.csv)
     city        the notes say city-level / approximate, or the point is shared
@@ -72,7 +73,7 @@ def precision(row, stem: str, shared: set, sites: set) -> str:
     if (stem, row["name"]) in sites:
         return "site"
     notes = str(row.capacity_notes).lower()
-    if "nominatim" in notes or "openstreetmap" in notes:
+    if any(source in notes for source in ("nominatim", "openstreetmap", "survey of india")):
         for value, pattern in NODE_WORDS:
             if re.search(pattern, notes):
                 return value

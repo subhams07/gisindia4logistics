@@ -156,9 +156,15 @@ def _rpc_error(status: int, req_id, code: int, message: str) -> JSONResponse:
                         content={"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}})
 
 
+def _rpc_answer(answer: dict) -> Response:
+    """ASCII with escapes, like the answers over stdio: an id or address can hold half of a surrogate pair, which UTF-8 cannot."""
+    refused = answer.get("error", {}).get("code") == -32600
+    return Response(json.dumps(answer, allow_nan=False, separators=(",", ":")), status_code=400 if refused else 200, media_type="application/json")
+
+
 @router.post("/mcp", include_in_schema=False)
 async def mcp_post(request: Request):
-    from mcp_server.server import SUPPORTED_PROTOCOL_VERSIONS, _reject_json_constant, handle_rpc_request
+    from mcp_server.server import SUPPORTED_PROTOCOL_VERSIONS, TOOLS_METADATA, _reject_json_constant, handle_rpc_request
 
     config = _config(request)
     if not config.api_keys:
@@ -193,7 +199,7 @@ async def mcp_post(request: Request):
 
     try:
         message = json.loads(body, parse_constant=_reject_json_constant)
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
         return _rpc_error(400, None, -32700, "Parse error")
     if not isinstance(message, dict):
         return _rpc_error(400, None, -32600, "Invalid Request: send one JSON-RPC message per POST")
@@ -205,10 +211,9 @@ async def mcp_post(request: Request):
         return Response(status_code=202)
 
     if message.get("method") == "tools/call":
-        tool = (message.get("params") or {}).get("name") if isinstance(message.get("params"), dict) else None
-        LOGGER.info("MCP HTTP tools/call %s by %s", tool, label)
-    result = await run_in_threadpool(handle_rpc_request, message, transport="http")
-    return JSONResponse(content=result)
+        asked = message["params"].get("name") if isinstance(message.get("params"), dict) else None
+        LOGGER.info("MCP HTTP tools/call %s by %s", next((t["name"] for t in TOOLS_METADATA if t["name"] == asked), "(unknown tool)"), label)
+    return _rpc_answer(await run_in_threadpool(handle_rpc_request, message, transport="http"))
 
 
 @router.api_route("/mcp", methods=["GET", "DELETE", "PUT", "PATCH"], include_in_schema=False)

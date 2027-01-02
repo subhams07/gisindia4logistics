@@ -34,6 +34,9 @@ TOOL_NAMES = {
     "gis_route_toll_plazas",
     "gis_distance_matrix",
     "gis_plot_district_map",
+    "gis_plot_route_map",
+    "gis_plot_catchment_map",
+    "gis_optimize_hub_locations",
     "gis_get_dataset_info",
 }
 
@@ -54,6 +57,18 @@ def test_real_stdio_handshake(tmp_path):
     ]
     from server.models.phase1 import HighwayRoutePlanRequest
     assert schemas["gis_plan_highway_route"] == HighwayRoutePlanRequest.model_json_schema()
+
+
+def test_stdio_is_utf8_on_every_system(tmp_path):
+    """A client sends Hindi as UTF-8; Windows would read it in its own code page."""
+    place = "पुणे"
+    ask = {"jsonrpc": "2.0", "id": 1, "method": "prompts/get", "params": {"name": "district_logistics_brief", "arguments": {"district": place}}}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")} | {"PYTHONUTF8": "0"}
+    broken = b'{"jsonrpc": "2.0", "id": 2, "method": "ping", "params": {"x": "\xff"}}'
+    done = subprocess.run([sys.executable, "-m", "mcp_server.server"], input=json.dumps(ask, ensure_ascii=False).encode("utf-8") + b"\n" + broken + b"\n",
+                          capture_output=True, env=env, cwd=ROOT, timeout=60)
+    first, second = (json.loads(line) for line in done.stdout.decode("ascii").splitlines())
+    assert place in first["result"]["messages"][0]["content"]["text"] and second["id"] == 2
 
 
 def test_handshake_never_initializes_store(tmp_path):
@@ -113,7 +128,7 @@ def test_real_stdio_successful_committed_data_calls(tmp_path):
     assert route["distance_km"] > 0
     assert route["drive_time_hours"] > 0
     assert route["toll_estimate"]["cost_inr"] > 0
-    assert len(shares) == 12
+    assert len(shares) == 22
     assert sum(share["captured_districts_count"] for share in shares) > 0
     assert 99 <= sum(share["market_share_districts_pct"] for share in shares) <= 101
     assert district["district"].lower() == "pune"
@@ -125,7 +140,7 @@ def test_real_stdio_successful_committed_data_calls(tmp_path):
     assert "<html" in Path(plotted["outputs"]["html_map_path"]).read_text(encoding="utf-8").lower()
     assert responses[9]["result"]["isError"] is True
     assert responses[10]["result"] == {}
-    assert "Wrote static map" in stderr
+    assert "map.png" not in stderr and str(tmp_path) not in stderr         # the log says nothing about what was asked
 
 
 @pytest.mark.parametrize("wrapper,service,args", [
@@ -223,7 +238,7 @@ def test_real_stdio_map_both_formats(tmp_path):
     assert png_path.is_relative_to(tmp_path)
     assert "<html" in html_path.read_text(encoding="utf-8").lower()
     assert png_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-    assert "Wrote static map" in stderr
+    assert "map.png" not in stderr and str(tmp_path) not in stderr         # the log says nothing about what was asked
     assert responses[4]["result"] == {}
 
 
@@ -247,7 +262,7 @@ def test_stdio_errors_keep_session_usable(tmp_path):
         -32601, -32601, -32602, -32602,
     ]
     assert responses[9]["result"] == {}
-    assert "MCP tool call failed" in stderr
+    assert "invalid input: gis_plot_villages_map: output_format must be one of" in stderr
 
 
 def test_stdio_rejects_malformed_and_nonstandard_json(tmp_path):
@@ -480,6 +495,7 @@ def committed_store(tmp_path_factory, shared_graph_cache):
     {"origin_district": "Bilaspur", "origin_state": "Himachal Pradesh"},
     {"origin_district_code": 406},
     {"origin_district_code": 30},
+    {"origin_district_code": 463},  # Daman, with an unconfirmed DFC station
 ])
 def test_committed_full_rest_sdk_mcp_freight_parity(
     monkeypatch, committed_store, payload, target_port, overrides, identity,
@@ -511,6 +527,8 @@ def test_committed_full_rest_sdk_mcp_freight_parity(
         "name": "gis_calculate_intermodal_freight_cost", "arguments": args,
     })))
     assert rest.json() == sdk_result == mcp_result
+    if identity.get("origin_district_code") == 463 and target_port is None:
+        assert "New Vapi" in rest.json()["dfc_station_warnings"][0]
 
 
 def test_committed_mcp_quantity_capacity_and_null_fallback(monkeypatch, committed_store):

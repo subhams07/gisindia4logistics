@@ -3,6 +3,8 @@ mcp_server/tools.py
 High-level GIS4Logistics tool implementations callable by MCP servers and AI agents.
 """
 
+from contextlib import contextmanager
+from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 import re
@@ -77,6 +79,17 @@ def _major_port_name(port: str) -> str:
     return resolve_major_port(_get_store(), port)[1]
 
 
+@contextmanager
+def _named_refusals():
+    """Pass on why a calculation refused the input. Only for services whose messages never hold a value that was sent."""
+    from server.models.insight_vocabulary import ToolInputError
+    from server.services.exceptions import InvalidRequestError
+    try:
+        yield
+    except InvalidRequestError as error:
+        raise ToolInputError(str(error)) from None
+
+
 def _commercial_port_name(port: str) -> str:
     """The canonical name of one of the 22 commercial ports, resolved the same way."""
     from server.services.logistics_insights import resolve_commercial_port
@@ -122,17 +135,23 @@ def tool_calculate_intermodal_freight_cost(
     dfc_handling_cost: float | None = None,
     dfc_commercial_speed_kmh: float | None = None,
     dfc_yard_transfer_hours: float | None = None,
+    road_co2_g_per_tkm: float | None = None,
+    rail_co2_g_per_tkm: float | None = None,
+    dfc_co2_g_per_tkm: float | None = None,
 ) -> dict[str, Any]:
     """
-    Simulates and compares end-to-end generalized freight costs across:
+    Simulates and compares end-to-end generalized freight costs and CO2 emissions across:
     1. Road Trucking (Multi-Axle Vehicle on National Highways)
     2. Conventional Indian Railways Freight (Telescopic Tariff)
     3. Dedicated Freight Corridor (DFC Heavy-Haul Rail)
     
     Shipment quantity scales totals, not vehicle capacity. Only
     truck_payload_tons changes capacity used for per-tonne toll allocation.
-    Returns cost per tonne, total shipment outlay, transit hours, optimal mode,
-    financial savings, and break-even distance.
+    Returns cost per tonne, total shipment outlay, CO2 kg/tonne and totals,
+    co2_savings_* vs road (road and rail factors of NITI Aayog & RMI, June 2021;
+    the DFC factor is an assumption of this project; overridable via
+    road_co2_g_per_tkm, rail_co2_g_per_tkm, dfc_co2_g_per_tkm), transit hours,
+    optimal mode, financial savings, and break-even distance.
     """
     arguments = locals()
     overrides = {name: arguments[name] for name in CostParametersOverride.model_fields
@@ -150,7 +169,8 @@ def tool_calculate_intermodal_freight_cost(
         "payload_tons": payload_tons,
         "custom_parameters": custom_params,
     }, strict=True)
-    res = simulate_freight_cost(req=req, store=_get_store())
+    with _named_refusals():
+        res = simulate_freight_cost(req=req, store=_get_store())
     encoded = serialize_tool_result(res)
     return FreightCostSimulationResponse.model_validate(encoded).model_dump(mode="json")
 
@@ -227,22 +247,21 @@ def _cap_route_geometry(result: dict[str, Any]) -> dict[str, Any]:
 
 
 def tool_simulate_port_catchment(alpha: float = 0.85, beta: float = 1.65,
-                                 custom_port_capacities: dict[str, float] | None = None) -> list[dict[str, Any]]:
+                                 custom_port_capacities: dict[str, float] | None = None,
+                                 scope: str = "commercial") -> list[dict[str, Any]]:
     """
-    Simulates national port hinterland market share and captured population across
-    all 12 Major Commercial Ports using the Huff/Reilly gravity model; optional
-    per-port capacity overrides (MT), as on the REST endpoint.
+    Simulates national port hinterland market share and captured population using
+    the Huff/Reilly gravity model. Defaults to scope="commercial" (all 22 commercial
+    ports: 12 IPA major + 10 non-major); set scope="major" for the 12 IPA major ports only.
     """
-    if custom_port_capacities:  # names, aliases or UN/LOCODEs ('Paradip', 'JNPT', 'INIXY')
-        resolved: dict[str, float] = {}
-        for port, capacity in custom_port_capacities.items():
-            name = _major_port_name(port)
-            if name in resolved:
-                raise ValueError("custom_port_capacities names the same port twice")
-            resolved[name] = capacity
-        custom_port_capacities = resolved
-    req = PortGravitySimulationRequest(alpha=alpha, beta=beta, custom_port_capacities=custom_port_capacities)
-    res = simulate_port_gravity(req=req, store=_get_store())
+    req = PortGravitySimulationRequest(
+        alpha=alpha,
+        beta=beta,
+        scope=scope,
+        custom_port_capacities=custom_port_capacities,
+    )
+    with _named_refusals():
+        res = simulate_port_gravity(req=req, store=_get_store())
     return serialize_tool_result(res)
 
 
@@ -262,7 +281,8 @@ def tool_plot_villages_map(
     """
     from scripts.analyze import plot_villages
     from scripts.clean.standardize import DATA_DIR as DEFAULT_PLOT_DATA_DIR
-    from server.services.logistics_insights import PlaceNotFoundError
+    from server.services.districts import close_districts
+    from server.services.exceptions import PlaceNotFoundError
 
     output_dir = settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir)
     plot_villages.village_map_paths(state, district, metric, output_format, output_dir)
@@ -280,7 +300,8 @@ def tool_plot_villages_map(
                                                 output_dir=output_dir, data_dir=data_dir)
     except ValueError as error:
         if "not found in state" in str(error):
-            raise PlaceNotFoundError(f"No district of that name in {state}.") from None
+            close = close_districts(_get_store().districts_df, district, state)
+            raise PlaceNotFoundError(close or f"No district of that name in {state}.") from None
         raise
 
 
@@ -369,14 +390,25 @@ def tool_get_subdistrict_profile(
     total_matches = int(len(filtered))
     sliced = filtered.sort_values(["state", "district", "sub_district"], kind="mergesort").head(int(limit)).copy()
 
-    # Attach official LGD sub-district name & Census 2011 code on matching string codes
+    # Attach the LGD name and Census 2011 code. The number alone does not identify a sub-district: Survey of India
+    # numbers those formed after 2011 itself, and some 770 of its numbers belong to another state's sub-district in LGD.
+    # The state must agree, and the district or the name (districts changed since; spellings differ).
     lgd_path = _tools_data_dir() / "administrative" / "lgd_subdistricts.csv"
     if lgd_path.is_file() and not sliced.empty:
         lgd = _cached_csv_records(
             str(lgd_path), lgd_path.stat().st_mtime_ns, ("sub_district_code", "census2011_code")
         )
-        lgd_map = lgd.set_index("sub_district_code")[["sub_district_name", "census2011_code"]].to_dict("index")
-        extras = [lgd_map.get(str(c).strip() if pd.notna(c) else "") for c in sliced["sub_district_code"]]
+        lgd_map = lgd.set_index("sub_district_code")[
+            ["state", "district_code", "sub_district_name", "census2011_code"]].to_dict("index")
+
+        def same_place(row, entry) -> bool:
+            names = [re.sub(r"\W", "", str(name)).casefold() for name in (row.sub_district, entry["sub_district_name"])]
+            return entry["state"] == row.state and (
+                str(entry["district_code"]) == str(row.district_code).removesuffix(".0")
+                or SequenceMatcher(None, *names).ratio() >= 0.8)
+
+        extras = [lgd_map.get(str(r.sub_district_code).strip()) for r in sliced.itertuples()]
+        extras = [e if e and same_place(r, e) else None for r, e in zip(sliced.itertuples(), extras)]
         sliced["lgd_subdistrict_name"] = [e["sub_district_name"] if e else None for e in extras]
         sliced["census2011_code"] = [e["census2011_code"] if e else None for e in extras]
 
@@ -543,7 +575,7 @@ def tool_get_port_options(district: str, state: str | None = None) -> dict[str, 
 
 def tool_get_facility_catchment(facility: str, max_hours: float, facility_type: str = "port",
                                 limit: int = 50) -> dict[str, Any]:
-    """Districts and population within a drive time of a major port or an MMLP."""
+    """Districts and population within a drive time of a commercial port or an MMLP."""
     return serialize_result(_insights().facility_catchment(_get_store(), facility, max_hours, facility_type, limit))
 
 
@@ -581,3 +613,88 @@ def tool_plot_district_map(metric: str, state: str | None = None, output_dir=Non
 def tool_get_dataset_info(query: str | None = None, category: str | None = None, limit: int = 20) -> dict[str, Any]:
     """Catalogue entries (source, licence, vintage, quality) for the datasets behind the answers."""
     return serialize_result(_insights().dataset_info(_get_store(), query, category, limit))
+
+
+def tool_optimize_hub_locations(
+    num_hubs: int = 3,
+    candidate_pools: list[str] | None = None,
+    custom_candidates: list[dict[str, Any]] | None = None,
+    objective: str = "p_median",
+    target_hours: float = 12.0,
+    weight_by: str = "pop_2026_projected",
+    demand_states: list[str] | None = None,
+    candidate_states: list[str] | None = None,
+    fixed_hubs: list[str] | None = None,
+) -> dict[str, Any]:
+    """Select well-placed logistics hub locations across India's NH network (compact payload)."""
+    from server.services.hub_optimizer import optimize_hub_locations
+    with _named_refusals():
+        result = optimize_hub_locations(
+            _get_store(),
+            num_hubs=num_hubs,
+            candidate_pools=candidate_pools,
+            custom_candidates=custom_candidates,
+            objective=objective,
+            target_hours=target_hours,
+            weight_by=weight_by,
+            demand_states=demand_states,
+            candidate_states=candidate_states,
+            fixed_hubs=fixed_hubs,
+            include_assignments=False,
+        )
+    return serialize_result(result)
+
+
+def tool_plot_route_map(
+    origin: dict[str, Any],
+    destination: dict[str, Any],
+    include_tolls: bool = True,
+    include_dfc: bool = True,
+    output_dir=None,
+) -> dict[str, Any]:
+    """Render a static PNG highway route map with optional toll plazas and DFC overlays."""
+    from server.services.logistics_maps import route_map
+
+    res = route_map(
+        _get_store(),
+        _canonical_location(origin),
+        _canonical_location(destination),
+        include_tolls=include_tolls,
+        include_dfc=include_dfc,
+        output_dir=settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir),
+    )
+    out_path = res.pop("output_path")
+    res["outputs"] = {"png_map_path": out_path}
+    return serialize_result(res)
+
+
+def tool_plot_catchment_map(
+    mode: str = "isochrone",
+    hub_name: str | None = None,
+    hub_kind: str = "auto",
+    scope: str = "commercial",
+    alpha: float = 0.85,
+    beta: float = 1.65,
+    custom_port_capacities: dict[str, float] | None = None,
+    state: str | None = None,
+    output_dir=None,
+) -> dict[str, Any]:
+    """Render a static PNG drive-time isochrone or Huff port hinterland catchment map."""
+    from server.services.logistics_maps import catchment_map
+
+    with _named_refusals():
+        res = catchment_map(
+            _get_store(),
+            mode,
+            hub_name=hub_name,
+            hub_kind=hub_kind,
+            scope=scope,
+            alpha=alpha,
+            beta=beta,
+            custom_port_capacities=custom_port_capacities,
+            state=state,
+            output_dir=settings.OUTPUT_PATH / "maps" if output_dir is None else Path(output_dir),
+        )
+    out_path = res.pop("output_path")
+    res["outputs"] = {"png_map_path": out_path}
+    return serialize_result(res)

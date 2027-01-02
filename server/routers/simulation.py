@@ -8,9 +8,9 @@ from server.dependencies import DataStore, get_data_store
 from server.models.phase1 import LocationReference
 from server.models.schemas import (
     CostParametersOverride, FreightCostSimulationRequest, FreightCostSimulationResponse,
-    PortGravitySimulationRequest, PortMarketShareItem,
+    HubOptimizationRequest, PortGravitySimulationRequest, PortMarketShareItem,
 )
-from server.services import freight
+from server.services import freight, hub_optimizer
 
 router = APIRouter(prefix="/simulate", tags=["Freight Simulation & Optimization"])
 
@@ -46,3 +46,9 @@ def simulate_od_freight_cost(req: ODFreightCostRequest, store: DataStore = Depen
 def simulate_port_gravity(req: PortGravitySimulationRequest, store: DataStore = Depends(get_data_store)):
     """Simulate national port market contestability and captured hinterland population under custom parameters."""
     return freight.simulate_port_gravity(req, store)
+
+
+@router.post("/hub-locations")
+def optimize_hub_locations(req: HubOptimizationRequest, store: DataStore = Depends(get_data_store)):
+    """Select well-placed warehouse/DC sites over India's National Highway graph (greedy + Teitz-Bart: a good set, not a proven best one)."""
+    return hub_optimizer.optimize_hub_locations(store, **req.model_dump(mode="python"))

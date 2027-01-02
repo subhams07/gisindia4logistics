@@ -44,6 +44,19 @@ def test_settings_read_the_prefixed_environment(monkeypatch):
     assert not hasattr(s, "DEBUG")
 
 
+def test_the_env_file_sets_every_setting(tmp_path):
+    """server.config reads the settings once, when it is imported: the file has to be read before that."""
+    import os
+    import subprocess
+    (tmp_path / "own.env").write_text("GIS4LOGISTICS_PLANNING_API=off\nGIS4LOGISTICS_PORT=9555\nGIS4LOGISTICS_HOST=127.0.0.9\n", encoding="utf-8")
+    code = ("import sys, uvicorn\nfrom gisindia4logistics import cli\n"
+            "def started(app, **kw):\n    from server.config import settings\n    print('found', kw['host'], kw['port'], settings.PLANNING_API)\n"
+            "uvicorn.run = started\nsys.argv = ['gisindia4logistics', 'serve', '--env-file', sys.argv[1]]\ncli.main()")
+    env = {k: v for k, v in os.environ.items() if k not in ("GIS4LOGISTICS_PLANNING_API", "GIS4LOGISTICS_HOST")} | {"GIS4LOGISTICS_PORT": "9000"}
+    out = subprocess.run([sys.executable, "-c", code, str(tmp_path / "own.env")], capture_output=True, text=True, check=True, env=env).stdout
+    assert "found 127.0.0.9 9000 off" in out                # what the environment says already wins
+
+
 def test_importing_the_server_package_does_not_load_the_app():
     import importlib
     import subprocess

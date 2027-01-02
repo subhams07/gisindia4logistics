@@ -90,6 +90,8 @@ def upgrade_all() -> None:
     ports = pd.read_csv(ports_path)
     upgraded_ports = 0
     for idx, row in ports.iterrows():
+        if row.get("coord_precision") == "site":
+            continue
         spec = VERIFIED_PORT_UPGRADES.get(row["name"])
         if spec is None:
             continue
@@ -100,13 +102,14 @@ def upgrade_all() -> None:
         ports.at[idx, "longitude"] = round(new_lon, 5)
         ports.at[idx, "coord_precision"] = "site"
         upgraded_ports += 1
-        # Update existing review row for this port
-        mask = (review["file"] == "ports.csv") & (review["name"] == row["name"])
-        if mask.any():
-            review.loc[mask, "result"] = "site"
-            review.loc[mask, "distance_km"] = round(moved_km, 2)
-            review.loc[mask, "osm_match"] = f"{osm_desc} ({osm_ref}; relocated from town/approx coord)"
-            review.loc[mask, "method"] = "2026-12-27 OSM India PBF verified port feature"
+        new_reviews.append({
+            "file": "ports.csv", "name": row["name"], "hub_code": row["hub_code"], "result": "site",
+            "checked_latitude": ports.at[idx, "latitude"], "checked_longitude": ports.at[idx, "longitude"],
+            "distance_km": round(moved_km, 2),
+            "osm_category": osm_ref.split("/")[0], "osm_type": osm_ref.split("/")[1],
+            "osm_match": f"{osm_desc} ({osm_ref})",
+            "method": "2026-12-27 OSM India PBF verified port feature",
+        })
     ports.to_csv(ports_path, index=False)
     print(f"ports.csv: upgraded {upgraded_ports} ports -> {ports['coord_precision'].value_counts().to_dict()}")
 
@@ -149,7 +152,7 @@ def upgrade_all() -> None:
             nearby = pool[nearby_mask].copy()
             nearby["dist_km"] = dists_m[nearby_mask] / 1000.0
             # Require at least one distinctive locality token to appear in the OSM name
-            tok_hit = nearby["name_low"].map(lambda s: any(t in s for t in tokens))
+            tok_hit = nearby["name_low"].map(lambda s: not tokens.isdisjoint(re.findall(r"[a-z]+", s)))
             matched = nearby[tok_hit].sort_values("dist_km")
             if matched.empty:
                 continue
@@ -164,6 +167,9 @@ def upgrade_all() -> None:
             new_reviews.append({
                 "file": fname,
                 "name": row["name"],
+                "hub_code": row["hub_code"],
+                "checked_latitude": df.at[idx, "latitude"],
+                "checked_longitude": df.at[idx, "longitude"],
                 "result": "site",
                 "distance_km": round(float(best["dist_km"]), 2),
                 "osm_category": best["osm_type"],

@@ -8,10 +8,11 @@ from typing import Any
 import pandas as pd
 from pydantic import ValidationError
 
+from scripts.clean.name_words import similar
 from scripts.clean.standardize import clean_state_name
 from server.models.schemas import DistrictScorecard, DistrictSummary, VillageItem
 from server.services.exceptions import (
-    AmbiguousError, DataUnavailableError, InvalidRequestError, NotFoundError,
+    AmbiguousError, DataUnavailableError, InvalidRequestError, NotFoundError, UnknownDistrictError,
 )
 
 ISLAND_STATES = frozenset({"Andaman and Nicobar Islands", "Lakshadweep"})
@@ -73,18 +74,36 @@ def _same(series: pd.Series, name: str) -> pd.Series:
     return series.astype("string").str.lower() == name.lower()
 
 
+def district_candidates(rows: pd.DataFrame) -> list[dict]:
+    """Districts to choose from, for an AmbiguousError."""
+    candidates = rows.reindex(columns=["state", "district", "district_code"]).astype(object)
+    records = candidates.where(pd.notna(candidates), None).to_dict(orient="records")
+    # CSV blanks promote codes to floats. Normalize records, not a Series,
+    # so pandas cannot promote the restored Python ints back to floats.
+    for record in records:
+        code = record["district_code"]
+        if isinstance(code, float) and math.isfinite(code) and code > 0 and code.is_integer():
+            record["district_code"] = int(code)
+    return records
+
+
+def close_districts(rows: pd.DataFrame, name: Any, state: str | None = None) -> str | None:
+    """What to say about a name no district has, when some share a word with it: two districts have a part of Kanpur."""
+    if state is not None:
+        rows = rows[rows.state.map(clean_state_name) == clean_state_name(state)]
+    close = similar(name, rows.district, labels=[f"{district} ({of})" for district, of in zip(rows.district, rows.state)])
+    return f"No district has exactly this name. Close to it: {', '.join(close)}." if close else None
+
+
+def unknown_district(rows: pd.DataFrame, name: Any, state: str | None, otherwise: str) -> NotFoundError:
+    close = close_districts(rows, name, state)
+    return UnknownDistrictError(close) if close else NotFoundError(otherwise)
+
+
 def _unique_district_row(rows: pd.DataFrame):
     if len(rows) > 1:
-        candidates = rows[["state", "district", "district_code"]].astype(object)
-        records = candidates.where(pd.notna(candidates), None).to_dict(orient="records")
-        # CSV blanks promote codes to floats. Normalize records, not a Series,
-        # so pandas cannot promote the restored Python ints back to floats.
-        for record in records:
-            code = record["district_code"]
-            if isinstance(code, float) and math.isfinite(code) and code > 0 and code.is_integer():
-                record["district_code"] = int(code)
         raise AmbiguousError("Ambiguous district data; specify state or correct duplicate records",
-                             candidates=records)
+                             candidates=district_candidates(rows))
     return rows.iloc[0] if not rows.empty else None
 
 
@@ -152,26 +171,24 @@ def get_district_scorecard(code_or_name: str, store, state: str | None = None) -
     if code_or_name.isdigit():  # explicit codes never fall back to names when missing
         named = pd.to_numeric(df.district_code, errors="coerce") == _district_code(code_or_name)
     else:
+        from server.services.logistics_insights import canonical_district, district_anywhere
         named = _same(df.district, lookup_name)
-        if not named.fillna(False).any():
-            from server.services.logistics_insights import canonical_district
-            canon_name, canon_state = canonical_district(store, lookup_name, lookup_state)
-            if str(canon_name).lower() != lookup_name.lower():
-                lookup_name = str(canon_name)
-                if lookup_state is None and canon_state is not None:
-                    lookup_state = canonical_state(canon_state)
-                named = _same(df.district, lookup_name)
-            elif lookup_state is not None:
-                any_name, _ = canonical_district(store, lookup_name, None)
-                if str(any_name).lower() != lookup_name.lower():
-                    named = _same(df.district, str(any_name))
+        canon_name, canon_state = canonical_district(store, lookup_name, lookup_state)
+        if str(canon_name).lower() != lookup_name.lower():
+            lookup_name = str(canon_name)
+            if lookup_state is None and canon_state is not None:
+                lookup_state = canonical_state(canon_state)
+            named = _same(df.district, lookup_name)
+        elif not named.fillna(False).any():
+            if lookup_state is not None:
+                named = _same(df.district, district_anywhere(store, lookup_name))
     named = named.fillna(False).astype(bool)
     wanted = named if lookup_state is None else named & (df.state.map(clean_state_name) == lookup_state)
     match = _unique_district_row(df[wanted])
     if match is None:
         if named.any():
             raise InvalidRequestError("Conflicting district and state identifiers")
-        raise NotFoundError(f"District '{code_or_name}' not found")
+        raise unknown_district(df, code_or_name, state, f"District '{code_or_name}' not found")
 
     d_name = match["district"] if pd.notna(match["district"]) else None
     st_name = clean_state_name(match["state"]) or match["state"]
@@ -233,7 +250,11 @@ def query_villages(store, state: str, district: str | None = None, limit: int = 
     # State-specific access tables historically omit this required API field.
     df["state"] = state
     if district:
-        df = df[_same(df.district, district)]
+        from server.services.logistics_insights import canonical_district
+        name, known = str(canonical_district(store, district, state)[0]), store.districts_df
+        df = df[_same(df.district, name)]
+        if df.empty and known is not None and not _same(known[known.state.map(clean_state_name) == state].district, name).any():
+            raise unknown_district(known, district, state, f"No district of {state} has this name")
     page = df.iloc[offset:offset + limit]
     page = page.astype(object).where(pd.notna(page), None)
     return [validated_stored_record(VillageItem, row) for row in page.to_dict(orient="records")]
@@ -275,8 +296,13 @@ def district_villages(state: str, district: str, metric: str | None = None, *, s
     validate_village_map_paths(data_dir, state)
     try:
         return state, plot_villages.load_district_villages_gdf(state=state, district=district, data_dir=data_dir)
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError:
         raise NotFoundError("Village geometry or district not found") from None
+    except ValueError:
+        known = getattr(store, "districts_df", None)
+        if known is None or _same(known.district, district).any():
+            raise NotFoundError("Village geometry or district not found") from None
+        raise unknown_district(known, district, state, "Village geometry or district not found") from None
 
 
 def village_map_html(state: str, district: str, metric: str, *, store=None) -> str:

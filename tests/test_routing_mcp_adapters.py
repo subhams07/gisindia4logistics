@@ -257,7 +257,11 @@ server.run_stdio_server()
     assert [failure(response)["status"] for response in responses[3::2]] == expected
     assert all(response["result"] == {} for response in responses[4::2])
     assert failure(responses[3])["candidates"] == [{"name": "Pune", "district_code": 521}]
-    assert "C:/private" in stderr  # diagnostics are allowed only off protocol
+    # The log names the tool and the type of error. The text of an error can hold names and coordinates.
+    assert "C:/private" not in stderr
+    for kind in ("AmbiguousLocationError", "InvalidLocationError", "LocationNotFoundError", "DataIntegrityError",
+                 "RouteNotAvailableError", "ValueError"):
+        assert f"MCP tool call failed: {RICH} ({kind})" in stderr
 
 
 @pytest.mark.parametrize("shape", [None, [], "bad", 1, True])

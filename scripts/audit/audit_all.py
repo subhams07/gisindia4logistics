@@ -33,6 +33,8 @@ if str(pathlib.Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from standardize import DATA_DIR, REPO_ROOT, clean_state_name  # noqa: E402
 from scripts.analyze.village_access_io import read_village_access  # noqa: E402
+from scripts.audit.hub_places import LIMIT_KM, compare, corridor_problems  # noqa: E402
+from scripts.clean.terminal_register import correction_problems  # noqa: E402
 from scripts.fetch.build_industrial_estates import DEFENCE_PATTERN, estate_name_problem  # noqa: E402
 from village_files import CODE_COLUMNS as VILLAGE_CODE_COLUMNS  # noqa: E402
 from village_files import MISSING_MARKERS as VILLAGE_MISSING_MARKERS  # noqa: E402
@@ -474,6 +476,49 @@ def audit_access_districts(source_root, artifact_root, roll):
               bad == 0, f"{bad} of {len(sub)} rows")
 
 
+def _terminal_register_problems(source_root) -> list[str]:
+    """What is wrong with the terminal register and its dated statements (scripts/fetch/build_terminal_register.py)."""
+    files = [source_root / "rail" / name for name in ("terminal_facilities.csv", "terminal_evidence.csv", "freight_terminals.csv", "railway_stations.csv")]
+    if missing := [path.name for path in files if not path.is_file()]:
+        return [f"missing: {', '.join(missing)}"]
+    f, e, roster, stations = (pd.read_csv(path, dtype=str, keep_default_na=False) for path in files)
+    layer = pd.read_parquet(source_root / "administrative" / "india_districts_lgd.parquet", columns=["state", "district", "district_code"])
+    districts = {(s, d, "" if pd.isna(c) else str(int(c))) for s, d, c in zip(layer["state"], layer["district"], layer["district_code"])}
+    day = lambda s: s.str.fullmatch(r"\d{4}-\d\d-\d\d") & pd.to_datetime(s, format="%Y-%m-%d", errors="coerce").notna()  # noqa: E731
+    address = lambda s: s.str.fullmatch(r"https?://\S+")  # noqa: E731
+    place = [(s, d, c) in districts or (not d and not c and s in set(layer["state"])) for s, d, c in zip(f["state"], f["district"], f["district_code"])]
+    listed = f[f["roster_name"] != ""].merge(roster, left_on="roster_name", right_on="name", suffixes=("", "_roster"))
+    same_point = (listed[["state", "latitude", "longitude", "coord_precision"]].to_numpy()
+                  == listed[[f"{c}_roster" for c in ("state", "latitude", "longitude", "coord_precision")]].to_numpy()).all()
+    blank = (f["latitude"] == "") & (f["longitude"] == "")
+    pending = f["note"].str.contains("coordinate pending") & (f["coord_precision"] == "pending")
+    status, service = e["kind"] == "status", e["kind"] == "service"
+    rows = [
+        ("not a unique GCT-NNNN code", f, ~f["facility_id"].str.fullmatch(r"GCT-\d{4}") | f["facility_id"].duplicated(keep=False)),
+        ("two terminals of one name in a state", f, f.duplicated(["name", "state"], keep=False)),
+        ("district not in the boundary layer of its state", f, ~pd.Series(place, index=f.index)),
+        ("station code not in the station register", f, (f["station_code"] != "") & ~f["station_code"].isin(stations["station_code"])),
+        ("no coordinate and not marked coordinate pending, or marked and has one", f, blank != pending),
+        ("a defence, space or nuclear site", f, f["name"].str.contains(DEFENCE_PATTERN)),
+        ("no address of a document", f, ~address(f["source_url"])),
+        ("belongs to no terminal", e, ~e["facility_id"].isin(f["facility_id"])),
+        ("status is none of proposed, approved, commissioned, closed, unknown", e,
+         ~(status | service) | (status & ~e["status"].isin(["proposed", "approved", "commissioned", "closed", "unknown"]))),
+        ("a service row without a cargo or yes/no", e, service & ((e["cargo"] == "") | ~e["handled"].isin(["yes", "no"]) | (e["status"] != ""))),
+        ("unknown word for direction or access of a service", e,
+         ~e["direction"].isin(["", "loading", "unloading", "both"]) | ~e["access"].isin(["", "public", "restricted"])),
+        ("a date that is not YYYY-MM-DD, or a document dated after it was read", e,
+         ~day(e["observed_on"]) | ~day(e["checked"]) | (e["observed_on"] > e["checked"])
+         | ((e["effective_date"] != "") & ~day(e["effective_date"])) | ((e["valid_until"] != "") & ~day(e["valid_until"]))),
+        ("no address of a document or no words from it", e, ~address(e["document_url"]) | (e["evidence"] == "")),
+    ]
+    out = [f"{problem}: {', '.join(table.loc[bad, 'facility_id'].unique()[:5])}" for problem, table, bad in rows if bad.any()]
+    out += [f"{problem}: {where}" for problem, where in correction_problems(e.to_dict("records"))[:5]]
+    if sorted(listed["roster_name"]) != sorted(roster["name"]) or not same_point:
+        out.append("the terminals of freight_terminals.csv are not all there, once, with the same coordinate")
+    return out
+
+
 def audit_rail(source_root=DATA_DIR):
     print("\n== rail ==")
     st = pd.read_csv(source_root / "rail" / "railway_stations.csv")
@@ -529,6 +574,8 @@ def audit_rail(source_root=DATA_DIR):
         wrong = joined[joined.state.map(key) != joined.polygon_state.map(key)]
         check("freight_terminals", "each coordinate lies in its own state", "FAIL", wrong.empty,
               "; ".join(f"{r.name}: {r.state} vs {r.polygon_state}" for r in wrong.itertuples()))
+    problems = _terminal_register_problems(source_root)
+    check("terminal_register", "facilities and dated statements follow the rules of the register", "FAIL", not problems, "; ".join(problems[:5]))
 
     # DFC Network & Stations
     dfc_p = source_root / "rail" / "dfc_network.geojson"
@@ -549,8 +596,17 @@ def audit_rail(source_root=DATA_DIR):
     if dfc_st_p.exists():
         df_dfc_st = pd.read_csv(dfc_st_p)
         check("dfc_stations", ">= 40 stations", "FAIL", len(df_dfc_st) >= 40, f"{len(df_dfc_st)}")
-        check("dfc_stations", "coords in bbox", "FAIL",
-              bool(df_dfc_st.longitude.between(68, 97.5).all() and df_dfc_st.latitude.between(6, 37.5).all()))
+        pending = df_dfc_st.coord_precision.eq("pending")
+        missing = df_dfc_st[["latitude", "longitude"]].isna()
+        check("dfc_stations", "coordinates or a reason for both being pending", "FAIL",
+              bool((pending == missing.all(axis=1)).all() and (pending == missing.any(axis=1)).all()
+                   and (pending == df_dfc_st.note.str.contains("coordinate pending", na=False)).all()
+                   and df_dfc_st.coord_precision.isin(["pending", "site", "unverified"]).all()
+                   and df_dfc_st.loc[df_dfc_st.coord_precision == "site", "source_url"].notna().all()),
+              f"{len(df_dfc_st) - pending.sum()} located, {pending.sum()} pending")
+        bad = corridor_problems(df_dfc_st, source_root)
+        check("dfc_stations", "each point in its own state and district, near its named place", "FAIL",
+              not bad, "; ".join(bad[:5]))
 
 
 def _hubs_outside_own_state(points: pd.DataFrame, source_root, tolerance_m=5000.0):
@@ -628,6 +684,14 @@ def audit_hubs(source_root=DATA_DIR):
             wiki = df.source_url.astype("string").str.contains("wikipedia.org", case=False).fillna(False)
             check("hubs", f"{f}: no Wikipedia source_url (official sources only)", "FAIL",
                   not wiki.any(), f"{int(wiki.sum())} Wikipedia URLs")
+
+    named = [pd.read_csv(source_root / "logistics_hubs" / f) for f in expected]
+    gct = pd.read_csv(source_root / "rail" / "freight_terminals.csv")
+    far, unmatched = compare(pd.concat([*named, gct.assign(hub_code=gct["name"])], ignore_index=True), source_root)
+    check("hubs", f"points match the site review or lie within {LIMIT_KM:g} km of the place they name, where that is known", "FAIL",
+          not far, "; ".join(far[:5]))
+    check("hubs", "every other point has a place of its name to compare it with", "WARN", not unmatched,
+          f"{len(unmatched)} checked for their state only: " + "; ".join(unmatched))
 
     sources = pd.read_csv(REPO_ROOT / "docs" / "review" / "hub_source_check.csv")
     tables = pd.concat([pd.read_csv(source_root / "logistics_hubs" / f).assign(file=f) for f in sorted(set(sources["file"]))])
@@ -772,6 +836,23 @@ def audit_roads(source_root=DATA_DIR, *, fast=False):
               bool(tp.longitude.between(68, 97.5).all() and tp.latitude.between(6, 37.5).all()))
 
 
+def residents_placed_differently(source_root, estimates: pd.DataFrame) -> dict[str, float]:
+    """For each state with residents per village: the share of them that the access table puts in another district than
+    `estimates` does.
+
+    The two place the villages on a border by different rules (one point against most of the land), which makes up to
+    1.2% of a state. More means that villages were lost: a state's total hides it, because its districts are scaled to it.
+    """
+    shares = {}
+    for state, rows in estimates[estimates.method == "village_census"].groupby("state"):
+        residents = pd.read_parquet(village_file(state, source_root), columns=["population_2011"]).population_2011.fillna(0)
+        table = source_root / "analysis" / f"{state.lower().replace(' ', '_')}_village_access.csv"
+        here = residents.groupby(read_village_access(table, usecols=["district"]).district.to_numpy()).sum()
+        published = rows.set_index("district").pop_2011
+        shares[state] = float(published.sub(here, fill_value=0).abs().sum() / 2 / published.sum())
+    return shares
+
+
 def audit_demographics(source_root=DATA_DIR):
     print("\n== demographics ==")
     c = pd.read_csv(source_root / "demographic" / "census2011_district_key_indicators.csv")
@@ -789,12 +870,33 @@ def audit_demographics(source_root=DATA_DIR):
     if est_p.exists():
         est = pd.read_csv(est_p)
         check("population_estimates", "780 current districts", "FAIL", len(est) == 780, f"{len(est)}")
-        diff = abs(est.pop_2011.sum() - 1_210_854_977)
-        check("population_estimates", "total population conserved (<0.01% delta)", "FAIL",
-              diff / 1_210_854_977 < 0.0001, f"{est.pop_2011.sum():,} (delta {diff})")
-        valid_methods = set(est.method.unique()) <= {"census2011", "village_census", "blended", "area_share"}
+        check("population_estimates", "total equals the Census", "FAIL",
+              est.pop_2011.sum() == 1_210_854_977, f"{est.pop_2011.sum():,}")
+        # States that were one state in 2011, or two then and one now, share a total.
+        joined = {"Telangana": "Andhra Pradesh", "Ladakh": "Jammu and Kashmir",
+                  "Dadra and Nagar Haveli": "Dadra and Nagar Haveli and Daman and Diu",
+                  "Daman and Diu": "Dadra and Nagar Haveli and Daman and Diu"}
+        counted = c.Population.groupby(c.state.replace(joined)).sum()
+        published = est.pop_2011.groupby(est.state.replace(joined)).sum()
+        differs = sorted(set(counted.index) ^ set(published.index)) or [
+            state for state in counted.index if counted[state] != published[state]]
+        check("population_estimates", "every state's districts add up to its Census total", "FAIL",
+              not differs, f"{len(counted)} states and groups compared" if not differs else f"different: {differs[:5]}")
+        figures = set(zip(c.state.replace(joined), c.Population))
+        taken = est[est.method == "census2011"]
+        no_source = taken[[pair not in figures for pair in zip(taken.state.replace(joined), taken.pop_2011)]]
+        check("population_estimates", "census2011 districts carry a figure of the Census", "FAIL",
+              no_source.empty, f"{len(taken)} districts" if no_source.empty else f"{no_source.district.tolist()[:5]}")
+        valid_methods = set(est.method.unique()) <= {"census2011", "village_census", "subdistrict_census", "land_share"}
         check("population_estimates", "valid allocation methods", "FAIL", valid_methods,
               str(est.method.value_counts().to_dict()))
+        moved = residents_placed_differently(source_root, est)
+        check("population_estimates", "residents of villages are in the district of their village (up to 2% of a state on borders)", "FAIL",
+              len(moved) == 9 and max(moved.values()) <= 0.02, ", ".join(f"{state} {share:.2%}" for state, share in moved.items()))
+        nobody = set(zip(est.state[est.pop_2011 <= 0], est.district[est.pop_2011 <= 0]))
+        check("population_estimates", "only Nazul, Mirpur and Muzaffarabad have no counted residents", "FAIL",
+              nobody == {("Delhi", "NAZUL"), ("Jammu and Kashmir", "MIRPUR"), ("Jammu and Kashmir", "MUZAFFARABAD")},
+              str(sorted(nobody)))
         proj_p = source_root / "demographic" / "state_population_projections.csv"
         if proj_p.exists() and "pop_2026_projected" in est.columns:
             proj = pd.read_csv(proj_p)
@@ -961,6 +1063,8 @@ def collect_counts(source_root=DATA_DIR) -> dict:
     for key, f in [("rail:stations", "rail/railway_stations.csv"),
                    ("rail:categories", "rail/station_categories.csv"),
                    ("rail:freight", "rail/freight_terminals.csv"),
+                   ("rail:terminal_facilities", "rail/terminal_facilities.csv"),
+                   ("rail:terminal_evidence", "rail/terminal_evidence.csv"),
                    ("census:districts", "demographic/census2011_district_key_indicators.csv"),
                    ("demographic:estimates", "demographic/district_population_estimates.csv"),
                    ("demographic:subdistricts", "demographic/census2011_subdistrict_key_indicators.csv"),
