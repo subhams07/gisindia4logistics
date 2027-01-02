@@ -1,11 +1,11 @@
 state,district,facility,facility_name,straight_km,road_km,osm_road_km,reason
-Assam,MARIGAON,icp,Darranga ICP,34.0,155.3,144.9,"real: the full road network (motorway to tertiary) gives 145 km against 155 km modelled; terrain, water or a border"
+Arunachal Pradesh,TAWANG,icp,Darranga ICP,106.7,418.8,429.5,"real: the full road network (motorway to tertiary) gives 430 km against 419 km modelled; terrain, water or a border"
 Gujarat,BHAVNAGAR,mmlp,MMLP Surat,107.0,365.9,359.5,"real: the full road network (motorway to tertiary) gives 360 km against 366 km modelled; terrain, water or a border"
 Gujarat,JAMNAGAR,port,Deendayal Port (Kandla),85.1,256.5,243.7,"real: the full road network (motorway to tertiary) gives 244 km against 256 km modelled; terrain, water or a border"
 Jammu and Kashmir,PUNCH,air_cargo,Sheikh ul-Alam International Airport (SXR),73.5,252.1,183.3,network: the full road network gives 183 km against 252 km modelled; the shorter route runs on state or district roads outside the strategic graph
 Jammu and Kashmir,RIASI,expressway,NE 44,43.4,174.8,182.9,"real: the full road network (motorway to tertiary) gives 183 km against 175 km modelled; terrain, water or a border"
 Ladakh,KARGIL,freight_terminal,Samba,188.2,640.1,578.1,"real: the full road network (motorway to tertiary) gives 578 km against 640 km modelled; terrain, water or a border"
-Ladakh,KARGIL,icp,Kartarpur Sahib ICP,243.2,782.9,674.1,"real: the full road network (motorway to tertiary) gives 674 km against 783 km modelled; terrain, water or a border"
+Ladakh,KARGIL,icp,Kartarpur Sahib ICP,236.0,779.0,680.0,"real: the full road network (motorway to tertiary) gives 680 km against 779 km modelled; terrain, water or a border"
 Ladakh,KARGIL,mmlp,MMLP Jammu,190.6,607.5,571.5,"real: the full road network (motorway to tertiary) gives 572 km against 608 km modelled; terrain, water or a border"
 Ladakh,KARGIL,toll_plaza,Kachkoot,130.7,396.9,374.2,"real: the full road network (motorway to tertiary) gives 374 km against 397 km modelled; terrain, water or a border"
 Mizoram,AIZAWL,port,Kolkata Port (Syama Prasad Mookerjee Port) incl. Haldia Dock Complex,489.9,1481.1,1433.4,"real: the full road network (motorway to tertiary) gives 1,433 km against 1,481 km modelled; terrain, water or a border"

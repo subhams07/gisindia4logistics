@@ -86,6 +86,10 @@ def test_committed_register_has_every_major_station_and_old_codes_still_work():
     assert {"BSB", "MDU", "CBE", "MYS", "KPD", "MMR", "BDTS", "SV", "BZU", "MCI"} <= set(register.station_code)
     assert register.set_index("station_code").state["BBK"] == "Uttar Pradesh"
     roster = pd.read_csv(ROOT / "data/rail/station_categories.csv")
+    # Indian Railways station_name.pdf, row 2602. The old baseline called PMPR "Pampore".
+    pmpr = register.set_index("station_code").loc["PMPR"]
+    assert pmpr.station_name.upper() == roster.set_index("station_code").at["PMPR", "station_name"] == "PREMPUR"
+    assert pmpr.state == "Uttar Pradesh" and pmpr.division == "PRYJ"
     major = set(roster.station_code[roster.category.isin(["NSG1", "NSG2", "NSG3", "NSG4"])])
     assert major <= set(register.station_code) | set(register.former_station_code.dropna())
 

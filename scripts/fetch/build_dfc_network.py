@@ -38,15 +38,16 @@ SIMPLIFY_TOL_DEG = 0.0005
 
 GEOD = pyproj.Geod(ellps="WGS84")
 
-# Key DFC Junction Stations & Crossing Yards with official coordinates & chainage
+# Sample used for modelling access. Codes are legacy keys, chainages are nominal.
+# The evidence below distinguishes mapped locations from approximate points.
 DFC_STATIONS_DATA = [
     # WDFC (Dadri - JNPT)
-    {"station_name": "New Dadri", "station_code": "NDAD", "corridor": "WDFC", "state": "Uttar Pradesh", "district": "Gautam Buddha Nagar", "latitude": 28.5510, "longitude": 77.5680, "station_type": "Junction / Terminus", "feeder_connection": "EDFC Interchange / ICD Dadri", "chainage_km": 0.0},
+    {"station_name": "New Dadri", "station_code": "NDAD", "corridor": "WDFC", "state": "Uttar Pradesh", "district": "Gautam Buddha Nagar", "latitude": 28.50941, "longitude": 77.52261, "station_type": "Junction / Terminus", "feeder_connection": "EDFC Interchange / ICD Dadri", "chainage_km": 0.0},
     {"station_name": "New Prithla", "station_code": "NPRT", "corridor": "WDFC", "state": "Haryana", "district": "Palwal", "latitude": 28.2560, "longitude": 77.2940, "station_type": "Junction", "feeder_connection": "Palwal Junction / IR Delhi-Agra", "chainage_km": 46.0},
     {"station_name": "New Taoru", "station_code": "NTAU", "corridor": "WDFC", "state": "Haryana", "district": "Nuh", "latitude": 28.2850, "longitude": 76.9530, "station_type": "Crossing", "feeder_connection": "Gurugram Logistics Zone", "chainage_km": 82.0},
-    {"station_name": "New Rewari", "station_code": "NREW", "corridor": "WDFC", "state": "Haryana", "district": "Rewari", "latitude": 28.2120, "longitude": 76.6210, "station_type": "Junction", "feeder_connection": "IR Rewari Junction / Concor Bawal", "chainage_km": 127.0},
-    {"station_name": "New Ateli", "station_code": "NATL", "corridor": "WDFC", "state": "Haryana", "district": "Mahendragarh", "latitude": 28.0280, "longitude": 76.2650, "station_type": "Crossing", "feeder_connection": "Mahendragarh Feeder", "chainage_km": 165.0},
-    {"station_name": "New Dabla", "station_code": "NDBL", "corridor": "WDFC", "state": "Rajasthan", "district": "Sikar", "latitude": 27.8930, "longitude": 75.9810, "station_type": "Crossing", "feeder_connection": "Sikar Feeder", "chainage_km": 204.0},
+    {"station_name": "New Rewari", "station_code": "NREW", "corridor": "WDFC", "state": "Haryana", "district": "Rewari", "latitude": 28.17734, "longitude": 76.55234, "station_type": "Junction", "feeder_connection": "IR Rewari Junction / Concor Bawal", "chainage_km": 127.0},
+    {"station_name": "New Ateli", "station_code": "NATL", "corridor": "WDFC", "state": "Haryana", "district": "Mahendragarh", "latitude": 28.11471, "longitude": 76.30003, "station_type": "Junction", "feeder_connection": "Mahendragarh Feeder", "chainage_km": 165.0},
+    {"station_name": "New Dabla", "station_code": "NDBL", "corridor": "WDFC", "state": "Haryana", "district": "Mahendragarh", "latitude": 27.92336, "longitude": 75.96621, "station_type": "Crossing", "feeder_connection": "Sikar Feeder", "chainage_km": 204.0},
     {"station_name": "New Neem Ka Thana", "station_code": "NNKT", "corridor": "WDFC", "state": "Rajasthan", "district": "Sikar", "latitude": 27.7340, "longitude": 75.7820, "station_type": "Crossing", "feeder_connection": "Neem Ka Thana", "chainage_km": 236.0},
     {"station_name": "New Ringas", "station_code": "NRGS", "corridor": "WDFC", "state": "Rajasthan", "district": "Sikar", "latitude": 27.3520, "longitude": 75.5680, "station_type": "Junction", "feeder_connection": "IR Ringas / Jaipur link", "chainage_km": 288.0},
     {"station_name": "New Phulera", "station_code": "NPHL", "corridor": "WDFC", "state": "Rajasthan", "district": "Jaipur", "latitude": 26.8740, "longitude": 75.2410, "station_type": "Junction", "feeder_connection": "IR Phulera Junction / Jaipur ICD", "chainage_km": 348.0},
@@ -68,8 +69,8 @@ DFC_STATIONS_DATA = [
     {"station_name": "New Vaitarna", "station_code": "NVTN", "corridor": "WDFC", "state": "Maharashtra", "district": "Palghar", "latitude": 19.5210, "longitude": 72.8450, "station_type": "Crossing", "feeder_connection": "Palghar / Boisar MIDC", "chainage_km": 1380.0},
     {"station_name": "New Vasai Road", "station_code": "NVSR", "corridor": "WDFC", "state": "Maharashtra", "district": "Palghar", "latitude": 19.3820, "longitude": 72.8350, "station_type": "Junction", "feeder_connection": "IR Vasai Road / Konkan Railway link", "chainage_km": 1405.0},
     {"station_name": "New Kopar / Diva", "station_code": "NKPR", "corridor": "WDFC", "state": "Maharashtra", "district": "Thane", "latitude": 19.1950, "longitude": 73.0420, "station_type": "Junction", "feeder_connection": "Central Railway / Panvel link", "chainage_km": 1445.0},
-    {"station_name": "New Panvel", "station_code": "NPNL", "corridor": "WDFC", "state": "Maharashtra", "district": "Raigarh", "latitude": 18.9950, "longitude": 73.1210, "station_type": "Junction", "feeder_connection": "IR Panvel / Navi Mumbai Airport Hub", "chainage_km": 1475.0},
-    {"station_name": "New JNPT (Nhava Sheva)", "station_code": "NJNP", "corridor": "WDFC", "state": "Maharashtra", "district": "Raigarh", "latitude": 18.9510, "longitude": 72.9550, "station_type": "Terminus / Port Railhead", "feeder_connection": "Jawaharlal Nehru Port Container Terminals", "chainage_km": 1506.0},
+    {"station_name": "New Panvel", "station_code": "NPNL", "corridor": "WDFC", "state": "Maharashtra", "district": "Raigad", "latitude": 18.9950, "longitude": 73.1210, "station_type": "Junction", "feeder_connection": "IR Panvel / Navi Mumbai Airport Hub", "chainage_km": 1475.0},
+    {"station_name": "New JNPT (Nhava Sheva)", "station_code": "NJNP", "corridor": "WDFC", "state": "Maharashtra", "district": "Raigad", "latitude": 18.9510, "longitude": 72.9550, "station_type": "Terminus / Port Railhead", "feeder_connection": "Jawaharlal Nehru Port Container Terminals", "chainage_km": 1506.0},
 
     # EDFC (Sahnewal/Ludhiana - Sonnagar)
     {"station_name": "New Sahnewal (Ludhiana)", "station_code": "NSNW", "corridor": "EDFC", "state": "Punjab", "district": "Ludhiana", "latitude": 30.8450, "longitude": 75.9850, "station_type": "Terminus / Junction", "feeder_connection": "IR Ludhiana / Concor Dhandari Kalan", "chainage_km": 0.0},
@@ -78,26 +79,61 @@ DFC_STATIONS_DATA = [
     {"station_name": "New Kalanaur (Yamunanagar)", "station_code": "NKAL", "corridor": "EDFC", "state": "Haryana", "district": "Yamunanagar", "latitude": 30.0820, "longitude": 77.3420, "station_type": "Crossing", "feeder_connection": "Yamunanagar Industrial Hub", "chainage_km": 155.0},
     {"station_name": "New Pilkhani (Saharanpur)", "station_code": "NPKI", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Saharanpur", "latitude": 29.9820, "longitude": 77.4650, "station_type": "Junction", "feeder_connection": "IR Saharanpur Junction", "chainage_km": 178.0},
     {"station_name": "New Muzaffarnagar", "station_code": "NMOZ", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Muzaffarnagar", "latitude": 29.4750, "longitude": 77.7120, "station_type": "Crossing", "feeder_connection": "Muzaffarnagar Steel Hub", "chainage_km": 242.0},
-    {"station_name": "New Meerut", "station_code": "NMTC", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Meerut", "latitude": 28.9850, "longitude": 77.7050, "station_type": "Crossing", "feeder_connection": "Meerut Industrial Area", "chainage_km": 305.0},
-    {"station_name": "New Hapur", "station_code": "NHPU", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Hapur", "latitude": 28.7310, "longitude": 77.7780, "station_type": "Junction", "feeder_connection": "IR Hapur Junction / Moradabad link", "chainage_km": 340.0},
-    {"station_name": "New Khurja", "station_code": "NKRJ", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Bulandshahr", "latitude": 28.2550, "longitude": 77.8520, "station_type": "Junction / WDFC Link", "feeder_connection": "Dadri-Khurja Link / IR Khurja", "chainage_km": 397.0},
+    {"station_name": "New Meerut", "station_code": "NMTC", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Meerut", "latitude": 29.03137, "longitude": 77.61928, "station_type": "Crossing", "feeder_connection": "Meerut Industrial Area", "chainage_km": 305.0},
+    {"station_name": "New Hapur", "station_code": "NHPU", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Hapur", "latitude": 28.69812, "longitude": 77.72996, "station_type": "Junction", "feeder_connection": "IR Hapur Junction / Moradabad link", "chainage_km": 340.0},
+    {"station_name": "New Khurja", "station_code": "NKRJ", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Bulandshahr", "latitude": 28.17658, "longitude": 77.84347, "station_type": "Junction / WDFC Link", "feeder_connection": "Dadri-Khurja Link / IR Khurja", "chainage_km": 397.0},
     {"station_name": "New Daud Khan (Aligarh)", "station_code": "NDDK", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Aligarh", "latitude": 27.8520, "longitude": 78.1150, "station_type": "Junction", "feeder_connection": "IR Aligarh Junction", "chainage_km": 445.0},
     {"station_name": "New Hathras", "station_code": "NHTR", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Hathras", "latitude": 27.5950, "longitude": 78.0520, "station_type": "Crossing", "feeder_connection": "Hathras Industrial Area", "chainage_km": 482.0},
-    {"station_name": "New Tundla", "station_code": "NTDL", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Firozabad", "latitude": 27.2150, "longitude": 78.2420, "station_type": "Junction", "feeder_connection": "IR Tundla / Agra Link", "chainage_km": 535.0},
+    {"station_name": "New Tundla", "station_code": "NTDL", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Firozabad", "latitude": 27.20248, "longitude": 78.21441, "station_type": "Junction", "feeder_connection": "IR Tundla / Agra Link", "chainage_km": 535.0},
     {"station_name": "New Shikohabad", "station_code": "NSKB", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Firozabad", "latitude": 27.1080, "longitude": 78.5820, "station_type": "Crossing", "feeder_connection": "Firozabad Glass Cluster", "chainage_km": 572.0},
     {"station_name": "New Etawah", "station_code": "NETW", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Etawah", "latitude": 26.7850, "longitude": 79.0280, "station_type": "Junction", "feeder_connection": "IR Etawah Junction", "chainage_km": 630.0},
     {"station_name": "New Bhaupur (Kanpur)", "station_code": "NBHP", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Kanpur Dehat", "latitude": 26.4720, "longitude": 80.1250, "station_type": "Junction", "feeder_connection": "IR Kanpur Central / Panki Logistics Park", "chainage_km": 748.0},
-    {"station_name": "New Prempur", "station_code": "NPRM", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Fatehpur", "latitude": 26.2210, "longitude": 80.5820, "station_type": "Crossing", "feeder_connection": "Fatehpur", "chainage_km": 805.0},
+    {"station_name": "New Prempur", "station_code": "NPRM", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Fatehpur", "latitude": None, "longitude": None, "station_type": "Crossing", "feeder_connection": "Fatehpur", "chainage_km": 805.0},
     {"station_name": "New Fatehpur", "station_code": "NFTP", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Fatehpur", "latitude": 25.9280, "longitude": 80.8120, "station_type": "Crossing", "feeder_connection": "Fatehpur Logistics Feeder", "chainage_km": 848.0},
-    {"station_name": "New Manauri (Prayagraj West)", "station_code": "NMNR", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Kaushambi", "latitude": 25.4850, "longitude": 81.6780, "station_type": "Junction", "feeder_connection": "Prayagraj West", "chainage_km": 945.0},
+    {"station_name": "New Manauri (Prayagraj West)", "station_code": "NMNR", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Prayagraj", "latitude": 25.4850, "longitude": 81.6780, "station_type": "Junction", "feeder_connection": "Prayagraj West", "chainage_km": 945.0},
     {"station_name": "New Karchana (Prayagraj East)", "station_code": "NKCN", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Prayagraj", "latitude": 25.3210, "longitude": 81.9250, "station_type": "Junction", "feeder_connection": "IR Chheoki / Naini Industrial Area", "chainage_km": 985.0},
     {"station_name": "New Chunar", "station_code": "NCAR", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Mirzapur", "latitude": 25.1250, "longitude": 82.8850, "station_type": "Junction", "feeder_connection": "IR Chunar / Mirzapur Carpet & Stone Cluster", "chainage_km": 1088.0},
     {"station_name": "New DDU (Pt Deen Dayal Upadhyay)", "station_code": "NDDU", "corridor": "EDFC", "state": "Uttar Pradesh", "district": "Chandauli", "latitude": 25.2850, "longitude": 83.1250, "station_type": "Major Junction / Yard", "feeder_connection": "IR DDU (Mughalsarai) Freight Marshalling Yard", "chainage_km": 1135.0},
-    {"station_name": "New Bhabua Road", "station_code": "NBUR", "corridor": "EDFC", "state": "Bihar", "district": "Kaimur (Bhabua)", "latitude": 25.0450, "longitude": 83.6120, "station_type": "Crossing", "feeder_connection": "Kaimur Feeder", "chainage_km": 1190.0},
+    {"station_name": "New Bhabua Road", "station_code": "NBUR", "corridor": "EDFC", "state": "Bihar", "district": "Kaimur (Bhabua)", "latitude": None, "longitude": None, "station_type": "Crossing", "feeder_connection": "Kaimur Feeder", "chainage_km": 1190.0},
     {"station_name": "New Sasaram", "station_code": "NSSM", "corridor": "EDFC", "state": "Bihar", "district": "Rohtas", "latitude": 24.9520, "longitude": 84.0250, "station_type": "Junction", "feeder_connection": "IR Sasaram Junction", "chainage_km": 1240.0},
     {"station_name": "New Dehri-on-Sone", "station_code": "NDOS", "corridor": "EDFC", "state": "Bihar", "district": "Rohtas", "latitude": 24.9120, "longitude": 84.1850, "station_type": "Crossing", "feeder_connection": "Dehri Industrial Zone", "chainage_km": 1262.0},
     {"station_name": "New Sonnagar", "station_code": "NSER", "corridor": "EDFC", "state": "Bihar", "district": "Aurangabad", "latitude": 24.8820, "longitude": 84.2850, "station_type": "Terminus / Junction", "feeder_connection": "IR Sonnagar / Coalfields feeder to Dankuni", "chainage_km": 1337.0},
 ]
+
+
+# Locations checked on 2 January 2027. See docs/sources.md for the DFCCIL lists
+# and the tender locating the New Ateli yard between Ateli and Kathuwas.
+OSM_STATIONS = {
+    "NDAD": "way/1467858479", "NREW": "node/7563788151",
+    "NATL": "way/808900872", "NDBL": "way/892908546",
+    "NMTC": "way/1470397947", "NHPU": "way/1472493651",
+    "NKRJ": "way/1071090121", "NTDL": "node/8426403389",
+}
+# Names that are not among the 66 and 48 stations of DFCCIL's list of July 2025. Their rows keep the approximate point they came with.
+NOT_LISTED = {
+    "NNKT", "NRGS", "NMDR", "NFLN", "NABR", "NMSN", "NBHR", "NBLS", "NVAP", "NDHN", "NVTN", "NVSR", "NKPR", "NPNL",
+    "NSNW", "NSKB", "NETW", "NFTP", "NCAR", "NSSM", "NDOS",
+}
+PENDING = {
+    "NPRM": "Prempur (PMPR) is an Indian Railways station. A separate DFC station here remains unconfirmed.",
+    "NBUR": "The DFCCIL list names New Durgauti and New Kudra in Kaimur. Neither identifies this row.",
+}
+
+
+def station_table() -> pd.DataFrame:
+    """Keep unresolved entries in the roster without using them for feeder distances."""
+    table = pd.DataFrame(DFC_STATIONS_DATA)
+    codes = table["station_code"]
+    table["coord_precision"] = "unverified"
+    table.loc[codes.isin(OSM_STATIONS), "coord_precision"] = "site"
+    table.loc[codes.isin(PENDING), "coord_precision"] = "pending"
+    table["source_url"] = codes.map({k: f"https://www.openstreetmap.org/{v}" for k, v in OSM_STATIONS.items()})
+    table["note"] = codes.map({
+        **dict.fromkeys(NOT_LISTED, "Not in DFCCIL's station list of July 2025. Name and point need confirmation."),
+        "NATL": "Point on a freight yard track, not an entrance.",
+        **{k: f"coordinate pending. {reason}" for k, reason in PENDING.items()},
+    })
+    return table
 
 
 def _fetch_osm_relation(rel_id: int, cache_dir: Path | None = None) -> dict:
@@ -186,9 +222,9 @@ def build_dfc(cache_dir: Path | None = None) -> None:
     out_dir_rail.mkdir(parents=True, exist_ok=True)
 
     # 1. Save DFC stations CSV
-    df_st = pd.DataFrame(DFC_STATIONS_DATA)
+    df_st = station_table()
     csv_path = out_dir_rail / "dfc_stations.csv"
-    df_st.to_csv(csv_path, index=False)
+    df_st.to_csv(csv_path, index=False, lineterminator="\n")
     print(f"Wrote {len(df_st)} DFC stations -> {csv_path}")
 
     # 2. Fetch real surveyed DFC alignments from OpenStreetMap

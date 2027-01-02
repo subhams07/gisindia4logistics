@@ -1,4 +1,5 @@
 """Stage 4 end to end on a small synthetic country: generation, manifest, audit and publication."""
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -134,6 +135,27 @@ def test_an_edited_input_is_reported_only_when_the_source_is_given(staged):
     (source / "logistics_hubs/ports.csv").write_text("name\n")
     assert issues(source, analysis) == ["input changed: logistics_hubs/ports.csv"]
     assert pm.validate_manifest(analysis) == []
+
+
+def test_line_endings_of_the_working_copy_do_not_change_the_recorded_hashes(staged, tmp_path):
+    """pandas writes CRLF on Windows and Git stores LF: the run of either computer must match a clean checkout."""
+    source, analysis = staged
+    path = source / "rail/dfc_stations.csv"
+    lf = path.read_bytes().replace(b"\r\n", b"\n")
+    for content in (lf, lf.replace(b"\n", b"\r\n")):
+        path.write_bytes(content)
+        assert issues(source, analysis) == []
+    path.write_bytes(lf + b"\r")
+    assert issues(source, analysis) == ["input changed: rail/dfc_stations.csv"]
+
+    # A pair split between two read blocks counts as one line ending, and binary files are hashed as they are.
+    long = tmp_path / "long.csv"
+    long.write_bytes(b"a" * (1024 * 1024 - 1) + b"\r\nb\r\r\n")
+    expected = hashlib.sha256(b"a" * (1024 * 1024 - 1) + b"\nb\r\n").hexdigest()
+    assert pm.hash_files({"long": long}) == {"long": expected}
+    binary = tmp_path / "x.parquet"
+    binary.write_bytes(b"1\r\n2")
+    assert pm.hash_files({"x": binary}) == {"x": hashlib.sha256(b"1\r\n2").hexdigest()}
 
 
 def test_changed_or_added_code_is_reported(staged, monkeypatch):

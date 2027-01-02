@@ -354,6 +354,15 @@ def test_actual_synthetic_csv_atomic_output_and_circuity(tmp_path, monkeypatch):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["custom", "out.csv"]
 
 
+def test_the_folder_of_the_output_is_made(tmp_path):
+    """outputs/ is not part of the repository, so the first command of the manual stopped on a fresh copy."""
+    (tmp_path / "data/analysis").mkdir(parents=True)
+    pd.DataFrame([ROW]).to_csv(tmp_path / "data/analysis/nh_district_travel_time_summary.csv", index=False)
+    output = tmp_path / "outputs" / "new" / "modal.csv"
+    engine.compute_modal_costs(None, output, data_dir=tmp_path / "data")
+    assert [p.name for p in output.parent.iterdir()] == ["modal.csv"]
+
+
 def test_atomic_write_failure_keeps_previous_output_and_cleans_temp(batch, monkeypatch):
     run, _, output = batch
     output.write_bytes(b"prior")

@@ -1,9 +1,9 @@
 """Sub-district (taluka/tehsil) accessibility analysis — all of India.
 
 Computes geodesic straight-line distance from every sub-district point (6,636
-current LGD-coded subdistricts) to the nearest facility of each type —
-national coverage in one table, complementing the village-level analysis
-(which covers 27 states). Reveals the worst-served talukas nationally.
+Survey of India sub-districts) to the nearest facility of each type.
+Sub-district codes are text and do not by themselves identify LGD entries.
+The village-level analysis covers the same 36 states and union territories.
 District name and code come from the current LGD district layer by the same
 spatial assignment as the village tables (nearest_facility.assign_current_districts).
 

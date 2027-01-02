@@ -137,6 +137,7 @@ def compute_modal_costs(
     out_df = pd.DataFrame(results, columns=columns)
     # Single-output replacement only, after complete source/model validation.
     temporary = None
+    output_csv.parent.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.NamedTemporaryFile(dir=output_csv.parent, prefix=f".{output_csv.name}.", suffix=".tmp", delete=False) as handle:
             temporary = Path(handle.name)

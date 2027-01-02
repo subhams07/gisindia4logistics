@@ -4,8 +4,8 @@ For every village in a state (Survey of India village boundaries), computes
 straight-line distance to the nearest facility of each selected type
 (rail station, port, ICD, ICP, air-cargo terminal, MMLP, IWAI terminal, ...).
 Distances are geodesic on the WGS84 ellipsoid (``nearest_geodesic``); EPSG:7755
-only narrows the candidates. Results are summarized per district with
-Census-2011 population weighting.
+only narrows the candidates. District statistics count villages equally.
+Only the state mean distances weight the district means by Census 2011 residents.
 
 District identity comes from the current LGD boundary layer, not from the
 village files: SoI village files carry an older district-code scheme and
@@ -19,6 +19,7 @@ Usage:
     python scripts/analyze/nearest_facility.py --state Haryana
     python scripts/analyze/nearest_facility.py --state Sikkim --thresholds 10,25,50
     python scripts/analyze/nearest_facility.py --state Maharashtra --district Pune
+    python scripts/analyze/nearest_facility.py --all --summaries-only   # after a change of the population estimates
 """
 from __future__ import annotations
 
@@ -33,7 +34,9 @@ import pyproj
 import shapely
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "clean"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from standardize import DATA_DIR, national_highways_only  # noqa: E402
+from village_access_io import read_village_access_csv  # noqa: E402
 from village_files import village_file  # noqa: E402
 
 ANALYSIS_DIR = DATA_DIR / "analysis"
@@ -200,6 +203,8 @@ def main() -> None:
                     help=f"comma list from: {','.join(FACILITY_SOURCES)}")
     ap.add_argument("--thresholds", default="10,25,50",
                     help="catchment distances in km for share-below stats")
+    ap.add_argument("--summaries-only", action="store_true",
+                    help="rebuild the district summaries from the village tables already written")
     args = ap.parse_args()
 
     if args.all:
@@ -239,7 +244,7 @@ def build_national_summary() -> pd.DataFrame:
     if frames:
         composite = pd.concat(frames, ignore_index=True)
         out_path = ANALYSIS_DIR / "india_district_access_summary.csv"
-        composite.to_csv(out_path, index=False)
+        composite.to_csv(out_path, index=False, lineterminator="\n")
         # tabular parquet twin (same conversion as scripts/clean/export_geoparquet.py)
         composite.to_parquet(out_path.with_suffix(".parquet"), engine="pyarrow",
                              compression="snappy", index=False)
@@ -254,8 +259,16 @@ def run_one(state: str, args) -> None:
     args_state, args_district = state, args.district
     # local aliases keep the body below unchanged
     class _A: pass
+    summaries_only = getattr(args, "summaries_only", False)
     args = _A()
     args.state, args.district = args_state, args_district
+    if summaries_only:
+        if args.district:
+            raise SystemExit("--summaries-only rebuilds whole states")
+        label = args.state.lower().replace(" ", "_")
+        base = read_village_access_csv(ANALYSIS_DIR / f"{label}_village_access.csv")
+        write_district_summary(base, args.state, label, thresholds)
+        return
 
     print(f"Loading villages for {args.state} ...")
     districts = gpd.read_parquet(DISTRICTS_PATH)
@@ -302,18 +315,20 @@ def run_one(state: str, args) -> None:
 
     ANALYSIS_DIR.mkdir(parents=True, exist_ok=True)
     vpath = ANALYSIS_DIR / f"{label}_village_access.csv"
-    base.to_csv(vpath, index=False)
+    base.to_csv(vpath, index=False, lineterminator="\n")
     print(f"Wrote per-village table -> {vpath}")
+    write_district_summary(base, args.state, label, thresholds)
 
-    # --- district summary: one row per current district (code; name for the
-    # null-code rows NAZUL / MIRPUR / MUZAFFARABAD) ---
+
+def write_district_summary(base: pd.DataFrame, state: str, label: str, thresholds: list[float]) -> None:
+    """One row per current district (code; name for the null-code rows NAZUL / MIRPUR / MUZAFFARABAD), and the state."""
     dist_cols = [c for c in base.columns if c.startswith("dist_") and c.endswith("_km")]
     rows = []
     for (district, code), grp in base.groupby(["district", "district_code"], dropna=False):
         row = {"district": district, "district_code": code, "villages": len(grp)}
         for c in dist_cols:
             kind = c[5:-3]
-            row[f"{kind}_median_km"] = grp[c].median()
+            row[f"{kind}_median_km"] = round(grp[c].median(), 3)  # exact: without the noise of (a + b) / 2 equal medians stay equal
             row[f"{kind}_mean_km"] = grp[c].mean().round(2)
             for t in thresholds:
                 row[f"{kind}_within_{t:g}km_pct"] = (grp[c] <= t).mean() * 100
@@ -328,7 +343,7 @@ def run_one(state: str, args) -> None:
     est_path = DATA_DIR / "demographic" / "district_population_estimates.csv"
     if est_path.exists():
         est = pd.read_csv(est_path)
-        s_est = est[est["state"].str.lower() == args.state.lower()]
+        s_est = est[est["state"].str.lower() == state.lower()]
         coded = s_est[s_est["district_code"].notna()]
         code_map = dict(zip(coded["district_code"].astype(int), coded["pop_2011"]))
         uncoded = s_est[s_est["district_code"].isna()]
@@ -340,7 +355,7 @@ def run_one(state: str, args) -> None:
         census = pd.read_csv(DATA_DIR / "demographic" / "census2011_district_key_indicators.csv")
         ck = census["district"].astype(str).str.lower().str.replace(r"\s+", " ", regex=True).str.strip()
         ck = ck.str.replace(r"\s*\([^)]*\)", "", regex=True)
-        sel = census["state"].str.lower() == args.state.lower()
+        sel = census["state"].str.lower() == state.lower()
         census_map = dict(zip(ck[sel], census.loc[sel, "Population"]))
         summary["census2011_population"] = (
             summary["district"].astype(str).str.lower().str.strip().map(census_map))
@@ -362,7 +377,7 @@ def run_one(state: str, args) -> None:
     summary = pd.concat([summary, pd.DataFrame([state_row])], ignore_index=True)
 
     spath = ANALYSIS_DIR / f"{label}_district_access_summary.csv"
-    summary.to_csv(spath, index=False)
+    summary.to_csv(spath, index=False, lineterminator="\n")
     print(f"Wrote district summary -> {spath}")
     print("\nPreview (first rows):")
     with pd.option_context("display.width", 200):

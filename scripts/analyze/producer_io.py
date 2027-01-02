@@ -109,7 +109,13 @@ def district_population(districts, population):
 
 
 def district_dfc_station_km(districts, data_dir):
-    """WGS84 geodesic km from each district's representative point to the nearest DFC station.
+    """WGS84 geodesic km from each district's representative point to the nearest DFC station, or None without the layers."""
+    nearest = district_dfc_station(districts, data_dir)
+    return None if nearest is None else nearest["dfc_station_km"]
+
+
+def district_dfc_station(districts, data_dir):
+    """The nearest DFC station of each district: ``dfc_station_name`` and geodesic ``dfc_station_km``.
 
     Returns None when either rail/dfc_stations.csv or the LGD districts geometry layer is absent
     (allowing minimal synthetic tests to fall back cleanly to state-level DFC membership).
@@ -137,6 +143,8 @@ def district_dfc_station_km(districts, data_dir):
         return None
     dfc_lons = dfc_lon[valid_dfc].to_numpy(dtype=float)
     dfc_lats = dfc_lat[valid_dfc].to_numpy(dtype=float)
+    dfc_names = (dfc.loc[valid_dfc, "station_name"].tolist() if "station_name" in dfc.columns
+                 else [None] * len(dfc_lons))
 
     import geopandas as gpd
     import numpy as np
@@ -162,6 +170,7 @@ def district_dfc_station_km(districts, data_dir):
 
     geod = Geod(ellps="WGS84")
     out = np.full(len(districts), np.nan, dtype=float)
+    names = [None] * len(districts)
     for pos, row in enumerate(districts.to_dict("records")):
         code = _code(row.get("district_code"))
         try:
@@ -180,8 +189,10 @@ def district_dfc_station_km(districts, data_dir):
             dfc_lons,
             dfc_lats,
         )
-        out[pos] = float(np.min(metres)) / 1000.0
-    return pd.Series(out, index=districts.index, name="dfc_station_km", dtype=float)
+        nearest = int(np.argmin(metres))
+        out[pos] = float(metres[nearest]) / 1000.0
+        names[pos] = dfc_names[nearest]
+    return pd.DataFrame({"dfc_station_name": names, "dfc_station_km": out}, index=districts.index)
 
 
 def _atomic_frame(frame, path, method, **kwargs):
@@ -222,6 +233,7 @@ def atomic_write_geojson(frame, path):
 
 
 def sha256_file(path):
+    """SHA-256 of the file's bytes as they are."""
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):

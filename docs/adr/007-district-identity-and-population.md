@@ -3,6 +3,11 @@
 ## Status
 Accepted by the operator on 2026-10-26. Implemented on branch `claude/gisindia-remote-handoff-verify-veukfs` (village reassignment, summaries, population fix, map tool, wording). The Stage 4 regeneration (run 5) and the national audit are still pending: run 5 waits for the Census 2011 sub-district tables (operator ruling 2026-11-09), so checks that depend on it stay **Pending**.
 
+**Update 2026-12-30 (3.2.0):** decision D-A's allocation by area and number of villages is replaced. Residents are now counted from
+the 2011 sub-districts and villages that lie in a district today; the identity of districts and villages (D-B to D-D) stays. See the
+[decision log](../decision_log.md) and section 5 of the [model assumptions](../model_assumptions.md). Of the checks below, A1 to A3 now run in the
+audit, and A6 was done for 45 new districts.
+
 ## Context
 An Opus design review on 2026-10-26 found three linked problems:
 
