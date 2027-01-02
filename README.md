@@ -24,10 +24,11 @@
 
 Logistics analysis in India usually starts with weeks of data plumbing: fragmented shapefiles, district names that never match, Census boundaries from 2011, and hub lists scattered across ministry PDFs. This project does that plumbing once, in the open, and publishes the evidence alongside the data.
 
-- **One join key for everything.** States, districts, sub-districts and villages carry [Local Government Directory (LGD)](https://lgdirectory.gov.in) codes, so every layer joins cleanly. Coordinates are in EPSG:4326; distances and lengths are geodesic on the WGS84 ellipsoid (EPSG:7755 is used only for indexing and snapping).
+- **One join key.** States, districts and villages carry [Local Government Directory (LGD)](https://lgdirectory.gov.in) codes, so the layers join cleanly (sub-districts formed after 2011 keep Survey of India's own numbers). Coordinates are in EPSG:4326; distances and lengths are geodesic on the WGS84 ellipsoid (EPSG:7755 is used only for indexing and snapping).
 - **National coverage.** 780 current districts and 658,248 Survey of India village polygons in all 36 States/UTs, each with a precomputed accessibility profile. The 9 border/NE States/UTs that SoI's village portal does not publish come from SoI's own files on the National Water Data Portal.
 - **Models, not just maps.** Highway routing and drive times, road vs rail vs DFC freight cost, port hinterland gravity, and drive-time isochrones.
-- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 676-check data audit with 0 failures.
+- **Decisions, not just numbers.** Planning studies compare ports and modes for your freight, choose warehouse sites, test closures and plan a month of shipments, with every assumption and evidence gap stated. They run on your computer and send nothing out.
+- **Reproducible and audited.** Analysis outputs are produced by committed scripts, and the core routing, cost, gravity and isochrone outputs carry a manifest of input and code hashes. The current tree passes a 684-check data audit with 0 failures.
 - **Honest about its limits.** Known limitations and licensing conditions are published, not buried; see [Known Limitations](#known-limitations).
 
 ---
@@ -54,10 +55,11 @@ Village figures are geodesic straight-line distances over all 658,248 villages. 
 | Domain | Example question | Capability |
 |---|---|---|
 | 🛣️ **Highway transit** | *"What is the highway distance and free-flow drive time from Pune to JNPT for a 20-tonne truck?"* | **Strategic highway router.** Speed-weighted, component-aware shortest paths on 141,382 NH segments plus routing links, with route-quality warnings. Tolls are modelled estimates, not FASTag/NHAI tariffs. |
-| 🚂 **Modal choice** | *"For 24 tonnes from Ludhiana, is rail or DFC cheaper than road, and how much CO2 does it save?"* | **Intermodal cost & CO2 engine.** Linehaul, first/last-mile, terminal handling, inventory cost and CO2 emissions (NITI Aayog & RMI 2021 factors) for road, conventional rail and eligible DFC, with custom rate and emission overrides. |
+| 🚂 **Modal choice** | *"For 24 tonnes from Ludhiana, is rail or DFC cheaper than road, and how much CO2 does it save?"* | **Intermodal cost & CO2 engine.** Linehaul, first/last-mile, terminal handling, inventory cost and CO2 emissions (NITI Aayog & RMI 2021 factors for road and rail, a model estimate for DFC) for road, conventional rail and eligible DFC, with custom rate and emission overrides. |
 | 🚢 **Port hinterlands** | *"Which districts are captive to Paradip or Mundra, and which are contested between ports?"* | **Huff gravity model.** Market-share probabilities and contestability for the 776 mainland districts (4 island districts flagged) across all 22 commercial ports (`scope="major"` for 12 IPA major ports), with α/β you can tune. |
-| 🏭 **Site screening & hub optimization** | *"Which 3 MMLPs or ICDs best serve India's 2026 population by highway?"* | **Isochrones & hub optimizer.** Land-clipped catchments at 4, 8, 12 and 24 h around 22 commercial ports and 20 MMLPs, plus greedy + Teitz-Bart multi-hub site selection (`p_median` or `max_coverage`). |
-| 🗺️ **Cartographic maps & explorer** | *"Draw a route map from Pune to JNPT with toll plazas, or explore everything in the browser."* | **Static PNG maps & standalone web explorer.** Route, isochrone, port-hinterland, district and village maps rendered via Python/REST/CLI/MCP, plus a standalone interactive web map in `docs/explorer/`. |
+| 🏭 **Site screening & hub optimization** | *"Which 3 MMLPs or ICDs best serve India's 2026 population by highway?"* | **Isochrones & hub optimizer.** Land-clipped catchments at 4, 8, 12 and 24 h around 22 commercial ports and at 4, 8 and 12 h around 20 MMLPs, plus greedy + Teitz-Bart multi-hub site selection (`p_median` or `max_coverage`). |
+| 🧮 **Planning studies** | *"Which two ports should quote for 500 tonnes a month from Indore, and what if Dahej closes?"* | **Freight, warehouses, closures, monthly network.** Ranked choices against a baseline, up to five changed cases, a page to print and a file that reproduces the answer, from Python, the CLI, REST or a form in the browser ([manual](docs/USER_MANUAL.md#46-planning-studies)). |
+| 🗺️ **Atlas & maps** | *"Compare two districts, find estates far from a cargo terminal, take the list to a meeting."* | **Atlas in the browser** (`gisindia4logistics serve`, then `/atlas/`): map and table, search, comparison, estate screening, printing; also with the keyboard and on a phone. Plus PNG maps of routes, isochrones, hinterlands, districts and villages via Python/REST/CLI/MCP. |
 | 🌾 **Rural reach** | *"What share of villages in a district are within 10 km of a railway station?"* | **Village access engine.** Nearest NH, expressway, station, terminal, port, ICD, ICP, air cargo, MMLP, waterway terminal, FCI depot and toll plaza for every settlement. |
 | 📋 **District scorecards** | *"How does Pune compare on highway, rail and port access?"* | **District profiles.** Access, drive times, nearest hubs and population for all 780 LGD districts. |
 
@@ -85,7 +87,7 @@ flowchart LR
     C --> E["CLI"]
     C --> F["REST API"]
     C --> G["MCP tools for AI agents"]
-    H["Data audit<br/>676 checks"] -.verifies.-> A
+    H["Data audit<br/>684 checks"] -.verifies.-> A
     H -.verifies.-> C
 ```
 
@@ -106,7 +108,7 @@ The licence column is an inventory, not a grant. [DATA_LICENSE.md](DATA_LICENSE.
 | 🛣️ **National Highways** | NH and National Expressway network from the 2026-12 OSM extract, real junctions kept, plus `gap_fill` routing rows (links and corridor shortcuts on real roads) | **141,382 segments** + 62,579 routing rows | OpenStreetMap | ODbL |
 | 🏷️ **Toll plazas** | Clustered OSM toll points (`toll_id`, `osm_node_id`, per-row OSM URL); not an NHAI register | **1,585** | OpenStreetMap | ODbL |
 | 🚂 **Railway stations** | Station register rebuilt from the 2026-12 OpenStreetMap extract; stations it lacks are kept from the 2016 DataMeet table (`match_method`), and old codes stay in `former_station_code` (9,922 in India + 2 international Maitree stations) | **9,924** (5,938 category records; 98.6% join) | OpenStreetMap + DataMeet + community classification | ODbL; the 693 DataMeet rows have no declared licence |
-| ⚡ **Dedicated Freight Corridors** | Surveyed OSM alignments for WDFC, EDFC and the Dadri–Khurja link (GeoJSON + GeoParquet) | **3 corridors, 54 stations** | OpenStreetMap / DFCCIL | ODbL / GODL-India |
+| ⚡ **Dedicated Freight Corridors** | Surveyed OSM alignments for WDFC, EDFC and the Dadri–Khurja link (GeoJSON + GeoParquet) | **3 corridors; 54 stations and yards: 8 located, 44 approximate, 2 pending** | OpenStreetMap / DFCCIL | ODbL / public information |
 | 🏗️ **Gati Shakti cargo terminals** | 2023 identified GCT roster, not all commissioned (all 84 geocoded, 0 pending) | **84** | Ministry of Railways / PIB | GODL-India |
 | 🚢 **Ports** | Major and non-major commercial cargo ports (22/22 UN/LOCODEs, 22/22 `site`, official URLs; all 22 in drive-time matrix & isochrones) | **22** | IPA / port authorities & operators | Mixed; per-row terms |
 | 📦 **ICDs / CFSs** | Dry ports and freight stations (38 of 44 cite a document that names them; [check](docs/review/hub_source_check.csv)) | **44** | CBIC / CONCOR / public sources | Mixed; per-row terms |
@@ -160,15 +162,15 @@ With the API running, maps are also available at `http://localhost:8000/api/v1/a
 
 ## 🛡️ Quality You Can Check
 
-**Current verification.** The audit (`python scripts/audit/audit_all.py`, 3 to 8 minutes) runs **676 checks**: **0 FAIL** and **13 WARN**. The test suite has **more than 2,300 tests**, all passing. Latest report: [`docs/audit_report.md`](docs/audit_report.md).
+**Current verification.** The audit (`python scripts/audit/audit_all.py`, 3 to 8 minutes) runs **684 checks**: **0 FAIL** and **14 WARN**. The test suite has **more than 2,800 tests**, all passing. Latest report: [`docs/audit_report.md`](docs/audit_report.md).
 
 **What the audit checks:**
 - ✅ **Boundaries.** 36 states and 780 districts, official political-map reference points, valid geometries on re-read, all 36 village files, and LGD joins across layers.
-- ✅ **Population.** 1,210,854,974 people across the 780 current districts: the Census 2011 total to rounding.
+- ✅ **Population.** 1,210,854,977 people across the 780 current districts: the Census 2011 total, and every state's own.
 - ✅ **Provenance.** The seven core analysis outputs match the hashes of the inputs and code recorded in `producer_manifest.json`.
 - ✅ **Recomputation.** Freight costs and port shares are recomputed for every district; routes for 24 districts and all 42 commercial port and MMLP catchments are recomputed on the highway graph.
 
-**The 12 warnings** are known source issues: blank village names in 10 Survey of India files, and village counts for Delhi and Chandigarh that differ from the Census because the two count differently.
+**The 13 warnings** are known source issues: blank village names in 10 Survey of India files, village counts for Delhi and Chandigarh that differ from the Census because the two count differently, and 8 facilities for which no document that names them was found.
 
 Passing checks are not proof of operational routing accuracy, data freshness or legal clearance.
 
@@ -187,7 +189,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e .
 ```
 
-The data ships with the repository, so no downloads or API keys are needed; `git clone --depth 1` downloads about 190 MB (the full history is about 560 MB). You can also browse lightweight tables like [`data/analysis/india_district_access_summary.csv`](data/analysis/india_district_access_summary.csv) and [`data/logistics_hubs/ports.csv`](data/logistics_hubs/ports.csv) directly on GitHub. The project is installed from source only (it is not published on PyPI) and supports Python 3.10+.
+The data ships with the repository, so no downloads or API keys are needed; `git clone --depth 1` downloads about 190 MB (the full history is about 850 MB). You can also browse lightweight tables like [`data/analysis/india_district_access_summary.csv`](data/analysis/india_district_access_summary.csv) and [`data/logistics_hubs/ports.csv`](data/logistics_hubs/ports.csv) directly on GitHub. The project is installed from source only (it is not published on PyPI) and supports Python 3.10+.
 
 **Data location.** The ~480 MB `data/` directory ships with the Git repository, not with the Python package. If you install non-editably (a wheel, `pip install .`, or `pip install git+https://github.com/subhams07/gisindia4logistics`), also clone the repository and set the variable below before starting Python, the CLI or a server; an editable install from the clone finds `data/` automatically. Without data the SDK raises `DataNotFoundError`, the CLI exits 1 with a clear message, and MCP tools return `data_not_found`.
 
@@ -224,6 +226,11 @@ print(nearest["icds"][0]["name"])
 # Port catchment simulation with tunable gravity parameters
 ports = gis.simulate_port_catchment(alpha=0.85, beta=1.65)
 print(ports[0]["port_name"], ports[0]["captured_districts_count"])
+
+# Ports and modes for 500 tonnes a month, ranked, with one changed case
+study = gis.compare_freight(origin={"type": "district", "state": "Madhya Pradesh", "district": "Indore"}, tonnes_per_month=500,
+                            scenarios=[{"case_id": "without_dahej", "exclude_port_codes": ["PRT-016"]}])
+print([(p["port_name"], p["mode"]) for p in study["cases"][0]["totals"]["shortlist"][:2]])
 ```
 
 ### 3. Command line
@@ -233,7 +240,8 @@ gisindia4logistics route --origin 18.5204,73.8567 --dest 18.9500,72.9500 --vehic
 gisindia4logistics route --origin '{"type":"district","district_code":490}' --dest '{"type":"hub","hub_type":"port","name":"JNPT"}' --json
 gisindia4logistics cost --origin Ludhiana --payload 24.0 --road-rate 3.80
 gisindia4logistics district Pune
-gisindia4logistics serve --port 8000     # REST API
+gisindia4logistics plan freight --origin Indore --state "Madhya Pradesh" --tonnes 500   # ports and modes, ranked
+gisindia4logistics serve --port 8000     # REST API, and the atlas at http://localhost:8000/atlas/
 gisindia4logistics mcp                   # MCP server (stdio)
 ```
 
@@ -246,7 +254,7 @@ gisindia4logistics serve --port 8000
 # or, without cloning (no release image is on GHCR yet; build from the Dockerfile until one is): docker run -p 8080:8080 -e GIS4LOGISTICS_MCP_API_KEYS=me:<token> ghcr.io/subhams07/gisindia4logistics:latest
 ```
 
-Interactive docs are served at `http://localhost:8000/docs` (OpenAPI 3.1). Endpoints cover district scorecards, highway routes (`/api/v1/route/highway`), precomputed port and MMLP isochrones, freight-cost and port-gravity simulation, and village maps. Every error returns the same structured `detail` (`status`, `code`, `message`); see the [User Manual](docs/USER_MANUAL.md) for the contract. The server is for evaluation; validate it independently before operational deployment.
+Interactive docs are served at `http://localhost:8000/docs` (OpenAPI 3.1). Endpoints cover district scorecards, highway routes (`/api/v1/route/highway`), precomputed port and MMLP isochrones, freight-cost and port-gravity simulation, village maps, and planning studies (`/api/v1/planning`, by default only for requests from the same computer). Every error returns the same structured `detail` (`status`, `code`, `message`); see the [User Manual](docs/USER_MANUAL.md) for the contract. The server is for evaluation; validate it independently before operational deployment.
 
 ### 5. AI agents (Model Context Protocol)
 
@@ -271,14 +279,14 @@ claude mcp add --transport http gisindia4logistics http://localhost:8080/mcp --h
 
 Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes the server refuse to start instead, and `GIS4LOGISTICS_MCP_ONLY=true` hides the REST API. Over HTTP, village maps come back as inline PNG images only (no files are kept). `scripts/audit/smoke_mcp_http.py <url>` checks a running server end to end. Settings: [`.env.example`](.env.example) and the [User Manual](docs/USER_MANUAL.md).
 
-25 tools, each with a title and annotations (all read-only except the four map tools, which write image files on a local install). Bad input comes back with the fixed error contract plus a `Hint:` block naming what to fix.
+25 tools, each with a title and annotations (all read-only except the four map tools, which write image files on a local install). Bad input comes back with the fixed error contract plus a `Hint:` block naming what to fix. For a railway station or freight terminal, search with `gis_search_places` first and pass the full name or code to the route tool.
 
 | Tool | What it does |
 |---|---|
 | **Find places** | |
 | `gis_search_places` | States, districts, sub-districts, villages, facilities, stations or toll plazas by name, part of a name, former (2011) name, alias or code |
 | `gis_locate_point` | The state, district (LGD code), sub-district and nearest village for a coordinate |
-| `gis_list_facilities` | Facilities of one type (14 types) by state, text or category, with codes, coordinate precision and sources |
+| `gis_list_facilities` | Facilities of one type (15 types) by state, text or category, with codes, coordinate precision and sources |
 | `gis_find_nearest_facilities` | Nearest ports, ICDs, MMLPs, other hubs and toll plazas to a point (optionally only some types) |
 | **Districts and states** | |
 | `gis_get_district_scorecard` | Logistics and demographic profile for any district |
@@ -290,10 +298,10 @@ Without a token `/mcp` answers 503; `GIS4LOGISTICS_MCP_REQUIRE_AUTH=true` makes 
 | `gis_get_subdistrict_census` | Census 2011 sub-district PCA & Table A-01 demographic/area indicators (5,988 rows) |
 | **Ports, freight and villages** | |
 | `gis_get_port_options` | All 22 commercial ports by drive time from a district, its hinterland and freight mode |
-| `gis_get_facility_catchment` | Districts and population within a drive time of a major port or an MMLP |
+| `gis_get_facility_catchment` | Districts and population within a drive time of a commercial port or an MMLP |
 | `gis_simulate_port_catchment` | Gravity-based port contestability across 22 commercial ports (`scope="major"` for 12 IPA major ports) |
 | `gis_calculate_intermodal_freight_cost` | Road vs rail vs DFC cost & CO2 emissions comparison |
-| `gis_optimize_hub_locations` | Optimal 1–10 hub locations over the NH graph (`p_median` or `max_coverage`, compact summary) |
+| `gis_optimize_hub_locations` | 1–10 well-placed hubs over the NH graph (`p_median` or `max_coverage`; a good set, not a proven best one) |
 | `gis_plot_catchment_map` | PNG drive-time isochrone (port/MMLP) or live Huff port hinterland catchment map (inline image) |
 | `gis_find_underserved_villages` | A district's villages farthest from a facility type |
 | `gis_plot_villages_map` | Leaflet HTML or 300 DPI PNG accessibility map (returned inline as a reduced PNG) |
@@ -324,7 +332,9 @@ ports = pd.read_csv("data/logistics_hubs/ports.csv")                            
 
 These limitations are disclosed alongside the committed outputs; details are in the [CHANGELOG](CHANGELOG.md) and `data/analysis/producer_manifest.json` (`limitations`).
 
-- **Gravity model.** The parameters (α 0.85, β 1.65) are **uncalibrated**; a sensitivity table is in the [model assumptions](docs/model_assumptions.md).
+- **Gravity model.** The parameters (α 0.85, β 1.65) are **uncalibrated**; a sensitivity table is in the [model assumptions](docs/model_assumptions.md). The Dahej figure covers the APSEZ facility. Using the total for the entire port would change the leading port for six districts.
+- **Rail service.** That a cargo terminal exists does not show that a train runs for your cargo. The documents used here name 45 of the 150 terminals commissioned by September 2026, and none covers cargo, access and destination, so rail and DFC prices are marked "verify service".
+- **Residents of new districts.** Where a sub-district was divided after 2011, its residents count where the old one lies. Most districts are little affected, some are far off: Chengalpattu has 36% fewer residents here than on its own page. 14 districts are shared out by land. See the [accuracy](docs/model_assumptions.md#5-population-and-accessibility).
 - **Routing scope.** Routing uses the OSM National Highway network plus selected links of other roads, at free-flow speeds; most state roads are not in it. 29 district–facility routes are more than 3× the straight line and over 100 km longer; each is listed with a reason in [`nh_long_detours.csv`](docs/review/nh_long_detours.csv).
 - **Island values.** Highway-access values for Lakshadweep and the Nicobars are over-sea distances.
 - **Isochrone snapping.** Hubs snap to the nearest highway component of at least 1,000 nodes within 150 km. This is a modelling policy.
@@ -336,6 +346,7 @@ These limitations are disclosed alongside the committed outputs; details are in 
 ## 📖 Documentation
 
 - 📘 **[User Manual](docs/USER_MANUAL.md)**: installation, Python cookbook, API, mapping and QGIS workflows.
+- **[Requirements and state of the planning work](docs/roadmap/README.md)**: what the freight, atlas, warehouse, disruption and network parts must do, what is built and what still needs evidence.
 - 📐 **[Model Assumptions](docs/model_assumptions.md)**: speeds, toll formulas and freight-cost models.
 - 📚 **[Data Sources](docs/sources.md)**: upstream URLs, vintages and lineage.
 - 📜 **[Data Licensing](DATA_LICENSE.md)**: terms by source class and unresolved conditions.

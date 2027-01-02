@@ -2,14 +2,82 @@
 
 All notable code, API, data-schema, and documentation changes will be recorded here. The project follows [Semantic Versioning](https://semver.org/) for code interfaces; dataset vintages are versioned separately.
 
-## [Unreleased]
+## [3.2.0] - 2027-01-02
+
+Planning release: studies that compare choices, an atlas in the browser, a gravity model of all 22 commercial ports, CO2, maps and a hub optimizer (PR #52), and the corrections its review led to.
+
+Stage 4 run `win-2027-01-02-run30`. The cheapest mode of every district is the same as in PR #52. Three corrections change other figures:
+- the residents of districts;
+- the official port volumes, which change the shares of the gravity model and the most likely port of five districts;
+- facilities and corridor stations that stood in the wrong place or have no confirmed one. They change the drive time to the nearest border post (440 districts), logistics park (73), container depot (28) and freight terminal (20), the corridor price of 34 districts by at most INR 52 a tonne and the rail price of three by at most INR 132.
+
+Data version stays `2026.12`. The Linux image was built and tested in a virtual machine, read-only and with 2 GB of memory like on Cloud Run: smoke test, all 25 MCP tools and the atlas. It is 480 MB to download.
 
 ### Added
-- **22-port commercial gravity model** (`scope="commercial"` default across Stage 4, REST, SDK, and MCP; `scope="major"` retains the 12 IPA major ports legacy universe). Stage 4 run `win-2026-12-30-run23`.
-- **Freight CO2 emissions** (NITI Aayog & RMI June 2021 factors: `road_co2_g_per_tkm=101.0`, `rail_co2_g_per_tkm=11.5`, `dfc_co2_g_per_tkm=9.5`): 5 new columns in `district_freight_modal_split.csv`, live emission outputs & overrides on REST, SDK (`calculate_freight_cost`, `calculate_od_freight_cost`), and MCP (`gis_calculate_intermodal_freight_cost`).
-- **Multi-hub warehouse / DC optimizer** (`server/services/hub_optimizer.py`, deterministic greedy + Teitz-Bart 1-swap over the Stage 4 NH graph): REST `POST /api/v1/simulate/hub-locations`, SDK `optimize_hub_locations`, CLI `optimize-hubs`, MCP `gis_optimize_hub_locations` (compact payload, `include_assignments=False`).
+- **Planning studies** on your own computer, over the SDK, CLI (`gisindia4logistics plan`), REST (`/api/v1/planning`) and as forms in the atlas. Each compares a baseline with up to five changed cases, names what is not known, and can be saved, printed, shared without private data, opened again and rerun ([manual](docs/USER_MANUAL.md#46-planning-studies)):
+  - **freight**: every selected port with road, rail and DFC, ranked; the published prices are the baseline;
+  - **warehouses**: the best one to three of up to 20 sites for up to 200 customers, by checking every combination;
+  - **resilience**: a closed port, warehouse or road, a slower road, a new terminal or a new expressway;
+  - **network**: a month of shipments with capacities and fixed costs, solved exactly or with a stated gap.
+- **Atlas** at `/atlas/` (`gisindia4logistics serve`): districts, comparison, industrial estates, villages, reach and routes, port choice, hub sites, studies and sources, each with a table beside the map. A list of places becomes the sites or the demand of a warehouse study at the press of a button, and the result of a study comes with a map of each case. It loads nothing from other servers and works with the keyboard, on a phone, in print and in light or dark. `scripts/audit/atlas_browser_check.mjs` tests it in a real browser.
+- **Freight terminal register**: 127 Gati Shakti Cargo Terminals with permanent IDs and 153 dated statements from public documents (`data/rail/terminal_facilities.csv`, `terminal_evidence.csv`). 45 of the 150 terminals commissioned by September 2026 are named in them; none of the documents covers cargo, access and destination. The place search finds every terminal by its ID (`GCT-0001`); routes and studies take it as the `code` of a `freight_terminal` if the terminal has a coordinate (84 have).
+- Setting `GIS4LOGISTICS_PLANNING_API` (`local`, `on`, `off`): who may send planning studies. Default: only this computer.
+- **22-port commercial gravity model** (`scope="commercial"`, now the default in Stage 4, REST, SDK and MCP; `scope="major"` keeps the 12 major ports).
+- **Freight CO2 emissions** (`road_co2_g_per_tkm=101.0` and `rail_co2_g_per_tkm=11.5` from NITI Aayog & RMI, June 2021; `dfc_co2_g_per_tkm=9.5` is an assumption of this project): 5 new columns in `district_freight_modal_split.csv`, live emission outputs & overrides on REST, SDK (`calculate_freight_cost`, `calculate_od_freight_cost`), and MCP (`gis_calculate_intermodal_freight_cost`).
+- **Hub optimizer** (`server/services/hub_optimizer.py`, greedy start and Teitz-Bart swaps on the highway graph; a good set, not a proven best one): REST `POST /api/v1/simulate/hub-locations`, SDK `optimize_hub_locations`, CLI `optimize-hubs`, MCP `gis_optimize_hub_locations` (compact payload, `include_assignments=False`).
 - **Static cartographic PNG renderers** (`scripts/analyze/plot_logistics_maps.py`): route map (with OSM toll plazas and DFC overlays + SoI India inset), port/MMLP drive-time isochrone map, live Huff port hinterland catchment map, and hub-network assignment map. Wired as REST `POST /api/v1/insights/maps/route` and `POST /api/v1/insights/maps/catchment`, SDK `plot_route_map` / `plot_catchment_map`, CLI `plot-route` / `plot-catchment`, and MCP `gis_plot_route_map` / `gis_plot_catchment_map` (25 MCP tools total, inline PNG `< 1 MB`).
-- Excluded `docs/explorer/` from the server Docker build context via `.dockerignore`.
+- The server image contains the atlas, at `/atlas/`. Only its own files are copied and served, so a study saved beside them stays private. With `GIS4LOGISTICS_MCP_ONLY=true` it is switched off like the rest.
+
+### Changed
+- **Residents of today's districts are counted from smaller Census units.** The old figures shared out 2011 districts by area and number of villages and could be far off. Now the districts of nine states are the sum of their villages (153); elsewhere a district that did not change has its Census figure (408), the others the sum of their 2011 sub-districts (205), and 14 are still shared out by land. The total is exactly the Census total, 1,210,854,977 (before, 3 short), and so is every state's. 140 districts change by more than 10%: Chennai 4.80 to 7.36 million, Thane 5.24 to 8.07, Palghar 6.13 to 2.99, Alluri Sitarama Raju 5.76 to 0.91, Ambala 1,560 to 1,128,350. Published figures of 45 new districts are 0.5% and 0.6% off (median of two groups; 15% and 29% before). Some new districts remain far off: the figure for Chengalpattu is 36% below that of its own page. `pop_2026_projected`, the mean distances of the states in the access summaries, catchment populations and hub weights follow. The column `method` has new values. Accuracy and limits: [model assumptions](docs/model_assumptions.md), section 5.
+- Nazul in Delhi, the bed of the Yamuna, has 0 residents instead of 390,728; the few who live there are counted in the districts on both sides.
+- **The gravity model uses the official cargo of FY 2023-24 for the 12 major ports.** Eleven of its figures differed from `port_throughput_annual.csv`, the table the documents name as their source: Chennai was 5.6% and Kamarajar 6.0% too high, Mumbai 3.4% too low. The most likely port changes for Bokaro (Kolkata, was Paradip), Ramanagara (New Mangalore, was Chennai), Palghar and Thane (Mumbai, was JNPT) and Tiruchirappalli (Karaikal, was Chennai).
+- **A name that means two places is refused, with the candidates**, where before one of them was taken without a word:
+  - a district name that two districts share now or did before, if the state is missing: Aurangabad, Bijapur, Raigarh, and North, South, East and West, which are districts of Delhi and were the names of those of Sikkim;
+  - a sub-district with a station or facility of the same name elsewhere. "Bandra" meant a sub-district of Bihar, not the one in Mumbai. This concerns 220 names. Each candidate has its kind and its point;
+  - a place whose name is also the code of a station elsewhere (Mora, Mira), and a town with both a port and a logistics park, when a map is asked for.
+- **REST and the SDK refuse a field they do not know.** A misspelt rate, state or metric was ignored, and the answer used the default. A list limit below 1 is refused too; -1 cut the list from its other end.
+- **A missing data file is an error (503)**, not a zero, a blank or "out of reach".
+- The [gravity sensitivity tables](docs/model_assumptions.md#4-port-hinterland-model) cover both 22 and 12 ports. The APSEZ 2024–25 report confirms 10.3 MMT at its Dahej facility. Using the total for the entire port would change the leading port of six districts.
+
+### Fixed
+Found in the review of PR #52:
+- The Stage 4 manifest held the hash of one input as it was on a Windows disk, so its own test failed on every clean checkout. Hashes no longer depend on line endings.
+- CO2 savings were cut off at zero, which hid cases where the cheapest mode emits more than a truck.
+- Hub optimizer: a candidate of your own without a state was dropped without a word; results were kept without limit; the texts promised an optimum the method does not prove. It also searched the network once for every access point of a site, 1.5 minutes for parks, depots and ports. One search per site gives the same hours in a fifth of the time.
+- A port or park was picked by part of a word, in maps, freight cost and the MCP tools: "Baran", a district of Rajasthan, gave the port V.O. Chidambaranar in Tamil Nadu, "Krishna" gave Krishnapatnam. Only whole words count now.
+- Maps carried no date, and the hub network map was not reachable from any interface. Two route maps whose labels differ only at the end got one file name, and a label in Hindi was refused.
+- Hub optimizer: a site of your own with latitude and longitude swapped was left out, or chosen without serving anybody, and nothing said so. It is refused now, and a site that no road reaches is named. Candidates on islands only get a reason (422) instead of "not available" (503).
+- Maps: the travel-time maps of 20 of the 22 ports showed most of India but left out parts of it, among them Arunachal Pradesh (17 maps) and Ladakh (15). On two national maps the legend hid the Nicobars or the southern tip. A map of most of India now shows all of it, with the legend in the free corner.
+- Error messages of the optimizer, maps and gravity scope repeated the input.
+- SDK `compare_districts` failed with its own defaults.
+- The first web explorer could not be used with a keyboard, had no table and coloured 22 ports without labels. The atlas replaces it.
+- The manual listed 22 of the 25 MCP tools, and the catalogue still described the 12-port gravity model.
+
+Found by the [blind test](docs/review/mcp_tool_eval_2026-12.md#the-25-tools-of-320-2026-12-31) of the 25 MCP tools (71 questions, two models; the right tool in 141 of 142 answers after the fixes, and in all 85 of a later run):
+- Hub optimizer: asked which of your own sites is best, it could choose a park or depot you had not named. Own sites given alone are now the only candidates. A fixed hub is found by its words ("Dadri ICD" for "ICD Dadri"), and over MCP a refusal says why.
+- The hinterland map, REST and the SDK did not know "Visakhapatnam" and other short port names as keys of `custom_port_capacities`; MCP's gravity tool did. A part of a name that fits several ports is refused instead of taking the first.
+- `gis_plot_catchment_map` and `gis_get_facility_catchment` understand "Nagpur logistics park". An unknown district name such as "Kanpur" is answered with the districts that have this word.
+- A map with other settings (tolls, capacities, chosen hubs) replaced the earlier map under the same file name. Each has a name of its own now, and a file is written in one step, so that two programs drawing the same map do not read half of it.
+
+Found on the way, most of it older than PR #52:
+- **22 facilities stood in the right state but in the wrong place**, up to 64 km off: seven border posts, five river terminals, three container depots, three logistics parks, three food depots and a freight terminal. Attari and Darranga, 55 and 64 km off, were the nearest border post of 137 and 56 districts. The points now come from OpenStreetMap and the village layer of the Survey of India, and `coord_precision` says what each one marks. The audit compares a reviewed site with its recorded point and every other facility with the place its own row names, where it allows 10 km ([exceptions with reasons](scripts/audit/hub_places.py)); it names those it cannot compare. Still open: the point of Mappedu is probable, not certain; the name and the town of CFS Urse disagree; no document was found for a depot in Gangtok.
+- **Stations of the freight corridor** (`dfc_stations.csv`): eight moved to where OpenStreetMap has them; New Dabla is in Haryana, not in Rajasthan. New Prempur and New Bhabua Road could not be confirmed: their latitude and longitude are blank now, `null` in `GET /api/v1/hubs/rail/dfc`, and they are left out of distances. New columns `coord_precision`, `source_url` and `note`. **Known limit:** 21 other names are not in the official list of July 2025 and are marked in `note`; one of them is the nearest station of 62 of the 165 districts with a corridor price ([details](docs/sources.md#station-locations-and-codes)).
+- The station PMPR in Uttar Pradesh is Prempur; it was called Pampore, a town in Jammu and Kashmir.
+- District names are found without their punctuation and with the word "district" ("Pune District", "Bengaluru Urban", "YSR"). A common or former name (Kutch, Gurgaon) returned an empty list of villages.
+- Every kind of facility is found by the words of its name ("Nagpur MMLP", "Tughlakabad ICD"); only ports were. A railway station or freight terminal needs its whole name or its code, because one word can be another town ("Tonk" gave Bhanwar Tonk in Chhattisgarh); only "Junction" and "Railway Station" may be left out. "Srinagar" is refused with both stations of that name, where the one in Rajasthan was taken before. An unknown name is answered with those close to it.
+- Hub optimizer: if the chosen hubs reached only part of the demand, the call failed; if they reached none of it, the mean was given as 0.0 hours. Now the first is answered with a note on the part that is not served, the second with no figure.
+- The break-even distance was described as that of rail. It is that of rail or the corridor, whichever is cheaper.
+- MCP: hints, errors and the log repeated what had been typed, and the log named the district of every village map. A number given as text was checked as a number and then used as text. A comparison of 50 districts in all figures was longer than some clients accept; now a call gives at most 250 figures. A message to `/mcp` with very deep nesting or a number beyond every limit ended in an internal error.
+- A search for a name in Hindi stopped the command line on Windows when its output went to a file. `--custom-capacities` that the shell had spoilt ended in a traceback.
+- `gisindia4logistics serve --env-file .env` ignored the host, the port, the data folder and who may send studies, because the settings had been read before the file.
+- The MCP server over stdio garbled every text outside ASCII on Windows, such as a place name in Hindi.
+- `python scripts/analyze/intermodal_cost_engine.py` stopped on a fresh copy, because the folder `outputs/` did not exist.
+- The manual and the MCP tool offered a 24-hour area for logistics parks. There is none, and the call failed; 4, 8 and 12 hours exist.
+- `gis_get_subdistrict_profile` gave some 770 sub-districts formed after 2011 the LGD name of another state's sub-district, because Survey of India numbers them differently. The name now appears only if state and place agree.
+- Village medians in the district access summaries carry no rounding noise any more (1541.28, not 1541.2800000000002). It broke ties in rankings, and differently on pandas 2 and 3. No figure changes otherwise.
+- District and state profiles left out villages just outside the outline of their district, such as islets (25 instead of 30 in Lakshadweep; 104 districts were off, by up to 31). They now give the number behind the shares, 658,248 in all, as the list of states always did.
+- The audit checks that every state's districts add up to its Census total and that unchanged districts carry the Census figure, and names a missing register file instead of stopping.
 
 ## [3.1.0] - 2026-12-29
 

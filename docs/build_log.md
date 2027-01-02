@@ -942,3 +942,98 @@ Add a phase at the end for work worth remembering, and put any rule it teaches i
     from the 9,924-station register produced a byte-identical CSV. The builder now rejects lost, duplicate
     or reassigned aliases and any attempt to merge two existing stations.
     The [MCP evaluation](review/mcp_tool_eval_2026-12.md) covered 28 tuning and 23 held-out first calls.
+
+### Phase AJ: release 3.2.0 — review of pull request #52, planning studies, atlas (2026-12-30 to 2027-01-02)
+72. **The review of #52** (22-port gravity model, CO2, maps, hub optimizer, explorer) found faults that its tests had
+    passed or that only showed elsewhere:
+    - The manifest held the hash of `dfc_stations.csv` with the line endings of the Windows disk, so its own test
+      failed on every clean checkout. Hashes are now taken of the bytes that Git stores.
+    - CO2 savings were cut off at zero. No published district needs that, so nobody saw that it hid live cases.
+    - A site of the user's own without a state vanished from the optimizer without a word, and the texts promised an
+      optimum that exchanging one site at a time does not prove.
+    - The optimizer ran one search of the network from each access point of a site, 87 s for 86 sites, longer than some MCP
+      clients wait. With the site as a point of its own and one-way links to its access points, one search gives the same
+      hours: 17 s. Threads did not make it reliably faster.
+    - The volume of Dahej (10.3 MMT) was in no document that could be found, and was flagged, not replaced. On 2 January 2027 it
+      turned up in the operator's report for 2024-25: it is the cargo of its own facility, not of the whole port.
+    - Every map was framed by what it showed. For 20 ports and 4 logistics parks that gave a map of most of India without
+      Ladakh, Arunachal Pradesh or the islands. The tests checked that a picture came out, not what was missing in it.
+73. **Residents of today's districts.** Checking the figures of the atlas showed Ambala with 1,560 residents. The old
+    method shared out 2011 districts by area and number of villages, and the audit compared only the national total,
+    which was right. Two better sources were already in the repository: the 2011 sub-districts and the villages with
+    residents. Published figures of 45 new districts are now 0.5% and 0.6% off, not 15% and 29%. The audit checks every
+    state's total and every unchanged district.
+74. **Numbers of sub-districts.** Survey of India numbers the sub-districts formed after 2011 itself. Joining LGD by the
+    number alone gave some 770 of them the name of a sub-district in another state.
+75. **Planning studies** (`server/services/planning/`) and the **atlas** (`docs/explorer/`) were built to the
+    [requirements](roadmap/README.md); their [state](roadmap/status.md) names the test behind each. Worth remembering:
+    - The published tables are the baseline of the freight study: a test reproduces all 17,072 prices.
+    - Every solver was compared with a slow exhaustive search that shares no code with it.
+    - A closed road needs its other carriageway and the assumed junction links beside it closed too, or the route slips
+      past. The trips keep the entry points they had before, or they simply enter the network behind the closure.
+    - HiGHS cannot be stopped from another thread, so it runs in a child process that can be ended.
+    - Using the atlas in a real browser found what no unit test did: a legend that lay over the west coast, and a page
+      that was printed before its map had loaded.
+    - The villages of a district were first only a list, because thousands of outlines were believed to be too slow. That
+      had never been measured: the largest district, 5,716 villages, is on the map after 3 to 5 seconds. What did slow the
+      page down was asking for its size after each change, and a scrollbar that came and went and had the list laid out twice.
+    - Comparing the villages on the map with the published figures showed two counts in use: the population file leaves out
+      villages just outside the outline of their district, the access tables have them all.
+    - Making the same files on pandas 2 and 3 and comparing the bytes found what the tests on both had passed: areas
+      without a name listed as "nan", and medians such as 1541.2800000000002 that broke ties in rankings.
+    - The districts of the atlas were simplified one by one, which opened 6,454 slivers between neighbours. Nobody noticed on
+      a map of India; on the map of a study of one region they were in plain view. Simplified together, 22 gaps are left, and
+      the source has those too.
+    - "Loses service" was also said of islands that never had a road, because the class looked only at the state afterwards.
+    Stage 4 run `win-2026-12-30-run26`: only `pop_2011` differs from run 23 of #52.
+76. **The blind test of the 25 MCP tools** ([results](review/mcp_tool_eval_2026-12.md#the-25-tools-of-320-2026-12-31)) ended
+    with 141 of 142 right answers. The older questions had been right from the start; 14 new ones, each between two tools
+    that look alike, brought out what the tests had missed:
+    - Asked which of three sites of the user's own is best, the optimizer answered with a depot nobody had named. The call
+      was right, there was no error, and only reading the answer against the question showed it. The harness now has such
+      questions, but it still counts tools and errors: somebody has to read the answers.
+    - Each tool had its own way to match a name, so "Visakhapatnam" worked in one and failed in the next. Matching is now
+      done once (`scripts/clean/name_words.py`).
+    - Scoring two models at the same time made one map fail: two programs wrote and read the same PNG. In a test with three
+      programs and 48 maps, 4 failed before and none after each map got a name of its own and is written in one step.
+77. **A second review, of the finished branch** in three rounds by reviewers who had not built it, found more than 120 faults
+    that 2,913 passing tests had let through. They are corrected, those in the code with a test. What they have in common:
+    - *In the right state is not in the right place.* Twenty-two facilities stood up to 64 km from the place their own row
+      names, and eight stations of the freight corridor up to 10 km from theirs, one of them in the next state, Attari because of one mistyped digit, and it was the nearest border post of 137
+      districts. The audit had asked only for the state. It now looks the name up among villages, towns and stations.
+    - *An order of precedence is a silent choice.* Sub-districts came before stations, so "Bandra" was a place in Bihar. 220 names
+      were like that. Now both are named and the call is refused; only a district wins over smaller places of its name.
+    - *A mean over nobody is not zero.* For hubs that no district can reach the optimizer gave 0.0 hours, the best value there is.
+    - *Two sources for one number.* The gravity model held port volumes typed in by hand, and 11 of 12 major ports differed from
+      the official table in this very repository: Chennai was 5.6% too high, Kamarajar 6.0%, Mumbai 3.4% too low. Five districts
+      got another most likely port. A test now compares the two.
+    - *Scaling hides what is lost.* One point stood for each village. That of Imphal's town area lies in a gap between two
+      districts, so its residents and those of a neighbour, 89,442, were in no district, and scaling the state to its official
+      total covered it up. A village now counts where most of its land lies, and the script stops before it scales if a state is
+      more than 0.1% off. The fault was made on this branch and never released.
+    - *Part of a word is not a name.* "Baran" chose the port of V.O. Chidambaranar, "Zira" Hazira, and the station
+      Moraiya, whose code is MORA, came before a village called Mora.
+    - *The baseline is what is paid today.* A network study counted the fixed cost of a warehouse that had yet to open as a cost
+      of today and reported a saving where there was none. And 1.1 h + 2.2 h is more than 3.3 h in binary arithmetic: the
+      cheapest path was refused, and a dearer plan was called proven.
+    - *What is given is used or refused.* The cargo of a saved baseline, a time limit beside one, a state beside coordinates,
+      a column that is not in the file, a part of a link: each was ignored without a word, and the answer looked right.
+    - *An exact public number is not anonymous.* The summary to share left out the origin but gave the hours to each port. They
+      are published for every district, so they named it, in all 776 cases. It now gives steps.
+    - *Start it as users do.* `serve --env-file` read its file after the settings had been made, so none of them counted. MCP
+      over stdio garbled Hindi on Windows. The 24-hour area of a logistics park was promised in four places and did not exist.
+    - *A path from outside.* On Windows, `/atlas///server/share/file` made the local server open a folder on another computer.
+      Nothing outside the folder of the atlas is looked at any more.
+    Stage 4 run `win-2027-01-02-run30` has the corrected residents, port volumes and places. Against #52, `pop_2011` of 140 districts
+    differs by more than 10%, and the most likely port of 5 and the second port of 9 are others. Because of the moved facilities
+    the drive time to a border post differs in 440 districts (in 106 by more than an hour), to a logistics park in 73, to a
+    container depot in 28 and to a freight terminal in 20; the price over the corridor in 34 and by rail in 3. The cheapest mode
+    differs in none, and the counts of the [pilot](roadmap/pilot.md) are the same as on run 22.
+78. **The last checks before the pull request.** All 3,256 tests passed on both versions of pandas, and still:
+    - *A check that fails once has found something.* The browser check failed once and then passed four times alone. The page was at
+      fault: a file that arrived while somebody typed a place had the fields drawn again, without the list of places under them.
+      The end of a study did the same. The check now makes the file arrive at that moment, and fails without the correction.
+    - *A test can hold on to what was changed on purpose.* One still wanted the text of an error in the log. The log names only the
+      kind of error now, because the text can hold places and coordinates.
+    - *Without Docker there is still a virtual machine.* The Linux image was built and tested on Windows with QEMU and the Windows
+      Hypervisor Platform. QEMU's default processor is too old for NumPy (it needs x86-64-v2): start it with `-cpu Nehalem`.
