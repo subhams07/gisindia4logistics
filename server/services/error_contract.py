@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from server.services.exceptions import (
     AmbiguousLocationError, DataIntegrityError, InvalidLocationError,
-    LocationNotFoundError, RouteNotAvailableError, UnsupportedScenarioError,
+    LocationNotFoundError, PlaceNotFoundError, RouteNotAvailableError, UnsupportedScenarioError,
 )
 
 _ERROR_RULES = (
@@ -20,7 +20,7 @@ _ERROR_RULES = (
     (UnsupportedScenarioError, 422, "unsupported_scenario", "The requested scenario is unsupported."),
 )
 _CANDIDATE_TEXT_FIELDS = frozenset({
-    "name", "canonical_name", "district", "state", "code", "hub_type", "source_dataset",
+    "name", "canonical_name", "type", "district", "state", "code", "hub_type", "source_dataset",
 })
 
 
@@ -65,8 +65,14 @@ def route_error_contract(error: Exception) -> dict[str, Any]:
     return result
 
 
-_HTTP_CODES = {400: "bad_request", 404: "not_found", 405: "method_not_allowed", 409: "ambiguous_location",
-               422: "invalid_request", 503: "data_unavailable"}
+def caller_error_contract(error: Exception) -> dict[str, Any]:
+    """The same with the message of a PlaceNotFoundError, which is written for the caller (MCP puts it into its hint)."""
+    contract = route_error_contract(error)
+    return {**contract, "message": str(error)} if isinstance(error, PlaceNotFoundError) else contract
+
+
+_HTTP_CODES = {400: "bad_request", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 409: "ambiguous_location",
+               413: "payload_too_large", 415: "unsupported_media_type", 422: "invalid_request", 503: "data_unavailable"}
 
 
 def http_error_contract(status: int, message: Any = None, candidates: Any = None) -> dict[str, Any]:

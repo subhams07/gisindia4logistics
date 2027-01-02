@@ -18,7 +18,7 @@ DISTRICT_LAYERS = (REQUIRED_MARKER.with_suffix(".parquet"), REQUIRED_MARKER)
 ENV_VAR = "GIS4LOGISTICS_DATA_PATH"
 REPO_URL = "https://github.com/subhams07/gisindia4logistics"
 PUBLIC_MESSAGE = (
-    f"GISIndia4Logistics data not found. The installed package does not include the ~1 GB data "
+    f"GISIndia4Logistics data not found. The installed package does not include the ~480 MB data "
     f"directory. Clone {REPO_URL} and set {ENV_VAR}=/path/to/gisindia4logistics/data before starting."
 )
 
@@ -31,7 +31,7 @@ class DataNotFoundError(DataIntegrityError):
         super().__init__(
             f"GISIndia4Logistics data not found at {self.data_path} (missing both district layers, "
             f"{DISTRICT_LAYERS[0].as_posix()} and {REQUIRED_MARKER.as_posix()}). "
-            f"The pip/wheel package does not ship the ~1 GB data directory. "
+            f"The pip/wheel package does not ship the ~480 MB data directory. "
             f"Clone {REPO_URL} and set {ENV_VAR}=/path/to/gisindia4logistics/data"
         )
 

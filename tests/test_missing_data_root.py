@@ -1,4 +1,4 @@
-"""Non-editable installs ship no ~1 GB data directory: every interface must say so clearly."""
+"""Non-editable installs ship no ~480 MB data directory: every interface must say so clearly."""
 
 import json
 import sys
@@ -154,7 +154,7 @@ def test_contract_has_no_path_and_fixed_message():
     contract = data_not_found_contract()
     assert contract == {"status": 503, "code": "data_not_found", "message": PUBLIC_MESSAGE}
     assert PUBLIC_MESSAGE == (
-        "GISIndia4Logistics data not found. The installed package does not include the ~1 GB data "
+        "GISIndia4Logistics data not found. The installed package does not include the ~480 MB data "
         f"directory. Clone {REPO_URL} and set {ENV_VAR}=/path/to/gisindia4logistics/data before starting."
     )
     assert "/home" not in PUBLIC_MESSAGE.replace("/path/to", "")
