@@ -12,7 +12,7 @@ anything.
 | explore | Shows each of the 50 figures; filters one state; looks for "Bilaspur" and for the former station code AWB | List, map and legend agree on 780 districts for every figure, and on 55 for Madhya Pradesh. Both Bilaspurs are offered and none is chosen. AWB opens CPSN. Searching asks the server nothing |
 | keys | Finds a district, compares two, inspects a port and saves two files with the keyboard alone | Each stop on the way shows that it has the focus |
 | estates | Estates farther than 25 km from a cargo terminal on the list | 244 of 318, the same in list, legend and words. The file holds all 318, with sources and limits |
-| lists | Sorts lists, narrows them by a word, saves them, and asks for a district without figures | The word counts for list, map, legend and file alike: 26 estates with "MIDC". The file says which settings it belongs to. A district without figures is not called average |
+| lists | Sorts lists, narrows them by a word, saves them, and asks for a district without figures | The word counts for list, map, legend and file alike: 26 estates with "MIDC". The file says which settings it belongs to. A district without figures is not called average. A saving that depends on an unconfirmed freight corridor station says so in the list, the map, the comparison and both files |
 | links | Copies a link, opens it in another browser, goes back and forward, opens links with another run and with unknown parts | Settings return. Nothing typed is in the link. Another run and unknown parts are named, and the rest opens |
 | edges | What went wrong once: the skip link, one step back after another state, a station or port picked on a page that does not list it, links with words such as "constructor", a port that does not exist, weights of 0, 0.33 and 150 | The focus and the filters stay. Map and list go back together. Every page shows the details. What cannot be used is named, and so is the range of a weight |
 | failures | A file that is missing, one that is cut off, one that is slow | The page says what is missing, the list works without the map, and "Try again" repairs it |
@@ -34,6 +34,9 @@ west coast, a pressed button that could not be read under the mouse, and a map o
 The last round found one more, which showed in one run of five: a file that arrived while somebody typed a place took away the
 list of places under the field until the next letter. The end of a study did the same. Both are corrected, and the check now
 makes the file arrive at that moment.
+
+The warnings about unconfirmed freight corridor stations came after these runs. All 20 checks passed again with them, later on
+2 January 2027, in one run.
 
 **Not covered:** Firefox and Safari, a screen reader, a phone in the hand, and people. The [pilot](../roadmap/pilot.md) has two
 planners use it without help.

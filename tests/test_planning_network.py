@@ -115,11 +115,10 @@ def test_limits_apply_before_parsing_and_during_path_expansion(store, monkeypatc
         plan_network(request, store)
 
 
-@pytest.mark.parametrize("hours,limit", [(8, "MAX_OPTIONS"), (1, "MAX_EXCLUSIONS")])
-def test_expansion_stops_on_the_first_excess_pair(store, monkeypatch, hours, limit):
+def test_expansion_stops_on_the_first_excess_pair(store, monkeypatch):
     files = example()
     files["shipments.csv"] = files["shipments.csv"].splitlines()[0] + "\n" + "".join(
-        f"{i},S,C,packaged,1,{hours},direct,\n" for i in range(100))
+        f"{i},S,C,packaged,1,8,direct,\n" for i in range(100))
     tables = network._tables(_request(store, files=files))
     seen = []
     original = network.option
@@ -129,7 +128,7 @@ def test_expansion_stops_on_the_first_excess_pair(store, monkeypatch, hours, lim
         return original(*args)
 
     monkeypatch.setattr(network, "option", count)
-    monkeypatch.setattr(network, limit, 10)
+    monkeypatch.setattr(network, "MAX_OPTIONS", 10)
     with pytest.raises(ToolInputError, match="at least 11"):
         network.eligible(tables)
     assert len(seen) == 11
@@ -137,9 +136,43 @@ def test_expansion_stops_on_the_first_excess_pair(store, monkeypatch, hours, lim
 
 def test_exclusions_are_bounded_during_expansion(store, monkeypatch):
     request = _request(store, {"changes": [_set("shipments", "0007", "max_hours", 1)]})
-    monkeypatch.setattr(network, "MAX_EXCLUSIONS", 1)
-    with pytest.raises(ToolInputError, match="2 excluded combinations"):
-        plan_network(request, store)
+    monkeypatch.setattr(network, "MAX_EXCLUSION_DETAILS", 0)
+    result = plan_network(request, store)
+    case = result.cases[-1]
+    assert case.exclusions[0]["counts_by_rule"] == {"hours": 2}
+    assert case.exclusions[0]["omitted_details"] == 2 and not case.exclusions[0]["reasons"]
+    assert "over the shipment's limit" in case.totals["diagnostic"]["rows"][0]["reason"]
+    assert any(w.code == "exclusion_details_limited" and w.case_id == case.case_id for w in result.warnings)
+
+
+def test_many_slow_paths_do_not_hide_a_feasible_plan(store):
+    files = example()
+    files["shipments.csv"] = files["shipments.csv"].splitlines()[0] + "\n" + "".join(
+        f"{i},S,C,packaged,0.01,8,direct,5\n" for i in range(2000))
+    files["lanes.csv"] = "\n".join(files["lanes.csv"].splitlines()[:2]) + "\n" + "".join(
+        f"L{i},S,C,road,packaged,100,100,10,fixture,2026-12-01,linehaul,2026-12-31\n" for i in range(11))
+    files["paths.csv"] = "\n".join(files["paths.csv"].splitlines()[:2]) + "\n" + "".join(
+        f"slow{i},L{i},\n" for i in range(11))
+    plan = plan_network(_request(store, files=files), store).cases[1]
+    assert plan.totals["solver"]["status"] == "optimal" and plan.totals["served_tonnes"] == 20
+    assert plan.totals["total_inr_per_month"] == 10000
+    assert len(plan.exclusions) == 2000 and all(e["counts_by_rule"] == {"hours": 11} for e in plan.exclusions)
+    assert sum(len(e["reasons"]) for e in plan.exclusions) == 20000
+    assert sum(e["omitted_details"] for e in plan.exclusions) == 2000
+
+
+def test_transfer_handling_cannot_be_in_both_quotes(store):
+    files = example()
+    files["warehouses.csv"] = files["warehouses.csv"].replace("6000,20", "6000,0")
+    files["lanes.csv"] = files["lanes.csv"].replace("2,fixture,2026-12-01,linehaul,", "2,fixture,2026-12-01,linehaul;handling,")
+    read = read_network(files, store)
+    assert read.request is None and any(i.file == "paths.csv" and i.row == 3 and "both lanes" in i.reason for i in read.issues)
+    data = _request(store).model_dump()
+    data["warehouses"][0]["handling_inr_tonne"] = 0
+    for lane in data["lanes"][1:]:
+        lane["included_charges"].append("handling")
+    with pytest.raises(ToolInputError, match="both lanes"):
+        plan_network(data, store)
 
 
 def test_a_scenario_cannot_charge_handling_twice(store):
@@ -271,6 +304,17 @@ PORTS = {
     "paths.csv": "path_id,first_lane_id\nto_P,SP\nto_Q,SQ\nrail_Q,SR\n"}
 
 
+def test_a_closed_port_cannot_be_its_own_alternative(store):
+    files = {**example(), **PORTS}
+    files["nodes.csv"] = files["nodes.csv"].replace("PRT-003", "PRT-013")
+    read = read_network(files, store)
+    assert read.request is None and any(i.file == "nodes.csv" and i.row == 4 and "already has a node" in i.reason for i in read.issues)
+    data = _request(store, {"changes": [{"type": "close", "table": "nodes", "id": "P"}]}, files=PORTS).model_dump()
+    data["nodes"][2]["location"]["code"] = "prt-013"
+    with pytest.raises(ToolInputError, match="already has a node"):
+        plan_network(data, store)
+
+
 def test_an_icd_cannot_be_used_as_an_alternate_port(store):
     files = {**example(), **PORTS}
     files["nodes.csv"] = files["nodes.csv"].replace("port,PRT-003", "icd,ICD-001")
@@ -328,6 +372,17 @@ def _written(request, result, store):
     run = exports.run_of(request, result)
     assert exports.files(run, "private", store) and exports.files(run, "shared", store)
     return " ".join(brief.plain(result, width=10_000).split())
+
+
+def test_no_relative_change_when_the_baseline_is_free(store):
+    files = example()
+    files["lanes.csv"] = files["lanes.csv"].replace("100,500,5", "100,0,5")
+    files["warehouses.csv"] = files["warehouses.csv"].replace("candidate", "required_new")
+    files["shipments.csv"] = files["shipments.csv"].replace(",50000", ",0")
+    request = _request(store, files=files)
+    result = plan_network(request, store)
+    assert result.cases[1].totals["against_baseline"]["saving_percent"] is None
+    assert "\u20b96,000 more than today" in _written(request, result, store)
 
 
 def test_a_required_site_costs_nothing_today_and_counts_in_every_plan(store):

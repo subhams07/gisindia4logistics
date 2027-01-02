@@ -51,6 +51,27 @@ def test_station_evidence_agrees_with_the_published_district_prices(store):
     assert sum(r["opt_mode"] == "Dedicated Freight Corridor (DFC)" for r in warned) == 50
 
 
+def test_savings_caveats_follow_the_winning_mode_across_services_and_atlas(store, figures):
+    metric = "modal_shift_savings_pct"
+    rows = [f["properties"] for f in read("districts.geojson")["features"]]
+    expected = {str(i): r["dfc_warning"] for i, r in enumerate(rows)
+                if r["opt_mode"] == "Dedicated Freight Corridor (DFC)" and r["dfc_warning"]}
+    assert figures["dfc_warnings"] == expected
+    by_district = {(rows[int(i)]["state"], rows[int(i)]["district"]): msg for i, msg in expected.items()}
+    ranked = logistics_insights.rank_districts(store, metric, limit=780)
+    assert len(ranked["districts"]) == 776
+    assert all(r.get("caveat") == by_district.get((r["state"], r["district"])) for r in ranked["districts"])
+    assert "50" in ranked["notes"][-1] and "unconfirmed" in ranked["notes"][-1]
+    comparison = logistics_insights.compare_districts(store, {
+        "districts": [{"district": "Etawah", "state": "Uttar Pradesh"}, {"district": "Pune", "state": "Maharashtra"}],
+        "metrics": [metric], "weights": {metric: 1}})
+    etawah, pune = comparison["districts"]
+    assert "New Etawah" in etawah["metrics"][0]["caveat"] and pune["metrics"][0]["caveat"] is None
+    profile = logistics_insights.state_profile(store, "Uttar Pradesh")
+    assert len(profile["dfc_station_warnings"]) == 9 and "unconfirmed" in profile["notes"][-1]
+    assert "dfc_station_warnings" not in logistics_insights.state_profile(store, "Goa")
+
+
 def read(name: str):
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 

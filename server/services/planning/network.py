@@ -30,7 +30,7 @@ TONNE = 1e-6               # quantities reconcile to this
 RUPEE = 0.01               # plans closer than this cost the same
 HOUR = 1e-9                # 1.1 h and 2.2 h add up to a hair over 3.3 h in floating point, which is not late
 MAX_OPTIONS = 20_000
-MAX_EXCLUSIONS = 20_000
+MAX_EXCLUSION_DETAILS = 20_000
 COST_SCALE = 1e6           # what the largest possible cost is scaled to, so that tolerances mean the same in every study
 SOLVED = ("optimal", "feasible_limit")
 
@@ -185,8 +185,28 @@ def fits(tonnes: float, capacity: float) -> bool:
     return tonnes <= capacity * (1 + 1e-9) + TONNE
 
 
-def eligible(tables: Tables) -> tuple[list[Option], dict[str, list[dict[str, str]]]]:
-    """Every usable (shipment, path), and for each shipment the paths left out with the reason."""
+@dataclass
+class _Exclusions:
+    """Count each rejected path once by its first failed rule, even after the detail budget runs out."""
+    details: list[str] = field(default_factory=list)
+    counts: dict[str, int] = field(default_factory=dict)
+    examples: dict[str, str] = field(default_factory=dict)
+
+    def record(self, path: str, why: dict[str, str], keep: bool) -> None:
+        rule, reason = next(iter(why.items()))
+        self.counts[rule] = self.counts.get(rule, 0) + 1
+        self.examples.setdefault(rule, reason)
+        if keep:
+            self.details.append(f"{path}: {reason}")
+
+    def export(self, key: str) -> dict[str, Any]:
+        total = sum(self.counts.values())
+        return {"row_id": key, "codes": ["path_not_usable"], "reasons": self.details,
+                "excluded_paths": total, "omitted_details": total - len(self.details), "counts_by_rule": self.counts}
+
+
+def eligible(tables: Tables, progress: Progress | None = None) -> tuple[list[Option], dict[str, _Exclusions]]:
+    """Every usable pair, with bounded exclusion details and complete counts for each shipment."""
     ends = defaultdict(list)
     for path_id in sorted(tables.paths):
         path = tables.paths[path_id]
@@ -194,25 +214,25 @@ def eligible(tables: Tables) -> tuple[list[Option], dict[str, list[dict[str, str
         ends[first.from_id, last.to_id, _cargo(first.cargo)].append(path_id)
     options, left_out = [], {}
     rejected = 0
-    for key in sorted(tables.shipments):
-        s, refused = tables.shipments[key], []
+    for i, key in enumerate(sorted(tables.shipments)):
+        if progress and i % 10 == 0:
+            progress.step("Checking shipment paths", i, len(tables.shipments))
+        s, refused = tables.shipments[key], _Exclusions()
         for destination in (s.destination_id, *tables.alternatives.get(key, ())):
             for path_id in ends.get((s.origin_id, destination, _cargo(s.cargo)), ()):
                 o = option(tables, s, path_id)
                 why = refusals(tables, s, o)
                 if why:
+                    refused.record(path_id, why, rejected < MAX_EXCLUSION_DETAILS)
                     rejected += 1
-                    if rejected > MAX_EXCLUSIONS:
-                        raise ToolInputError(f"A case has at least {rejected:,} excluded combinations of shipment and path. "
-                                             f"The limit is {MAX_EXCLUSIONS:,}. Remove unusable paths or narrow the study.")
-                    refused.append({"path_id": path_id, "reason": next(iter(why.values()))})
                 else:
                     if len(options) >= MAX_OPTIONS:
                         raise ToolInputError(f"A case has at least {len(options) + 1:,} combinations of shipment and path. "
                                              f"The limit is {MAX_OPTIONS:,}. Remove duplicate lanes or narrow the study. "
                                              "Splitting a study with shared capacity changes the answer.")
                     options.append(o)
-        left_out[key] = refused
+        if refused.counts:
+            left_out[key] = refused
     return options, left_out
 
 
@@ -524,7 +544,7 @@ def plan_network(request: NetworkPlanRequest | dict[str, Any], store=None, progr
         if site not in tables.sites or tables.sites[site].status != "candidate":
             raise ToolInputError("compare_without_sites: name candidate warehouses of this study")
     cases = [(OPTIMISED, tables, [])] + [(s.case_id, *changed(tables, s, n)) for n, s in enumerate(request.scenarios, start=1)]
-    choices = [eligible(seen) for _, seen, _ in cases]
+    choices = [eligible(seen, progress) for _, seen, _ in cases]
     progress.step("Checking the study", 1, 1)
     with Solver() as solver:
         study = _Study(request, tables, solver, progress)
@@ -607,8 +627,12 @@ class _Study:
         totals["solver"] = _solver_notes(plan, self.request.solver_seconds, totals.get("total_inr_per_month"))
         if case_id != OPTIMISED:
             totals["before_adapting"] = self._staying(tables)
-        exclusions = [{"row_id": key, "codes": ["path_not_usable"], "reasons": [f"{r['path_id']}: {r['reason']}" for r in refused]}
-                      for key, refused in left_out.items() if refused]
+        exclusions = [refused.export(key) for key, refused in left_out.items()]
+        omitted = sum(e["omitted_details"] for e in exclusions)
+        if omitted:
+            self.warnings.append(warning("exclusion_details_limited", f"Details of {omitted:,} excluded paths were omitted.",
+                                         "All eligible paths were considered. Counts include every excluded path.",
+                                         "See exclusions for counts by shipment and first failed rule.", case_id=case_id))
         if solved:
             totals["against_baseline"] = self._against(plan.tonnes, totals)
             if case_id == OPTIMISED:
@@ -726,8 +750,10 @@ class _Reasons:
 
     def __call__(self, key: str) -> str:
         if not self.options[key]:
-            refused = self.left_out.get(key) or []
-            return "; ".join(sorted({r["reason"] for r in refused})) or "no path runs from its origin to its destination with this cargo"
+            refused = self.left_out.get(key)
+            if not refused:
+                return "no path runs from its origin to its destination with this cargo"
+            return "; ".join(sorted(refused.examples.values()))
         limits = set()
         for o in self.options[key]:
             limits |= {f"lane {x} is full" for x in o.lanes if self.lanes.get(x, 0.0) >= self.tables.lanes[x].capacity_tonnes - TONNE}

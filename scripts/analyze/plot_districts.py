@@ -90,10 +90,19 @@ def render_district_map(store, metric: str, state: str | None = None, *, output_
     for i in range(n_classes if finite.size else 0):
         label = f"{_format(edges[i], decimals)} – {_format(edges[i + 1], decimals)}"
         legend.append({"range": label, "color": colors[i]})
-    caveats = li._metric_caveats(table, definition)
-    flagged = {key for key, text in zip(table["_key"], caveats) if text}
-    flagged_names = [f"{d} ({s})" for s, c, d in zip(polygons["state"], polygons["district_code"], polygons["district"])
-                     if li._district_key(s, c, d) in flagged]
+    caveats = dict(zip(table["_key"], li._metric_caveats(store, table, definition)))
+    warnings = [caveats.get(li._district_key(s, c, d))
+                for s, c, d in zip(polygons["state"], polygons["district_code"], polygons["district"])]
+    flagged = {f"{d} ({s})": text for s, d, text in zip(polygons["state"], polygons["district"], warnings) if text}
+    dfc = metric == "modal_shift_savings_pct" and bool(flagged)
+    summary = {}
+    if dfc:
+        summary = {"unconfirmed_dfc_districts": len(flagged), "station_warnings": flagged,
+                   "note": "Dotted districts rely on an unconfirmed DFC station. Verify access before using these savings."}
+    elif flagged:
+        summary = {"long_detour_districts": len(flagged), "examples": list(flagged)[:10],
+                   "note": f"Modelled road route over {li.DETOUR_RATIO:g}x the straight line; gis_rank_districts shows "
+                           "each district's caveat."}
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -110,12 +119,17 @@ def render_district_map(store, metric: str, state: str | None = None, *, output_
                                     linewidth=width)
         if (~has_data).any():  # hatched, so "no data" never reads as the lightest class
             polygons[~has_data].plot(ax=ax, facecolor=NODATA, edgecolor="#8a7f72", hatch="////", linewidth=width)
+        if dfc:
+            polygons[np.array([bool(w) for w in warnings])].plot(ax=ax, facecolor="none", edgecolor="#d18634",
+                                                               hatch="...", linewidth=width)
         ax.set_axis_off()
         ax.set_title(f"{definition['label']}\n{scope_name}, by district", fontsize=12, fontweight="bold", color=TEXT)
         handles = [Patch(facecolor=item["color"], edgecolor="#5A5248", label=item["range"]) for item in legend]
         if (~has_data).any():
             handles.append(Patch(facecolor=NODATA, edgecolor="#8a7f72", hatch="////", label="No data"))
-        ax.legend(handles=handles, title=definition["unit"], loc="lower left", fontsize=7, title_fontsize=8,
+        if dfc:
+            handles.append(Patch(facecolor=SURFACE, edgecolor="#d18634", hatch="...", label="Unconfirmed DFC station"))
+        ax.legend(handles=handles, title=definition["unit"], loc="upper right" if canon is None else "lower left", fontsize=7, title_fontsize=8,
                   frameon=False)
         for i, line in enumerate(FOOTER_LINES):
             fig.text(0.01, 0.012 + 0.016 * (len(FOOTER_LINES) - 1 - i), line, fontsize=6, color=MUTED)
@@ -128,10 +142,7 @@ def render_district_map(store, metric: str, state: str | None = None, *, output_
         "direction": definition["direction"], "scope": scope_name,
         "districts_mapped": int(np.isfinite(vals).sum()), "districts_without_data": int((~np.isfinite(vals)).sum()),
         "classes": legend, "outputs": {"png_map_path": str(output_path)},
-        **({"caveats": {
-            "long_detour_districts": len(flagged_names), "examples": flagged_names[:10],
-            "note": f"Modelled road route over {li.DETOUR_RATIO:g}x the straight line; gis_rank_districts shows "
-                    "each district's caveat."}} if flagged_names else {}),
+        **({"caveats": summary} if summary else {}),
     }
 
 

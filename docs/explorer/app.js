@@ -267,6 +267,9 @@
   }
   const titled = m => m.label + (m.unit ? ", " + m.unit : "");
   const facilityOf = m => Object.keys(NEAREST).find(f => m.key.startsWith(f + "_drive_time") || m.key.startsWith(f + "_road_distance"));
+  const dfcWarning = (m, i) => m.basis === "cost" ? D.metrics.dfc_warnings?.[i] || "" : "";
+  const dfcNote = count => count ? `⚠ In ${count} ${count === 1 ? "district" : "districts"}, the lowest price depends on an unconfirmed DFC station.` : "";
+  const metricTip = (m, i) => [show(m, m.v[i]), doubtful(m, i) ? "(long detour)" : "", dfcWarning(m, i)].filter(Boolean).join(" ");
   const doubtful = (m, i) => { const f = facilityOf(m); return !!f && D.metrics.nearest[f].detour.includes(i); };
   const ramp = (n, classes) => "c" + (classes <= 1 ? 2 : Math.round(n * 4 / (classes - 1)));       // the darkest class is always the highest
 
@@ -305,7 +308,7 @@
           + `<details class="about"${unfolded("figure")}><summary>${esc([m.unit && "In " + m.unit + ".", way].filter(Boolean).join(" ") || "About this figure")} How it is measured</summary>${m.description ? `<p>${esc(m.description)}</p>` : ""}${basisText(b)}</details>`
           + `<details class="about"${unfolded("layers", state.layers.length)}><summary>Facilities on the map${state.layers.length ? `: ${state.layers.length}` : ""}</summary><div class="ticks">${Object.entries(KINDS).map(([k, v]) => tick("l-" + k, v.label, state.layers.includes(k), `data-layer="${k}"`)).join("")}</div></details>`
           + tick("c-strict", "Leave out weak evidence", state.strict, 'data-set="strict"')
-          + `<p class="help">Hides figures with a long-detour warning and facilities whose point is unchecked or only that of a city.</p>`;
+          + `<p class="help">Hides figures with a long detour or an unconfirmed DFC station and facilities whose point is unchecked or only that of a city.</p>`;
       },
       show() { return ofFacilities() ? facilityList() : districtList(); },
     },
@@ -321,11 +324,15 @@
       },
       show() {
         const list = Object.keys(state.weights).map(k => metric[k]), rows = state.pins.map(id => resolve(id).i), first = metric[Object.keys(state.weights)[0]] || metric[START.metric];
-        const result = rows.length ? compare(list, rows, state.weights) : null, seen = shade(dist.map(d => ({ i: d.i, value: first.v[d.i] })), classesOf(first), titled(first), "The map shows the first figure of the list.");
+        const result = rows.length ? compare(list, rows, state.weights) : null;
+        const mapNote = dfcNote(dist.filter(d => dfcWarning(first, d.i)).length);
+        const seen = shade(dist.map(d => ({ i: d.i, value: first.v[d.i] })), classesOf(first), titled(first), ["The map shows the first figure of the list.", mapNote].filter(Boolean).join(" "));
+        const cost = list.find(m => m.basis === "cost");
         return {
           title: rows.length ? `Comparison of ${rows.length} district${rows.length > 1 ? "s" : ""}` : "No district chosen yet", basis: null, rows: [], html: comparison(result, list),
-          file: result && { name: "comparison", columns: ["state", "district", "lgd_code", "rank", "score", ...list.flatMap(m => [m.key, m.key + "_percentile"])],
-            rows: result.items.map(it => [dist[it.row].state, dist[it.row].raw, dist[it.row].code, it.rank, it.overall, ...it.cells.flatMap(c => [c.value, c.score])]) },
+          file: result && { name: "comparison", columns: ["state", "district", "lgd_code", "rank", "score", ...list.flatMap(m => [m.key, m.key + "_percentile"]), ...(cost ? ["dfc_warning"] : [])],
+            rows: result.items.map(it => [dist[it.row].state, dist[it.row].raw, dist[it.row].code, it.rank, it.overall, ...it.cells.flatMap(c => [c.value, c.score]), ...(cost ? [dfcWarning(cost, it.row)] : [])]) },
+          tip: i => metricTip(first, i),
           map: { ...seen, chosen: rows, names: rows.map(i => ({ x: dist[i].x, y: dist[i].y, text: dist[i].name })) },
           method: ["Every figure is placed among all districts of India: 100 is the best district, 0 the worst. The score is the weighted mean of these places. A missing figure is left out and the other weights grow in proportion.", "The weights are yours; they are no official standard."],
         };
@@ -400,22 +407,23 @@
   };
 
   function districtList() {
-    const m = metric[state.metric], known = inState(), rows = known.filter(d => !(state.strict && (missing(m.v[d.i]) || doubtful(m, d.i))))
-      .map(d => ({ id: d.id, i: d.i, name: d.name, under: d.state, find: d.name + " " + d.state + " " + d.also.join(" "), value: m.v[d.i], place: m.pct?.[d.i] ?? null, warn: doubtful(m, d.i) }));
+    const m = metric[state.metric], known = inState(), rows = known.filter(d => !(state.strict && (missing(m.v[d.i]) || doubtful(m, d.i) || dfcWarning(m, d.i))))
+      .map(d => ({ id: d.id, i: d.i, name: d.name, under: d.state, find: d.name + " " + d.state + " " + d.also.join(" "), value: m.v[d.i], place: m.pct?.[d.i] ?? null, warn: doubtful(m, d.i), station: dfcWarning(m, d.i) }));
     const left = known.length - rows.length, b = D.metrics.basis[m.basis], long = rows.filter(r => r.warn).length;
+    const stationNote = items => dfcNote(items.filter(r => r.station).length);
     return {
       title: count => `${count} district${count === 1 ? "" : "s"}${state.state ? " of " + state.state : ""}: ${m.label}`, basis: b, rows,
-      note: [left ? `${left} left out because the figure is missing or doubtful.` : "", long ? `⚠ marks ${long} with a long detour: the road is over three times the straight line. The highway network may lack a nearer road.` : "", tabs()].filter(Boolean),
+      note: [left ? `${left} left out because the figure is missing or doubtful.` : "", long ? `⚠ marks ${long} with a long detour: the road is over three times the straight line. The highway network may lack a nearer road.` : "", stationNote(rows), tabs()].filter(Boolean),
       columns: [
         { label: "District", of: r => r.name, main: true },
-        { label: m.categories ? "Mode" : m.unit === "persons" ? "Residents" : m.unit[0].toUpperCase() + m.unit.slice(1), of: r => r.value, show: r => esc(show(m, r.value)) + (r.warn ? ' <span title="Long detour">⚠</span>' : ""), num: !m.categories, up: m.direction === "lower_is_better" },
+        { label: m.categories ? "Mode" : m.unit === "persons" ? "Residents" : m.unit[0].toUpperCase() + m.unit.slice(1), of: r => r.value, show: r => esc(show(m, r.value)) + (r.station ? `<small>⚠ ${esc(r.station)}</small>` : "") + (r.warn ? ' <span title="Long detour">⚠</span>' : ""), num: !m.categories, up: m.direction === "lower_is_better" },
         ...(m.pct && !m.categories ? [{ label: "Percentile", of: r => r.place, show: r => missing(r.place) ? "—" : number(r.place, 0), num: true }] : []),
       ],
       sort: { column: m.categories ? 0 : 1, up: m.categories || m.direction === "lower_is_better" }, take: ["sites", "demand"],
-      file: { name: "districts_" + m.key, columns: ["state", "district", "lgd_code", m.key, "unit", "percentile_100_is_best", "long_detour", "date", "run"],
-        row: r => [dist[r.i].state, dist[r.i].raw, dist[r.i].code, r.value, m.unit, r.place, r.warn ? "yes" : "", b.date, D.meta.stage4_run_id] },
-      map: rows => ({ ...shade(rows, classesOf(m), titled(m)), points: facilitiesShown().filter(h => h.x !== undefined).map(dot), layers: state.layers }),
-      tip: i => show(m, m.v[i]) + (doubtful(m, i) ? " (long detour)" : ""),
+      file: { name: "districts_" + m.key, columns: ["state", "district", "lgd_code", m.key, "unit", "percentile_100_is_best", "long_detour", "date", "run", ...(m.basis === "cost" ? ["dfc_warning"] : [])],
+        row: r => [dist[r.i].state, dist[r.i].raw, dist[r.i].code, r.value, m.unit, r.place, r.warn ? "yes" : "", b.date, D.meta.stage4_run_id, ...(m.basis === "cost" ? [r.station] : [])] },
+      map: rows => ({ ...shade(rows, classesOf(m), titled(m), stationNote(rows)), points: facilitiesShown().filter(h => h.x !== undefined).map(dot), layers: state.layers }),
+      tip: i => metricTip(m, i),
     };
   }
 
@@ -443,7 +451,7 @@
     if (!result) return `<p class="empty">Every weight is 0, so there is no score. Give at least one figure a weight above 0.</p>${table(["Figure", "Weight"], list.map(m => [esc(m.label), weight(m)]))}`;
     const head = result.items.map(it => `<th scope="col"><button type="button" class="name" data-do="pick" data-arg="${esc(dist[it.row].id)}">${esc(dist[it.row].name)}</button><small>${esc(dist[it.row].state)}</small>${button("Remove", "unpin", dist[it.row].id, `class="plain" aria-label="Remove ${esc(dist[it.row].name)}"`)}</th>`).join("");
     const score = `<tr class="total"><th scope="row">Score<small>0 to 100, weighted</small></th>${result.items.map(it => `<td><b>${it.overall === null ? "—" : number(it.overall, 1)}</b>${it.rank ? `<small>place ${it.rank}</small>` : ""}${it.left_out.length ? `<small>without ${esc(it.left_out.join(", "))}</small>` : ""}</td>`).join("")}</tr>`;
-    const body = list.map((m, k) => `<tr><th scope="row">${esc(m.label)}<small>${m.direction === "lower_is_better" ? "lower is better" : "higher is better"}</small>${weight(m)}${list.length > 1 ? button("Remove", "drop-metric", m.key, `class="plain" aria-label="Remove ${esc(m.label)}"`) : ""}</th>${result.items.map(it => { const c = it.cells[k]; return `<td>${c.value === null ? "not available" : esc(show(m, c.value))}${c.score === null ? "" : bar(c.score) + `<small>percentile ${number(c.score, 0)}</small>`}</td>`; }).join("")}</tr>`).join("");
+    const body = list.map((m, k) => `<tr><th scope="row">${esc(m.label)}<small>${m.direction === "lower_is_better" ? "lower is better" : "higher is better"}</small>${weight(m)}${list.length > 1 ? button("Remove", "drop-metric", m.key, `class="plain" aria-label="Remove ${esc(m.label)}"`) : ""}</th>${result.items.map(it => { const c = it.cells[k], warning = dfcWarning(m, it.row); return `<td>${c.value === null ? "not available" : esc(show(m, c.value))}${warning ? `<small>⚠ ${esc(warning)}</small>` : ""}${c.score === null ? "" : bar(c.score) + `<small>percentile ${number(c.score, 0)}</small>`}</td>`; }).join("")}</tr>`).join("");
     const some = (start, cells) => cells.length ? [start + cells.map(c => `${esc(inline(c.label))} (${esc(show(metric[c.key], c.value))})`).join(" and for ")] : [];
     const words = result.items.map(it => `<li><b>${esc(dist[it.row].name)}</b>: ${[...some("among the best 30 % for ", it.strengths), ...some("among the last 30 % for ", it.gaps)].join("; ") || (it.overall === null ? "no figure is available" : `close to the middle in every figure${it.left_out.length ? " that is available" : ""}`)}.</li>`).join("");
     return `<div class="wide"><table class="compare"><thead><tr><td></td>${head}</tr></thead><tbody>${score}${body}</tbody></table></div><h3>In words</h3><ul>${words}</ul><p class="help">Percentile 80 means better than about 80 % of the districts of India; 100 is the best. A missing figure is left out, and the other weights grow in proportion.</p>`;

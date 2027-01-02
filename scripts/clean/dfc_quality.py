@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+DFC_MODE = "Dedicated Freight Corridor (DFC)"
+
 
 def station_warnings(stations: pd.DataFrame) -> dict[str, str]:
     """The register explicitly flags stations missing from the cited DFCCIL list.

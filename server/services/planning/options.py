@@ -31,7 +31,7 @@ def options(store) -> dict[str, Any]:
         "limits": {"scenarios": model.MAX_SCENARIOS, "candidates": model.MAX_CANDIDATES, "existing_sites": model.MAX_EXISTING, "demand": model.MAX_DEMAND,
                    "facilities": model.MAX_FACILITIES, "records": model.MAX_RECORDS, "shipments": model.MAX_SHIPMENTS, "lanes": model.MAX_LANES,
                    "warehouses": model.MAX_WAREHOUSES, "nodes": model.MAX_NODES, "paths": model.MAX_PATHS, "routes": model.MAX_PAIRS,
-                   "eligible_combinations": network.MAX_OPTIONS, "excluded_combinations": network.MAX_EXCLUSIONS},
+                   "eligible_combinations": network.MAX_OPTIONS, "exclusion_details": network.MAX_EXCLUSION_DETAILS},
         "place_columns": {kind: place_import.columns(kind) for kind in place_import.KINDS},
     }
 

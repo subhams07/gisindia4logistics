@@ -33,6 +33,7 @@ from typing import Any, Iterable, Optional
 import numpy as np
 import pandas as pd
 
+from scripts.clean.dfc_quality import DFC_MODE, station_warnings
 from scripts.clean.name_words import named_by
 from scripts.clean.port_names import port_label
 from scripts.clean.standardize import canonical_port_label, clean_state_name
@@ -427,8 +428,35 @@ def detour_caveat(road_km: Any, straight_km: Any) -> Optional[str]:
     return None
 
 
-def _metric_caveats(table: pd.DataFrame, metric: dict[str, Any]) -> pd.Series:
-    """Per-district caveats for the road-route metrics (None for every other metric)."""
+@functools.lru_cache(maxsize=4)
+def _dfc_warnings_cached(data_dir: Path, stamp: tuple) -> dict[tuple, str]:
+    """Only a winning DFC price affects the published savings, emissions and mode counts."""
+    from scripts.analyze.producer_io import district_dfc_station
+
+    modal = read_table(data_dir, "analysis/district_freight_modal_split.csv")
+    winners = modal.loc[modal["optimal_mode"] == DFC_MODE]
+    if winners.empty:
+        return {}
+    nearest = district_dfc_station(winners, data_dir)
+    if nearest is None:
+        return {}
+    warnings = station_warnings(read_table(data_dir, "rail/dfc_stations.csv"))
+    return {_district_key(row.state, row.district_code, row.district): warnings[name]
+            for row, name in zip(winners.itertuples(), nearest["dfc_station_name"]) if name in warnings}
+
+
+def _dfc_caveats(store, table: pd.DataFrame) -> pd.Series:
+    root = _data_dir(store)
+    stamp = tuple(_mtime(root / path) for path in ("analysis/district_freight_modal_split.csv", "rail/dfc_stations.csv",
+                                                   "administrative/india_districts_lgd.parquet", "administrative/india_districts_lgd.geojson"))
+    warnings = _dfc_warnings_cached(root, stamp) if stamp[0] and stamp[1] else {}
+    return pd.Series([warnings.get(k) for k in table["_key"]], index=table.index, dtype=object)
+
+
+def _metric_caveats(store, table: pd.DataFrame, metric: dict[str, Any]) -> pd.Series:
+    """One caveat per district when the selected figure depends on uncertain evidence."""
+    if metric["key"] == "modal_shift_savings_pct":
+        return _dfc_caveats(store, table)
     none = pd.Series([None] * len(table), index=table.index, dtype=object)
     for suffix in ("_drive_time_hours", "_road_distance_km"):
         if metric["key"].endswith(suffix):
@@ -622,7 +650,7 @@ def rank_districts(store, metric: str, state: Optional[str] = None, order: str =
     for st, idx in scope.groupby("state").groups.items():
         state_pct.update(dict(zip(idx, _percentile_of(values.loc[idx], values.loc[idx], higher))))
     ranked = scope_values.dropna().sort_values(ascending=not higher if order == "best" else higher, kind="mergesort")
-    caveats = _metric_caveats(table, definition)
+    caveats = _metric_caveats(store, table, definition)
     rows = []
     for position, idx in enumerate(ranked.index[:limit], start=1):
         row = table.loc[idx]
@@ -637,7 +665,9 @@ def rank_districts(store, metric: str, state: Optional[str] = None, order: str =
         rows.append(item)
     notes = ["Percentiles are direction-adjusted: 100 is best nationally (or within the state)."]
     flagged = int(caveats.loc[scope.index].notna().sum())
-    if flagged:
+    if flagged and metric == "modal_shift_savings_pct":
+        notes.append(f"Savings in {flagged} district(s) in scope depend on unconfirmed DFC stations. Check the station named in each caveat.")
+    elif flagged:
         notes.append(f"{flagged} district(s) in scope have a modelled route over {DETOUR_RATIO:g}x the straight line; "
                      "their rows carry a 'caveat'.")
     return {
@@ -675,7 +705,7 @@ def compare_districts(store, request: dict[str, Any]) -> dict[str, Any]:
         seen.add(row["_key"])
         rows.append(row)
 
-    caveats = {d["key"]: _metric_caveats(table, d) for d in definitions}
+    caveats = {d["key"]: _metric_caveats(store, table, d) for d in definitions}
     items = []
     for row in rows:
         metric_results, available = [], {}
@@ -1013,6 +1043,12 @@ def state_profile(store, state: str) -> dict[str, Any]:
             "not complete national inventories." + (" null: the loaded data has no file for this type." if None in facility_counts.values() else ""),
         ],
     }
+    if modes.get(DFC_MODE):
+        affected = _dfc_caveats(store, rows).dropna()
+        if not affected.empty:
+            out_profile["notes"].append(f"Of {modes[DFC_MODE]} districts where DFC is cheapest, {len(affected)} rely on unconfirmed stations.")
+            out_profile["dfc_station_warnings"] = [
+                {**_district_identity(rows.loc[i]), "caveat": caution} for i, caution in affected.items()]
     if "pop_2026_projected" in rows.columns and rows["pop_2026_projected"].notna().any():
         out_profile["population_2026_projected"] = int(pd.to_numeric(rows["pop_2026_projected"], errors="coerce").sum())
     return out_profile

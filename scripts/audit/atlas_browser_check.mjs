@@ -317,6 +317,18 @@ const CHECKS = {
     await p.until(`/New Bharuch is unconfirmed/.test(document.querySelector("#detail").innerText)`, 8000);
     ok(/Freight corridor/.test(await p.text("#detail")), "the unconfirmed station is flagged alongside the corridor price");
     await p.picture("dfc_warning");
+    await p.open("figure=modal_shift_savings_pct");
+    await p.set("#within", "Etawah");
+    ok(/New Etawah is unconfirmed/.test(await p.text("#list")) && /unconfirmed DFC/.test(await p.text("#legend")), "the table and map flag the station");
+    await p.click('#list-filter [data-do="csv"]');
+    ok(/New Etawah is unconfirmed/.test(readFileSync(await p.saved("districts_modal_shift_savings_pct.csv"), "utf8")), "the district export names the station");
+    await p.set("#c-strict", true);
+    same(await p.count("#list tbody tr"), 0, "weak evidence filter removes this saving");
+    await p.open("show=compare&compare=d:Uttar Pradesh~ETAWAH|d:Maharashtra~PUNE&weights=modal_shift_savings_pct~1");
+    ok(/New Etawah is unconfirmed/.test(await p.text("table.compare")), "the comparison flags the station");
+    await p.picture("dfc_compare");
+    await p.click('#list [data-do="csv"]');
+    ok(/New Etawah is unconfirmed/.test(readFileSync(await p.saved("comparison.csv"), "utf8")), "the comparison export names the station");
     // The details of a place need their own files, whatever page is open.
     await p.open("show=estates&place=d:Madhya Pradesh~INDORE"); await p.until(`/Likely ports/.test(document.querySelector("#detail").innerText)`, 8000);
     await p.open("show=sources"); await p.place("#find", "Kerala"); same([await p.value("#c-state"), await p.count("#list tbody tr")], ["Kerala", 14], "a state that is searched from the sources opens its districts");

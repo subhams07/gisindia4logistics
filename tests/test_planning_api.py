@@ -238,7 +238,7 @@ def test_a_network_study_from_files(local, store):
 def test_what_a_form_needs(local, store):
     offered, blank = local.get(f"{BASE}/options").json(), local.get(f"{BASE}/templates").json()
     assert len(offered["ports"]) == 22 and offered["limits"]["scenarios"] == 5
-    assert offered["limits"]["eligible_combinations"] == offered["limits"]["excluded_combinations"] == 20_000
+    assert offered["limits"]["eligible_combinations"] == offered["limits"]["exclusion_details"] == 20_000
     assert {r["name"]: r["default"] for r in offered["rates"]}["road_linehaul_rate"] == 3.3
     assert blank["places"]["sites.csv"].startswith("site_id,role,") and "study.json" in blank["network"] and blank["network_example"] == example()
 

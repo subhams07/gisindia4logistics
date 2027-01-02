@@ -424,6 +424,9 @@ def _check_paths(c: _Checks, nodes, lanes) -> None:
             c.issue("paths", i, "second_lane_id", "the transfer is not at a warehouse", "Only a warehouse can transfer goods")
         elif kind(first.from_id) == "warehouse" or kind(second.to_id) == "warehouse" or first.from_id == second.to_id:
             c.issue("paths", i, "second_lane_id", "the path has more than one transfer or returns to its start", "Use one transfer between two other nodes")
+        elif "handling" in first.included_charges and "handling" in second.included_charges:
+            c.issue("paths", i, "second_lane_id", "both lanes include handling for the same transfer",
+                    "Count handling once, preferably in the warehouse row")
         elif not same_cargo(first.cargo, second.cargo):
             c.issue("paths", i, "second_lane_id", "the two lanes carry different cargo", "Use lanes for the same cargo")
 
@@ -458,6 +461,7 @@ def locate(request: NetworkPlanRequest, store, lines: Mapping[str, list[int]] | 
     """The registered place of every node, and problems with the locations. ``states`` has the state typed on a line of the nodes."""
     c = _Checks(request, lines)
     found = []
+    ports = set()
     for i, node in enumerate(request.nodes):
         place, problem = places.resolve_one(store, node.location, states.get(lines["nodes"][i]) if lines and states else None)
         found.append(place)
@@ -465,6 +469,12 @@ def locate(request: NetworkPlanRequest, store, lines: Mapping[str, list[int]] | 
             c.issue("nodes", i, "location", problem, "Correct it, or give latitude and longitude")
         elif node.kind == "port" and (node.location.type != "hub" or node.location.hub_type != "port" or not (node.location.code or "").strip()):
             c.issue("nodes", i, "location", "a port needs its registered code", "Use hub_type port and its hub_code")
+        elif node.kind == "port":
+            # All accepted identifiers resolve to the register name, including external codes.
+            if place.canonical_name in ports:
+                c.issue("nodes", i, "location", "this registered port already has a node",
+                        "Use one node for the port in all lanes, alternatives and closures")
+            ports.add(place.canonical_name)
     return found, c.issues
 
 

@@ -16,7 +16,8 @@ Data version stays `2026.12`. The Linux image was built and tested in a virtual 
 ### Planning safeguards
 - Saved folders include a manifest. Overwriting requires the original files to be intact, with no extra files. Choose a new folder for older exports.
 - User-entered coordinates stay out of shared routing caches. Warehouse comparisons account for missing travel times even when the same customers are already covered.
-- Network studies check handling charges in each scenario, require registered ports and stop as soon as either eligible or excluded shipment and path combinations exceed 20,000 in a case.
+- Network studies reject duplicate port registrations and overlapping transfer handling charges. The 20,000 limit applies to eligible combinations. Larger exclusion lists retain counts by shipment and rule. A zero-cost baseline shows only the absolute cost change.
+- Savings rankings, comparisons, state profiles and atlas downloads flag unconfirmed stations when DFC is cheapest.
 - Freight simulations return `dfc_station_warnings`. The atlas and freight studies identify prices that depend on unconfirmed stations. Published prices are unchanged.
 
 ### Added

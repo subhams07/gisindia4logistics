@@ -472,7 +472,10 @@ def _network(result: PlanningResult) -> tuple[str, str]:
         opened = f"It opens {', '.join(t['opened_site_ids'])}." if t["opened_site_ids"] else "It opens no new warehouse."
         if versus["saving_inr_per_month"] is not None:
             saved = versus["saving_inr_per_month"]
-            said = f"{money(abs(saved))} ({num(abs(versus['saving_percent'] or 0))}%) {'less' if saved > 0 else 'more'} than today for the same work" if abs(saved) >= 0.01 else "the same as today"
+            percent = versus["saving_percent"]
+            relative = "" if percent is None else f" ({num(abs(percent))}%)"
+            said = (f"{money(abs(saved))}{relative} {'less' if saved > 0 else 'more'} than today for the same work"
+                    if abs(saved) >= 0.01 else "the same as today")
         else:
             said = "which is not compared with today as a saving, because the service differs"
         body = [para(f"The plan costs {money(t['total_inr_per_month'])} a month, {said}.", opened, lead=True),

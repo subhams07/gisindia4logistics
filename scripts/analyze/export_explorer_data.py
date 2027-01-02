@@ -38,7 +38,7 @@ from scripts.analyze.district_metrics import (
 from scripts.analyze.nh_travel_matrix import _district_points
 from scripts.analyze.port_hinterland_model import COMMERCIAL_PORT_MATRIX_DATA, PORT_MATRIX_DATA
 from scripts.analyze.producer_io import district_dfc_station, is_island_state
-from scripts.clean.dfc_quality import station_warnings
+from scripts.clean.dfc_quality import DFC_MODE, station_warnings
 from scripts.clean.graph_builder import PROJ_EPSG
 from scripts.clean.terminal_register import read_register, terminal_status
 
@@ -576,7 +576,8 @@ def export_all(*, data_dir: Path = DEFAULT_DATA_DIR, out_dir: Path = DEFAULT_OUT
 
     of_districts, of_states = _outlines(districts, states["state"])
     layer("states.geojson", gpd.GeoDataFrame({"state": states["state"].astype(str)}, geometry=of_states, crs=4326), 36)
-    layer("districts.geojson", gpd.GeoDataFrame(_district_records(data_dir, districts, summary), geometry=of_districts, crs=4326), 780)
+    records = _district_records(data_dir, districts, summary)
+    layer("districts.geojson", gpd.GeoDataFrame(records, geometry=of_districts, crs=4326), 780)
     dfc = gpd.read_file(data_dir / "rail" / "dfc_network.geojson").to_crs(4326)
     layer("dfc.geojson", gpd.GeoDataFrame(
         {"name": dfc["name"].astype(str), "corridor": dfc["corridor"].astype(str), "length_km": [_clean_num(x, 1) for x in dfc["length_km"]],
@@ -592,7 +593,10 @@ def export_all(*, data_dir: Path = DEFAULT_DATA_DIR, out_dir: Path = DEFAULT_OUT
     document("port_matrix_compact.json", {
         **gravity, "ports": [{k: p.get(k) for k in ("key", "name", "short", "major", "cap_mt", "unlocode", "lon", "lat")} for p in hubs["ports"]],
         "t": [[None if away else _clean_num(h, 2) for h in row] for row, away in zip(hours, island)]})
-    document("metrics.json", _metrics(data_dir, districts, _basis(versions["datasets"], roads)))
+    metrics = _metrics(data_dir, districts, _basis(versions["datasets"], roads))
+    # The comparison and CSV work even if the separate geometry download fails.
+    metrics["dfc_warnings"] = {str(i): r["dfc_warning"] for i, r in enumerate(records) if r["opt_mode"] == DFC_MODE and r["dfc_warning"]}
+    document("metrics.json", metrics)
     document("places.json", _places(data_dir, districts))
     with tempfile.TemporaryDirectory(prefix="gis4l_atlas_") as scratch:
         graph = estate_access.highway_graph(data_dir, Path(cache_dir or scratch))

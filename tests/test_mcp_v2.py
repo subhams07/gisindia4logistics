@@ -473,6 +473,10 @@ def test_district_map_over_both_transports(store, monkeypatch, tmp_path):
     assert "caveats" not in json.loads(local["content"][0]["text"])           # Goa's gap closed in 2.3.0
     tripura = call("gis_plot_district_map", {"metric": "port_drive_time_hours", "state": "Tripura"})
     assert json.loads(tripura["content"][0]["text"])["caveats"]["long_detour_districts"] == 8
+    savings = call("gis_plot_district_map", {"metric": "modal_shift_savings_pct", "state": "Uttar Pradesh"})
+    caveats = json.loads(savings["content"][0]["text"])["caveats"]
+    assert caveats["unconfirmed_dfc_districts"] == 9 and "long_detour_districts" not in caveats
+    assert "New Etawah" in caveats["station_warnings"]["ETAWAH (Uttar Pradesh)"]
 
 
 def test_village_map_carries_the_boundary_disclaimer():
