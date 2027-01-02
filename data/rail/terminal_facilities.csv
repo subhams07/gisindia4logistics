@@ -1,0 +1,128 @@
+facility_id,name,facility_type,serving_station,station_code,state,district,district_code,latitude,longitude,coord_precision,roster_name,source_url,vintage,note
+GCT-0001,Vadalapudi,gct,Vadalapudi,,Andhra Pradesh,Visakhapatnam,520,17.69627,83.18315,unverified,Vadalapudi,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0002,Jaggayyapet,gct,Jaggayyapet,,Andhra Pradesh,NTR,749,16.89166,80.0993,unverified,Jaggayyapet,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0003,Krishnapatnam,gct,Krishnapatnam,,Andhra Pradesh,Tirupati,752,14.253,80.133,unverified,Krishnapatnam,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0004,Kamalajari,gct,Kamalajari,,Assam,KAMRUP METRO,618,26.09073,91.94629,unverified,Kamalajari,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0005,Ramnagar FCI GCT Terminal,gct,Ramnagar FCI GCT Terminal,,Assam,CACHAR,282,24.8358,92.76657,unverified,Ramnagar FCI GCT Terminal,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0006,Bihara,gct,Bihara,BHZ,Assam,CACHAR,282,24.96282,92.68905,station,Bihara,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0007,Jogighopa,gct,Jogighopa,JPZ,Assam,BONGAIGAON,281,26.24154,90.57638,station,Jogighopa,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0008,Baihata,gct,Baihata,BIZ,Assam,KAMRUP RURAL,291,26.34371,91.68434,station,Baihata,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0009,Chamua,gct,Chamua,CAMU,Bihar,Pashchim Champaran,211,27.1377,84.40083,station,Chamua,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0010,Budhma,gct,Budhma,BDMA,Bihar,Madhepura,205,25.90277,86.85701,station,Budhma,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0011,Semra,gct,Semra,SRA,Bihar,Purba Champaran,213,26.71195,84.8137,station,Semra,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0012,Bhelwa,gct,Bhelwa,BLV,Bihar,Purba Champaran,213,26.99413,84.77836,station,Bhelwa,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0013,Mansi,gct,Mansi,MNE,Bihar,Khagaria,202,25.5094,86.55445,station,Mansi,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0014,Pasraha,gct,Pasraha,PSR,Bihar,Khagaria,202,25.40376,86.74388,station,Pasraha,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0015,Khudiram Bose Pusa,gct,Khudiram Bose Pusa,KRBP,Bihar,Samastipur,217,25.90643,85.67268,station,Khudiram Bose Pusa,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0016,Amagura,gct,Amagura,AGZ,Chhattisgarh,BASTAR,374,19.0681,82.14734,station,Amagura,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0017,Lajkura,gct,Lajkura,LJKR,Odisha,JHARSUGUDA,357,21.80902,83.88827,station,Lajkura,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0018,Narela,gct,Narela,NUR,Delhi,NORTH,80,28.84689,77.08573,station,Narela,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0019,Kayavarohan,gct,Kayavarohan,,Gujarat,VADODARA,461,22.0779,73.24968,unverified,Kayavarohan,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0020,Virochan Nagar,gct,Virochan Nagar,VCN,Gujarat,AHMADABAD,438,23.07848,72.19618,station,Virochan Nagar,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0021,Makansar,gct,Makansar,MU,Gujarat,MORBI,673,22.76035,70.90609,station,Makansar,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0022,Farukh Nagar,gct,Farukh Nagar,FN,Haryana,GURUGRAM,62,28.46707,76.82849,station,Farukh Nagar,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0023,Lahli,gct,Lahli,LHLL,Haryana,ROHTAK,73,28.85432,76.44534,station,Lahli,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0024,Bhattu,gct,Bhattu,BHT,Haryana,FATEHABAD,61,29.38732,75.34013,station,Bhattu,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0025,Naultha,gct,Naultha,NLH,Haryana,PANIPAT,71,29.31879,76.88971,station,Naultha,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0026,Palwal,gct,Palwal,PWL,Haryana,PALWAL,619,28.15184,77.34223,station,Palwal,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0027,Chintpurni Marg,gct,Chintpurni Marg,,Himachal Pradesh,UNA,26,31.7228,76.04832,unverified,Chintpurni Marg,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0028,Shivpoor,gct,Shivpoor,,Jharkhand,CHATRA,323,23.91825,84.97102,unverified,Shivpoor,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0029,Phulbasiya,gct,Phulbasiya,,Jharkhand,LATEHAR,335,23.86411,84.91062,unverified,Phulbasiya,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0030,Shivpur - Godawari Commodity Pvt. Ltd.,gct,Shivpur - Godawari Commodity Pvt. Ltd.,,Jharkhand,CHATRA,323,23.91808,84.97115,unverified,Shivpur - Godawari Commodity Pvt. Ltd.,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0031,Jarangdih,gct,Jarangdih,JAN,Jharkhand,BOKARO,322,23.76955,85.92881,station,Jarangdih,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0032,Gua,gct,Gua,GUA,Jharkhand,WEST SINGHBHUM,343,22.21852,85.3819,station,Gua,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0033,Hirenanduru,gct,Hirenanduru,HQR,Karnataka,Kalaburagi,538,17.25822,76.87221,station,Hirenanduru,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0034,Wadi,gct,Wadi,WADI,Karnataka,Kalaburagi,538,17.05431,76.99155,station,Wadi,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0035,Balaramapuram,gct,Balaramapuram,BRAM,Kerala,Thiruvananthapuram,565,8.43011,77.05132,station,Balaramapuram,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0036,Nipania,gct,Nipania,NPI,Chhattisgarh,BALODA BAZAR,644,21.82643,82.04428,station,Nipania,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0037,Taloja Panchanand,gct,Taloja Panchanand,TPND,Maharashtra,RAIGAD,491,19.0789,73.08732,station,Taloja Panchanand,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0038,New Makardhokda,gct,New Makardhokda,,Maharashtra,NAGPUR,484,20.8748,79.20919,unverified,New Makardhokda,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0039,Ghuggus,gct,Ghuggus,,Maharashtra,CHANDRAPUR,473,19.94279,79.11393,unverified,Ghuggus,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0040,Moorsa,gct,Moorsa,,Maharashtra,CHANDRAPUR,473,19.9933,79.13863,unverified,Moorsa,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0041,Sindi,gct,Sindi,SNI,Maharashtra,WARDHA,498,20.81645,78.88334,station,Sindi,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0042,Kalmeshwar,gct,Kalmeshwar,KSWR,Maharashtra,NAGPUR,484,21.22907,78.91586,station,Kalmeshwar,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0043,Patas,gct,Patas,PAA,Maharashtra,PUNE,490,18.47327,74.46965,station,Patas,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0044,Varangaon,gct,Varangaon,VNA,Maharashtra,JALGAON,478,21.00971,75.90066,station,Varangaon,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0045,Lonavala-Malavli,gct,Lonavala-Malavli,,Maharashtra,PUNE,490,18.74586,73.47724,unverified,Lonavala-Malavli,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0046,Palasdari,gct,Palasdari,PDI,Maharashtra,RAIGAD,491,18.88409,73.32055,station,Palasdari,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0047,Kalamboli,gct,Kalamboli,KLMC,Maharashtra,RAIGAD,491,19.03562,73.11481,station,Kalamboli,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0048,Dinegaon,gct,Dinegaon,,Maharashtra,JALNA,479,19.85347,75.82174,unverified,Dinegaon,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0049,Khongsang,gct,Khongsang,,Manipur,TAMENGLONG,258,24.83584,93.48825,unverified,Khongsang,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0050,Machhapur,gct,Machhapur,MZY,Odisha,CUTTACK,350,20.569,85.76891,station,Machhapur,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0051,Talcher,gct,Talcher,TLHD,Odisha,ANUGUL,344,20.88665,85.20793,station,Talcher,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0052,Sukinda Road,gct,Sukinda Road,SKND,Odisha,JAJAPUR,356,20.97127,86.05375,station,Sukinda Road,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0053,Jaipur Keonjhar Road,gct,Jaipur Keonjhar Road,JJKR,Odisha,JAJAPUR,356,20.94354,86.13252,station,Jaipur Keonjhar Road,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0054,Paradeep,gct,Paradeep,,Odisha,JAGATSINGHPUR,355,20.27974,86.61227,unverified,Paradeep,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0055,Chhina,gct,Chhina,CHN,Punjab,GURDASPUR,32,31.90226,75.27199,station,Chhina,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0056,Kathunangal,gct,Kathunangal,KNG,Punjab,AMRITSAR,27,31.7287,75.01519,station,Kathunangal,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0057,Ladhuka,gct,Ladhuka,LDK,Punjab,FAZILKA,651,30.49849,74.11961,station,Ladhuka,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0058,Sanehwal,gct,Sanehwal,SNL,Punjab,LUDHIANA,36,30.83744,75.9795,station,Sanehwal,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0059,Chajli,gct,Chajli,CJL,Punjab,SANGRUR,43,30.04299,75.81229,station,Chajli,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0060,Samba,gct,Samba,SMBX,Jammu and Kashmir,SAMBA,624,32.52836,75.12026,station,Samba,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0061,Bhadwasi,gct,Bhadwasi,BWS,Rajasthan,NAGAUR,110,27.31136,73.66302,station,Bhadwasi,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0062,Ras Babra,gct,Ras Babra,,Rajasthan,BEAWAR,774,26.2995,74.17852,unverified,Ras Babra,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0063,Tondiarpet Marshalling Yard,gct,Tondiarpet Marshalling Yard,,Tamil Nadu,CHENNAI,568,13.13,80.29,unverified,Tondiarpet Marshalling Yard,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0064,Uttangal Mangalam,gct,Uttangal Mangalam,UMG,Tamil Nadu,CUDDALORE,570,11.53504,79.41916,station,Uttangal Mangalam,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0065,Mappedu,gct,Mappedu,,Tamil Nadu,TIRUVALLUR,589,13.03307,79.85303,village,Mappedu,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0066,Ramagundam,gct,Ramagundam,RDM,Telangana,PEDDAPALLI,682,18.76333,79.4351,station,Ramagundam,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0067,Uppalvai,gct,Uppalvai,UPW,Telangana,KAMAREDDY,685,18.42489,78.31611,station,Uppalvai,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0068,Jankampet,gct,Jankampet,JKM,Telangana,NIZAMABAD,516,18.70264,78.05386,station,Jankampet,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0069,Vishnupuram,gct,Vishnupuram,VNUP,Telangana,NALGONDA,514,16.70451,79.63879,station,Vishnupuram,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0070,Salaibanwa,gct,Salaibanwa,SLBN,Uttar Pradesh,SONBHADRA,184,24.42121,83.0089,station,Salaibanwa,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0071,Sathnaraini,gct,Sathnaraini,SNIE,Uttar Pradesh,FATEHPUR,142,25.79532,81.03942,station,Sathnaraini,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0072,Etah,gct,Etah,ETH,Uttar Pradesh,ETAH,138,27.57117,78.65392,station,Etah,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0073,Tinich,gct,Tinich,TH,Uttar Pradesh,BASTI,131,26.88228,82.63971,station,Tinich,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0074,Lar Road,gct,Lar Road,LRD,Uttar Pradesh,DEORIA,137,26.21389,83.91018,station,Lar Road,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0075,Campieganj,gct,Campieganj,CM,Uttar Pradesh,GORAKHPUR,148,27.05777,83.26738,station,Campieganj,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0076,Noli,gct,Noli,NOLI,Uttar Pradesh,GHAZIABAD,145,28.74657,77.31077,station,Noli,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0077,Shriraj Nagar,gct,Shriraj Nagar,SAGR,Uttar Pradesh,RAE BARELI,175,26.52263,81.07784,station,Shriraj Nagar,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0078,Dhamora,gct,Dhamora,DAM,Uttar Pradesh,RAMPUR,176,28.70713,79.08774,station,Dhamora,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0079,Janai Road,gct,Janai Road,JOX,West Bengal,HUGLI,312,22.72238,88.26511,station,Janai Road,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0080,Andal Jn,gct,Andal Jn,UDL,West Bengal,PASCHIM BARDDHAMAN,704,23.57901,87.18119,station,Andal Jn,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0081,Haripal,gct,Haripal,HPL,West Bengal,HUGLI,312,22.83116,88.11854,station,Haripal,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0082,Barabani,gct,Barabani,,West Bengal,PASCHIM BARDDHAMAN,704,23.74245,87.01818,unverified,Barabani,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0083,Deotala,gct,Deotala,DOTL,West Bengal,MALDAH,316,25.27433,88.29421,station,Deotala,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0084,Balurghat,gct,Balurghat,BLGT,West Bengal,DAKSHIN DINAJPUR,310,25.23265,88.75764,station,Balurghat,https://www.pib.gov.in/PressReleasePage.aspx?PRID=1910049,2023-03-23,
+GCT-0085,Nakanadooddi,gct,Nakanadooddi,,Andhra Pradesh,,,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,"The document prints the place name as the district. The station register has Nakkanadoddi (NKDO, Ananthapuramu); not confirmed to be the same place. coordinate pending."
+GCT-0086,Tummalacheruvu,gct,Tummalacheruvu,TMLU,Andhra Pradesh,Palnadu,751,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0087,Sanjamala,gct,Sanjamala,SJMA,Andhra Pradesh,Nandyal,755,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0088,Kairla,gct,Kairla,KAI,Rajasthan,PALI,111,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0089,Marwar Mundawa,gct,Marwar Mundawa,MDW,Rajasthan,NAGAUR,110,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,The station register spells it Marwar Mundwa. coordinate pending.
+GCT-0090,Khemli,gct,Khemli,KLH,Rajasthan,UDAIPUR,117,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0091,Bhupal Sagar,gct,Bhupal Sagar,BSJ,Rajasthan,CHITTAURGARH,95,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,The station register spells it Bhupalsagar. coordinate pending.
+GCT-0092,Sonu,gct,Sonu,SONU,Rajasthan,JAISALMER,103,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,The station register spells it Sanu. coordinate pending.
+GCT-0093,Hanwant,gct,Hanwant,HWT,Rajasthan,JODHPUR,107,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0094,Sundlak,gct,Sundlak,SDLK,Rajasthan,BARAN,89,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0095,Mandalgarh,gct,Mandalgarh,MLGH,Rajasthan,BHILWARA,92,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0096,New Saradhana,gct,New Saradhana,,Rajasthan,AJMER,86,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,On a Dedicated Freight Corridor. The station register has Saradhna (SDH); not confirmed to be the same place. coordinate pending.
+GCT-0097,Hirnoda,gct,Hirnoda,HDA,Rajasthan,JAIPUR,102,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0098,Paradeep (no. 2 of the 2026 list),gct,Paradeep,PRDP,Odisha,JAGATSINGHPUR,355,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0099,Between Kechobahal-Laikera,gct,Between Kechobahal-Laikera,,Odisha,JHARSUGUDA,357,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,Between two stations: Kechobahal (KOBL) and Laikera. coordinate pending.
+GCT-0100,Brajrajnagar,gct,Brajrajnagar,BRJN,Odisha,JHARSUGUDA,357,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,The station register spells it Brajarajnagar. coordinate pending.
+GCT-0101,Barpali Road,gct,Barpali Road,,Odisha,SUNDARGARH,373,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,"Not Barpali station (BRPL), which is in Bargarh district. coordinate pending."
+GCT-0102,Sogra,gct,Sogra,SOGR,Odisha,SAMBALPUR,371,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0103,Brundamal,gct,Brundamal,BXQ,Odisha,JHARSUGUDA,357,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0104,Jakhpura,gct,Jakhpura,JKPR,Odisha,JAJAPUR,356,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,The station register spells it Jakhapura Junction. coordinate pending.
+GCT-0105,Bondamunda Jn.,gct,Bondamunda Jn.,BNDM,Odisha,SUNDARGARH,373,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0106,Paradeep (no. 12 of the 2026 list),gct,Paradeep,PRDP,Odisha,JAGATSINGHPUR,355,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0107,Barauni-Garhara,gct,Barauni-Garhara,,Bihar,Begusarai,191,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,Two stations are named: Barauni (BJU) and Garhara (GHX). coordinate pending.
+GCT-0108,Jogiyara,gct,Jogiyara,JGA,Bihar,Darbhanga,195,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,The station register spells it Jogiara. coordinate pending.
+GCT-0109,Chausa,gct,Chausa,CSA,Bihar,Buxar,194,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288380,2026-07-23,coordinate pending.
+GCT-0110,New Daudkhan,gct,New Daudkhan,,Uttar Pradesh,ALIGARH,119,,,pending,,https://www.psuconnect.in/psu-news/dfccil-lists-commissioned-gati-shakti-cargo-terminals-across-seven-locations,2026-07-28,"On a Dedicated Freight Corridor, whose stations the station register does not have. coordinate pending."
+GCT-0111,New Sanjali,gct,New Sanjali,,Gujarat,BHARUCH,442,,,pending,,https://www.psuconnect.in/psu-news/dfccil-lists-commissioned-gati-shakti-cargo-terminals-across-seven-locations,2026-07-28,"On a Dedicated Freight Corridor, whose stations the station register does not have. coordinate pending."
+GCT-0112,New Bhaupur,gct,New Bhaupur,,Uttar Pradesh,KANPUR DEHAT,156,,,pending,,https://www.psuconnect.in/psu-news/dfccil-lists-commissioned-gati-shakti-cargo-terminals-across-seven-locations,2026-07-28,"On a Dedicated Freight Corridor, whose stations the station register does not have. coordinate pending."
+GCT-0113,New Gothangam,gct,New Gothangam,,Gujarat,SURAT,459,,,pending,,https://www.psuconnect.in/psu-news/dfccil-lists-commissioned-gati-shakti-cargo-terminals-across-seven-locations,2026-07-28,"On a Dedicated Freight Corridor, whose stations the station register does not have. coordinate pending."
+GCT-0114,New Gulaothi,gct,New Gulaothi,,Uttar Pradesh,BULANDSHAHR,134,,,pending,,https://www.psuconnect.in/psu-news/dfccil-lists-commissioned-gati-shakti-cargo-terminals-across-seven-locations,2026-07-28,"On a Dedicated Freight Corridor, whose stations the station register does not have. coordinate pending."
+GCT-0115,New Rewari,gct,New Rewari,,Haryana,REWARI,72,,,pending,,https://www.psuconnect.in/psu-news/dfccil-lists-commissioned-gati-shakti-cargo-terminals-across-seven-locations,2026-07-28,"On a Dedicated Freight Corridor, whose stations the station register does not have. coordinate pending."
+GCT-0116,Manesar,gct,Patli,PT,Haryana,GURUGRAM,62,,,pending,,https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jan/doc2026113755701.pdf,2026-01-13,At the Maruti Suzuki plant in Manesar; 10 km rail link to Patli station. coordinate pending.
+GCT-0117,Moinarband,gct,Moinarband,MRBD,Assam,CACHAR,282,,,pending,,https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jan/doc2026113755701.pdf,2026-01-13,coordinate pending.
+GCT-0118,Cinnamara,gct,Cinnamara,CMA,Assam,JORHAT,290,,,pending,,https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jan/doc2026113755701.pdf,2026-01-13,coordinate pending.
+GCT-0119,Habaipur,gct,Habaipur,HWX,Assam,HOJAI,709,,,pending,,https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jan/doc2026113755701.pdf,2026-01-13,coordinate pending.
+GCT-0120,Kendukona,gct,Kendukona,KDKN,Assam,KAMRUP RURAL,291,,,pending,,https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jan/doc2026113755701.pdf,2026-01-13,coordinate pending.
+GCT-0121,Basugaon,gct,Basugaon,BSGN,Assam,CHIRANG,612,,,pending,,https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jan/doc2026113755701.pdf,2026-01-13,coordinate pending.
+GCT-0122,Chayagaon,gct,Chayagaon,,Assam,,,,,pending,,https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jan/doc2026113755701.pdf,2026-01-13,"The document gives only the state. The station register has Chaygaon (CGON, Kamrup Rural), spelt differently. coordinate pending."
+GCT-0123,Shivlakha,gct,Shivlakha,,Gujarat,KACHCHH,449,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2310608,2026-09-15,The station register has no station of this name. coordinate pending.
+GCT-0124,Bhimasar,gct,Bhimasar,,Gujarat,KACHCHH,449,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2310608,2026-09-15,"Two places of the district have a station of this name, near Anjar (BMSB) and near Rapar (BMSR, BUBR); the document does not say which. coordinate pending."
+GCT-0125,Devaliya,gct,Devaliya,DVY,Gujarat,MORBI,673,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2310608,2026-09-15,coordinate pending.
+GCT-0126,Chandisar,gct,Chandisar,CDS,Gujarat,BANAS KANTHA,441,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2310608,2026-09-15,coordinate pending.
+GCT-0127,Linch,gct,Linch,LCH,Gujarat,MAHESANA,451,,,pending,,https://www.pib.gov.in/PressReleasePage.aspx?PRID=2310608,2026-09-15,coordinate pending.

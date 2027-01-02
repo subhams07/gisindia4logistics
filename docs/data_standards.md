@@ -17,8 +17,7 @@ All datasets in this repository follow these conventions.
 
 ## Join keys
 
-- **LGD codes** (Local Government Directory, lgdirectory.gov.in) are the
-  canonical identifiers:
+- Use **Local Government Directory (LGD)** codes for states and districts where available.
   - `state_code` — 2-digit LGD state code
   - `district_code` — LGD district code (unique nationally), from the official
     directory snapshot `data/administrative/lgd_districts.csv`
@@ -27,7 +26,9 @@ All datasets in this repository follow these conventions.
     for newer ones); the boundary layers keep that value as `abdb_district_code`,
     and the district layer also carries `census2011_code`. The mapping is
     `data/administrative/district_code_crosswalk.csv`
-    (`scripts/clean/apply_lgd_codes.py`).
+    (`scripts/clean/apply_lgd_codes.py`). Four current districts have no LGD code.
+    For these, use the state and exact district name together.
+- Survey of India identifiers need additional checks.
   - `sub_district_code` — stored as nullable text (`string`) in
     `data/administrative/india_subdistricts_lgd.{gpkg,parquet}` and
     `data/analysis/india_subdistrict_access.csv`. Pure numeric codes are
@@ -37,14 +38,19 @@ All datasets in this repository follow these conventions.
     (`"NOT AVAILABLE"`, `"NEW MANDAL"`) are null (blank `""` in CSV). Codes are
     unique within every state (0 within-state duplicates); nationally only 3
     genuine raw ABDB cross-state collisions exist (`3606`, `6148`, `6479`).
-  - `village_code` — the Survey of India village code (LGD) where available
+    Numbers up to 5924 generally correspond to Census 2011 sub-districts and LGD.
+    Survey of India assigned most higher numbers independently. Of the 6,094
+    numeric matches with LGD, 771 point to another state. Check the state and
+    the place name even for lower numbers. See [the catalogue](../catalog.yaml)
+    for known exceptions.
+  - `village_code` is a Survey of India identifier. Values can repeat even within a state.
   - In the village files every code column is text (as the source pads them,
     e.g. `"055"`, `"05614"`), and `state` is the LGD state name on every row
     (`scripts/clean/village_files.py`; the audit enforces both).
     A value that is not available is null, never the text `NA` or `Null`.
-    Read the village access CSVs with
-    `scripts/analyze/village_access_io.read_village_access_csv`, or with
-    `dtype=str`, so zero-padded codes keep their leading zeros.
+    Match access rows to that state's village file by row order. Use
+    `scripts.analyze.village_access_io.read_village_access` for CSV or Parquet
+    to preserve leading zeros and the village named `NA`.
 - Census 2011 uses its own state/district codes; a crosswalk table is provided
   in `data/administrative/census2011_lgd_crosswalk.csv`.
 - Village rows are assigned to the district polygon that contains them
@@ -101,13 +107,22 @@ The point files come in two families:
     not an official code. `unlocode` holds the official UNECE UN/LOCODE for
     all 22 ports (12 major and 10 non-major; unique `INXXX`, enforced by the
     audit).
-  - `coord_precision` says what the point is: `site` (confirmed against an
-    OSM port/harbour or aerodrome feature within 3 km;
-    `docs/review/hub_site_check.csv`), `station`, `village` or `town` (the
-    OSM node the row was re-located to), `city` (approximate: a city centre,
+  - `coord_precision` says what the point is: `site` (checked against a
+    port, aerodrome, depot, border post or terminal in OpenStreetMap, with
+    the reviewed point recorded in `docs/review/hub_site_check.csv`), `station`, `village` or `town` (the
+    place the row was re-located to, from OSM or the Survey of India village
+    layer; `capacity_notes` says which), `city` (approximate: a city centre,
     or another facility's point), `unverified`, or `pending` (no
     coordinates). Set by `scripts/clean/add_hub_codes_precision.py`. A row
     without evidence is `unverified`, never `site` by default.
+  - A `site` point has the name and coordinates recorded in
+    `docs/review/hub_site_check.csv`; to move it, change both. Every other
+    facility lies within 10 km of a place its name or town names, where the
+    village layer or the station register has one (`scripts/audit/hub_places.py`,
+    which also lists the exceptions with their points and reasons). The audit checks
+    both, and names the facilities for which no place of the name is known:
+    being inside the right state did not show that Attari's check post stood
+    55 km away.
   - `source_url` must be a document that names the facility.
     `docs/review/hub_source_check.csv` records, for the 43 ICD, ICP, MMLP and
     waterway rows whose source was replaced or questioned, what the document
@@ -129,8 +144,32 @@ The point files come in two families:
 
 Gati Shakti cargo terminals (`data/rail/freight_terminals.csv`) have their own
 schema: `name, terminal_type, zone, division, state, city, latitude, longitude,
-capacity_notes, source_url, matched_station_code`. All 84 rows are geocoded
+capacity_notes, source_url, matched_station_code, coord_precision`. All 84 rows are geocoded
 and verified inside their own state polygon.
+
+What is known about a terminal is kept apart from the list, in two tables
+(`scripts/fetch/build_terminal_register.py`; the audit checks both):
+- `data/rail/terminal_facilities.csv`: one row per terminal. `facility_id`
+  (`GCT-0001`..) is ours, permanent and never given twice; the place search finds
+  every terminal by it, and routes and studies accept it if the terminal has a
+  coordinate. `roster_name` is the name in `freight_terminals.csv`. A terminal
+  without a coordinate has `coord_precision` = `pending` and "coordinate pending"
+  in `note`; the place of its serving station is not used instead. For a terminal
+  added since the list of 2023, `note` also says why its serving station has no
+  `station_code`.
+- `data/rail/terminal_evidence.csv`: one row per dated statement of a public
+  document, with a permanent `statement_id` (`GCE-0001`.. without a gap). `kind`
+  is `status` (`proposed`, `approved`, `commissioned`,
+  `closed`, or `unknown` when a list that could have named the terminal does
+  not) or `service` (`cargo`, `handled` yes/no, `direction`, `access`,
+  `destination`, `valid_until`). `observed_on` is the document's date,
+  `effective_date` when it took effect, `checked` when it was read. A field the
+  document does not give stays blank. Rows are never edited or removed. To add a
+  statement, append a row with a blank `statement_id` and run the builder, which
+  gives it the next one. To correct a statement, append the right one with the ID
+  of the wrong one in `replaces`: the old row stays in the file and no longer
+  counts. Of several statements about a terminal the one of the newest document
+  (`observed_on`) counts, and two of the same date that disagree count as unclear.
 
 Clustered OSM toll plazas (`data/roads/toll_plazas.csv` and `.parquet`) follow
 a 12-column schema: `toll_id, osm_node_id, name, toll_type, nh_number, state,

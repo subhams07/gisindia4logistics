@@ -13,6 +13,7 @@ import pandas as pd
 from scipy.sparse import csr_matrix
 from scipy.spatial import KDTree
 
+from scripts.clean.terminal_register import read_register
 from server.config import settings
 
 LOGGER = logging.getLogger(__name__)
@@ -73,6 +74,15 @@ def with_station_categories(stations: pd.DataFrame, data_dir) -> pd.DataFrame:
     if "former_station_code" in out.columns:  # the roster still lists some stations under their old code
         out["category"] = out.category.fillna(out.former_station_code.astype("string").str.upper().map(categories))
     return out
+
+
+def with_terminal_ids(terminals: pd.DataFrame, data_dir) -> pd.DataFrame:
+    """Add the permanent ID that the register gives a cargo terminal (GCT-0001) to the list of 2023."""
+    register = read_register(data_dir)
+    if register is None or "facility_id" in terminals.columns:
+        return terminals
+    ids = {(r["roster_name"], r["state"]): r["facility_id"] for r in register[0] if r["roster_name"]}
+    return terminals.assign(facility_id=[ids.get(key) for key in zip(terminals["name"], terminals["state"])])
 
 
 def _read_table_prefer_parquet(data_dir, rel_csv: str) -> pd.DataFrame | None:
@@ -240,7 +250,7 @@ class DataStore:
 
         p_gct = self.data_dir / "rail" / "freight_terminals.csv"
         if p_gct.exists():
-            self.freight_terminals_df = pd.read_csv(p_gct)
+            self.freight_terminals_df = with_terminal_ids(pd.read_csv(p_gct), self.data_dir)
 
         self.toll_plazas_df = _read_table_prefer_parquet(self.data_dir, "roads/toll_plazas.csv")
 
