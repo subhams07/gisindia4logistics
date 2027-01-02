@@ -510,6 +510,14 @@ def test_closing_the_first_port_of_a_saved_comparison_gives_its_own_answer_witho
     assert study.inputs["baseline"]["run_id"] == result.run_id
 
 
+def test_a_saved_corridor_choice_still_names_its_unconfirmed_station(store):
+    request = {"origin": {"type": "district", "district": "Daman"}, "tonnes_per_month": 100,
+               "port_codes": ["PRT-003", "PRT-013"], "modes": ["dfc"]}
+    result = compare_freight(request, store)
+    study = assess_resilience({"baseline_run": _saved(request, result), "scenarios": [_closing("PRT-003")]}, store)
+    assert any(w.code == "unconfirmed_dfc_station" and "New Vapi" in w.message for w in study.warnings)
+
+
 def test_a_saved_study_keeps_its_own_settings_and_cargo(store, indore):
     request, result = indore
     given = {"baseline_run": _saved(request, result), "scenarios": [_closing("PRT-015")]}

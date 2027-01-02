@@ -17,6 +17,7 @@ import pandas as pd
 from scripts.analyze import freight_cost_core as core
 from scripts.analyze import producer_io
 from scripts.analyze.port_hinterland_model import ALL_COMMERCIAL_PORT_COLUMNS
+from scripts.clean.dfc_quality import station_warnings
 from server.models.insight_vocabulary import ToolInputError
 from server.models.planning import BASELINE, FreightPlanRequest, PlanningCase, PlanningResult, PlanningWarning
 from server.services.exceptions import (
@@ -55,6 +56,7 @@ class Origin:
     dfc_station_km: float | None
     published_port: str | None
     links: dict[str, tuple[float | None, float | None]]   # port code -> (road km, road hours)
+    dfc_warning: str | None = None
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,7 @@ def _origins_cached(data_dir: str, stamp: tuple, store_ref) -> dict[tuple, Origi
     store = store_ref.store
     table = district_table(store)
     stations = producer_io.district_dfc_station(table, data_dir)
+    warnings = station_warnings(store.dfc_stations_df) if getattr(store, "dfc_stations_df", None) is not None else {}
     out = {}
     for position, row in enumerate(table.to_dict("records")):
         links = {}
@@ -137,7 +140,7 @@ def _origins_cached(data_dir: str, stamp: tuple, store_ref) -> dict[tuple, Origi
             terminal_name=str(named) if pd.notna(named) else None,
             terminal_km=finite(row.get("freight_terminal_road_distance_km")),
             dfc_station_name=str(dfc_name) if dfc_name is not None and pd.notna(dfc_name) else None, dfc_station_km=dfc_km,
-            published_port=str(published) if pd.notna(published) else None, links=links)
+            published_port=str(published) if pd.notna(published) else None, links=links, dfc_warning=warnings.get(dfc_name))
     return out
 
 
@@ -158,7 +161,7 @@ def origins(store) -> dict[tuple, Origin]:
     """Every current district by (state, LGD code), or (state, NAME) where there is no code."""
     if store.travel_time_df is None or store.port_matrix_df is None:
         raise DataUnavailableError("The published travel times and port matrix are not loaded.")
-    stamp = (id(store.travel_time_df), id(store.port_matrix_df), id(store.districts_df))
+    stamp = (id(store.travel_time_df), id(store.port_matrix_df), id(store.districts_df), id(getattr(store, "dfc_stations_df", None)))
     return _origins_cached(str(store.data_dir), stamp, _StoreRef(store))
 
 
@@ -271,6 +274,8 @@ def _rows(origin: Origin, codes: list[str], modes: list[str], settings: Settings
             if has_price and settings.max_transit_hours is not None and p["hours"] > settings.max_transit_hours:
                 reasons.append(("over_time_limit", f"takes {p['hours']:.1f} h, over your limit of {settings.max_transit_hours:g} h"))
             state, note = _evidence(mode, terminal, request.cargo, port.name, today, own_leg=settings.feeder_policy == "user_distance")
+            if mode == "dfc" and has_price and origin.dfc_warning:
+                note = f"{origin.dfc_warning} {note}"
             if has_price and state == "excluded":
                 reasons.append(("terminal_not_usable", note))
             if request.evidence_policy == "documented" and has_price and mode != "road" and state != "excluded":
@@ -569,6 +574,9 @@ def _warnings(origin: Origin, cases: list[PlanningCase], terminal, caveats: dict
                 "terminal_beyond_cap", f"The listed terminal is {origin.terminal_km:.1f} road km away; the published model prices 100 km.",
                 "Rail can look cheaper than it is.", "Add a case with feeder_policy listed_distance or your own distance."))
     if any(r["mode"] == "dfc" and r["cost_inr_per_tonne"] is not None for r in base.rows):
+        if origin.dfc_warning:
+            out.append(warning("unconfirmed_dfc_station", origin.dfc_warning,
+                               "The DFC price and ranking depend on this station.", "Verify the station and feeder distance before using this price."))
         out.append(warning("verify_dfc_service", "DFC eligibility comes from distance to a station and the port's location.",
                            "It does not show that a terminal there accepts this cargo.", "Confirm loading and train service with DFCCIL or an operator."))
     for case in cases:

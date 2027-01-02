@@ -110,6 +110,14 @@ def test_an_unknown_time_that_could_matter_withholds_the_claim():
     assert proven(_table(hours=hours).search(2, [0, 1, 2], [], []))
 
 
+def test_unknown_time_can_break_a_tie_even_when_every_customer_is_covered():
+    def rank(hours):
+        return _table(hours=[[2, 1], [hours, 1], [5, 8]], weights=[1, 1], limit=6).search(1, [0, 1], [], [2])
+    uncertain = rank(math.nan)
+    assert uncertain[0].new == (0,) and not proven(uncertain)
+    assert rank(1)[0].new == (1,) and proven(rank(1))
+
+
 def test_the_search_agrees_with_an_independent_oracle():
     rng = random.Random(20261230)
     for _ in range(60):
@@ -193,6 +201,39 @@ def test_the_travel_table_equals_single_routes(store, study):
         assert round(route.hours(VehicleType.LCV), 2) == single.drive_time_hours
         assert round(route.km, 2) == single.distance_km
         assert route.quality == single.route_quality.quality
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_private_route_points_stay_in_one_capture(store, cancel):
+    network = travel.capture(store)
+    point = (23.123456, 77.123456)
+    progress = Progress()
+    if cancel:
+        progress.cancel()
+        with pytest.raises(StudyCancelled):
+            travel.routes(network, [point], [point], progress=progress)
+    else:
+        travel.routes(network, [point], [point])
+        assert point in network._entries
+    assert point not in travel.capture(store)._entries
+    assert all(point not in key for key in travel._ROUTES)
+
+
+def test_user_coordinates_do_not_warm_shared_routes_even_when_a_study_fails(store, monkeypatch):
+    point = (23.123456, 77.123456)
+    demand = {"demand_id": "client", "location": {"type": "coordinate", "latitude": point[0], "longitude": point[1]}, "weight": 2}
+    request = {**STUDY, "demand": [demand]}
+    plan_warehouses(request, store)
+    assert all(point not in key for key in travel._ROUTES)
+
+    def interrupted(*args):
+        raise StudyCancelled("cancelled")
+
+    monkeypatch.setattr(travel, "_solve", interrupted)
+    with pytest.raises(StudyCancelled):
+        plan_warehouses(request, store)
+    assert point not in travel.capture(store)._entries
+    assert all(point not in key for key in travel._ROUTES)
 
 
 def test_a_new_limit_reuses_the_travel_times(store, study, monkeypatch):

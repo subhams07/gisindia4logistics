@@ -2,14 +2,16 @@
 
 Each place gets the entry points a single route would give it (up to four per network piece). The highway search then
 runs from the side with fewer entry points, at most 32 at a time, and the entry pair with the least total time wins.
-Results are kept by graph fingerprint and coordinates only: no ID, name or weight enters the cache.
+Only routes between public district representatives are reusable across studies. Private coordinates and
+entry points belong to one network capture and never enter the shared caches.
 """
 from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
+import math
 import threading
 from typing import Any
 
@@ -104,24 +106,19 @@ class Network:
     """A captured highway graph and the hash of its contents, which edge IDs and cached times are tied to."""
     graph: Any
     fingerprint: str
+    _entries: dict[Point, tuple[Entry, ...]] = field(default_factory=dict, repr=False, compare=False)
 
     def entries(self, point: Point) -> tuple[Entry, ...]:
-        """Where a place can enter this network: up to four separated nodes of each piece within 150 km."""
-        key = (self.fingerprint, point)
-        with _LOCK:
-            known = _ENTRIES.get(key)
-        if known is None:
+        """Where a place can enter this network. A new capture starts with no private points."""
+        if point not in self._entries:
             by_piece = kernel.candidates_for_point(projected(point), self.graph, max_distance_m=MAX_FEEDER_SNAP_KM * 1000)
-            known = tuple(entry for piece in sorted(by_piece) for entry in by_piece[piece])
-            with _LOCK:
-                _keep(_ENTRIES, key, known)
-        return known
+            self._entries[point] = tuple(entry for piece in sorted(by_piece) for entry in by_piece[piece])
+        return self._entries[point]
 
 
 _TO_PROJ = pyproj.Transformer.from_crs(4326, 7755, always_xy=True)
 _FINGERPRINTS: OrderedDict[int, tuple[Any, str]] = OrderedDict()
 _ROUTES: OrderedDict[tuple, Route] = OrderedDict()
-_ENTRIES: OrderedDict[tuple, tuple[Entry, ...]] = OrderedDict()
 _LOCK = threading.Lock()
 
 
@@ -134,9 +131,9 @@ def _keep(cache: OrderedDict, key: tuple, value: Any, limit: int = MAX_CACHED) -
 
 
 def clear_cache() -> None:
-    """Forget every kept travel time, entry point and fingerprint."""
+    """Forget cached public district times and graph fingerprints."""
     with _LOCK:
-        for cache in (_ROUTES, _ENTRIES, _FINGERPRINTS):
+        for cache in (_ROUTES, _FINGERPRINTS):
             cache.clear()
 
 
@@ -174,7 +171,7 @@ def projected(point: Point) -> np.ndarray:
 
 
 def routes(network: Network, origins: list[Point], destinations: list[Point], pairs: list[tuple[int, int]] | None = None, *,
-           progress: Progress | None = None, stage: str = "Calculating travel times",
+           public_districts: bool = False, progress: Progress | None = None, stage: str = "Calculating travel times",
            doors: Callable[[Ends], Doors] | None = None,
            visit: Callable[[Ends, np.ndarray], None] | None = None) -> dict[tuple[int, int], Route]:
     """The fastest route of each (origin index, destination index) pair; all combinations when ``pairs`` is None.
@@ -185,7 +182,7 @@ def routes(network: Network, origins: list[Point], destinations: list[Point], pa
     progress = progress or Progress()
     if pairs is None:
         pairs = [(i, j) for i in range(len(origins)) for j in range(len(destinations))]
-    keyed = doors is None and visit is None
+    keyed = public_districts and doors is None and visit is None
     out: dict[tuple[int, int], Route] = {}
     todo: dict[Ends, list[tuple[int, int]]] = {}
     with _LOCK:
@@ -292,8 +289,13 @@ def _solve(network: Network, batch: _Batch, found: dict[Ends, Doors], visit: Cal
         except DataIntegrityError:
             out[ends] = Route("unknown", "the road data for this pair could not be read")
             continue
+        # The batch may search from either end. Sum the chosen edges accurately so replaying
+        # a saved plan from the other end cannot change a threshold or a tie by one bit.
+        path = np.asarray(reached[ends], dtype=np.int64)
+        if len(path) > 1:
+            net = math.fsum(np.asarray(graph.nh_graph[path[:-1], path[1:]]).ravel())
         if visit is not None:
-            visit(ends, np.asarray(reached[ends], dtype=np.int64))
+            visit(ends, path)
         out[ends] = Route("reachable", None, net, km, om, dm, bridges, longest, u, v, same_place=ends[0] == ends[1])
     return out
 

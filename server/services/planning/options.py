@@ -9,7 +9,7 @@ from server.models.planning import RateOverrides
 
 
 def options(store) -> dict[str, Any]:
-    from server.services.planning import brief, exports, freight, place_import
+    from server.services.planning import brief, exports, freight, network, place_import
     from server.services.planning.contract import stage4_run
 
     defaults = freight.effective_rates({})
@@ -30,7 +30,8 @@ def options(store) -> dict[str, Any]:
         "export_kinds": exports.KINDS,
         "limits": {"scenarios": model.MAX_SCENARIOS, "candidates": model.MAX_CANDIDATES, "existing_sites": model.MAX_EXISTING, "demand": model.MAX_DEMAND,
                    "facilities": model.MAX_FACILITIES, "records": model.MAX_RECORDS, "shipments": model.MAX_SHIPMENTS, "lanes": model.MAX_LANES,
-                   "warehouses": model.MAX_WAREHOUSES, "nodes": model.MAX_NODES, "paths": model.MAX_PATHS, "routes": model.MAX_PAIRS},
+                   "warehouses": model.MAX_WAREHOUSES, "nodes": model.MAX_NODES, "paths": model.MAX_PATHS, "routes": model.MAX_PAIRS,
+                   "eligible_combinations": network.MAX_OPTIONS, "excluded_combinations": network.MAX_EXCLUSIONS},
         "place_columns": {kind: place_import.columns(kind) for kind in place_import.KINDS},
     }
 

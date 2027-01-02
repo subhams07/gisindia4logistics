@@ -369,7 +369,8 @@ def _warehouses(result: PlanningResult) -> tuple[str, str]:
           change(c.totals.get("gain_over_previous_count"), None) if c is not base else N("")] for c in result.cases],
         "Each case is the best for its own number of sites." if all(c.totals.get("proven_best") for c in result.cases[1:]) else ""))
     if t.get("alternatives"):
-        body.append("<h2>Next-best sets</h2>" + grid(["New sites", "Demand inside", "Less than the best"], [
+        label = "Next-best sets" if t.get("proven_best") else "Other sets"
+        body.append(f"<h2>{label}</h2>" + grid(["New sites", "Demand inside", "Less than the selected set"], [
             [names(a["new_site_ids"]), amount(a["covered_weight"]), amount(a["weight_less_than_best"])] for a in t["alternatives"]]))
     body.append("<h2>What each open site does</h2>" + grid(["Site", "Role", "Demand assigned", "Customers", "Demand lost without it"], [
         [f"{s['site_id']} ({s['place']})", s["role"], amount(s["assigned_weight"]), N(s["assigned_customers"]), amount(s["lost_without_it"])] for s in t["sites"]]))
@@ -497,7 +498,7 @@ def _network(result: PlanningResult) -> tuple[str, str]:
     if versus is not None:
         body.append("<h2>What limits the plan</h2>" + _limits(t["binding"]) + _flows(base.totals, t))
         if t.get("without_sites"):
-            body.append("<h2>If a site stayed closed</h2>" + grid(["Site", "Best cost without it, ₹ a month", "More than the plan", "Tonnes left unserved"], [
+            body.append("<h2>If a site stayed closed</h2>" + grid(["Site", "Cost without it, ₹ a month", "More than the plan", "Tonnes left unserved"], [
                 [w["site_id"], "the plan does not open it" if not w["opened_in_plan"] else money(w["total_inr_per_month"]) if w["total_inr_per_month"] is not None else STATUS[w["solver_status"]],
                  money(w["extra_inr_per_month"]), amount(w["unserved_tonnes"])] for w in t["without_sites"]], "Costs are compared only where the same tonnes are served."))
         body.append("<h2>Warehouses in the plan</h2>" + grid(["Site", "Status", "Open", "Tonnes", "Capacity", "Used", "Handling, ₹", "Fixed, ₹"], [
@@ -529,7 +530,8 @@ def _fair(found: dict[str, Any] | None) -> str:
     if found["total_inr_per_month"] is None:
         return "Without new sites, no plan keeps them." if found["solver_status"] == "infeasible" else ""
     saved = found["saving_of_the_plan_inr_per_month"]
-    return f"Without new sites, the best plan that keeps them costs {money(found['total_inr_per_month'])} a month" + (
+    label = "the best plan" if found["solver_status"] == "optimal" else "a plan found within the time limit"
+    return f"Without new sites, {label} that keeps them costs {money(found['total_inr_per_month'])} a month" + (
         "." if saved is None else f", {money(abs(saved))} {'more' if saved > 0 else 'less'} than this plan." if abs(saved) >= 0.5 else ", as much as this plan.")
 
 

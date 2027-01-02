@@ -8,11 +8,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 import csv
 from datetime import datetime, timezone
+import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import tempfile
 from typing import Any
 import zipfile
@@ -166,16 +168,55 @@ def archive(content: dict[str, bytes]) -> bytes:
     return out.getvalue()
 
 
+MANIFEST = ".gisindia4logistics-export.json"
+
+
+def _linked(path: Path) -> bool:
+    # Windows junctions are reparse points too. Do not follow them when checking a folder.
+    return path.is_symlink() or bool(getattr(path.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 def _ours(folder: Path) -> bool:
-    """The folder holds an earlier export and nothing else."""
-    found = [p.relative_to(folder) for p in folder.rglob("*") if p.is_file() or p.is_symlink()]
-    names = {RUN, BRIEF, SUMMARY, SUMMARY_PAGE}
-    return bool(found) and all(str(p) in names or (p.parts[0] == TABLES and len(p.parts) == 2 and p.suffix == ".csv") for p in found)
+    """Only an intact export made by save() may be replaced, including its exact directory tree."""
+    try:
+        manifest = folder / MANIFEST
+        if _linked(folder) or _linked(manifest) or not manifest.is_file():
+            return False
+        saved = json.loads(manifest.read_text(encoding="utf-8"))
+        if not isinstance(saved, dict) or saved.get("format") != "gisindia4logistics-export-1":
+            return False
+        expected = saved.get("files")
+        if not isinstance(expected, dict) or not expected:
+            return False
+        found = {}
+        directories = set()
+        pending = [folder]
+        while pending:
+            for path in pending.pop().iterdir():
+                if _linked(path):
+                    return False
+                name = path.relative_to(folder).as_posix()
+                if path.is_dir():
+                    directories.add(name)
+                    pending.append(path)
+                elif path != manifest:
+                    if name not in expected or not path.is_file():
+                        return False
+                    with path.open("rb") as stream:
+                        digest = hashlib.sha256()
+                        for chunk in iter(lambda: stream.read(65536), b""):
+                            digest.update(chunk)
+                        found[name] = digest.hexdigest()
+        return found == expected and directories == {p.as_posix() for name in found for p in Path(name).parents if p != Path(".")}
+    except (OSError, ValueError, RecursionError):
+        return False
 
 
 def save(content: dict[str, bytes], folder: str | os.PathLike, *, overwrite: bool = False) -> Path:
     """Write an export as a new folder in one step: it is there in full or not at all."""
     target = Path(folder).expanduser().absolute()
+    if target.is_symlink() or (target.exists() and _linked(target)):
+        raise ToolInputError("Choose a folder that is not a link.")
     if target.exists() and not (target.is_dir() and not any(target.iterdir())):
         if not overwrite:
             raise ToolInputError("There is already something at this place. Choose a new folder, or allow overwriting an earlier export.")
@@ -183,20 +224,31 @@ def save(content: dict[str, bytes], folder: str | os.PathLike, *, overwrite: boo
             raise ToolInputError("The folder holds other files too, so it is not replaced. Choose a new folder.")
     target.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".export-", dir=target.parent))
+    installed = False
     try:
         for name, data in content.items():
             path = staging / "new" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
+        manifest = {"format": "gisindia4logistics-export-1",
+                    "files": {name: hashlib.sha256(data).hexdigest() for name, data in content.items()}}
+        (staging / "new" / MANIFEST).write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
         if target.exists():
             os.replace(target, staging / "old")
+            # Check again after the move in case something changed while the new files were written.
+            old = staging / "old"
+            if _linked(old) or not old.is_dir() or (any(old.iterdir()) and not (overwrite and _ours(old))):
+                raise ToolInputError("The destination changed during export. Choose another folder.")
         os.replace(staging / "new", target)
+        installed = True
     except BaseException:
         if (staging / "old").exists() and not target.exists():
             os.replace(staging / "old", target)
         raise
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        # Preserve the old copy if restoring it failed.
+        if installed or not os.path.lexists(staging / "old"):
+            shutil.rmtree(staging, ignore_errors=True)
     return target
 
 

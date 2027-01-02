@@ -101,7 +101,7 @@ def test_rows_that_do_not_fit_together_block_the_solve(store, change, field, tex
     assert read.request is None and any(i.field == field and text in i.reason for i in read.issues), [i.text() for i in read.issues]
 
 
-def test_limits_apply_before_parsing_and_after_path_expansion(store, monkeypatch):
+def test_limits_apply_before_parsing_and_during_path_expansion(store, monkeypatch):
     with pytest.raises(ToolInputError, match=r"10\.\d MiB in total; the limit is 10 MiB"):
         read_network({**example(), "lanes.csv": "x" * (network_import.MAX_BYTES + 100_000)}, store)
     with pytest.raises(ToolInputError, match="not part of a network study"):
@@ -113,6 +113,47 @@ def test_limits_apply_before_parsing_and_after_path_expansion(store, monkeypatch
     monkeypatch.setattr(network, "MAX_OPTIONS", 1)
     with pytest.raises(ToolInputError, match="2 combinations of shipment and path"):
         plan_network(request, store)
+
+
+@pytest.mark.parametrize("hours,limit", [(8, "MAX_OPTIONS"), (1, "MAX_EXCLUSIONS")])
+def test_expansion_stops_on_the_first_excess_pair(store, monkeypatch, hours, limit):
+    files = example()
+    files["shipments.csv"] = files["shipments.csv"].splitlines()[0] + "\n" + "".join(
+        f"{i},S,C,packaged,1,{hours},direct,\n" for i in range(100))
+    tables = network._tables(_request(store, files=files))
+    seen = []
+    original = network.option
+
+    def count(*args):
+        seen.append(1)
+        return original(*args)
+
+    monkeypatch.setattr(network, "option", count)
+    monkeypatch.setattr(network, limit, 10)
+    with pytest.raises(ToolInputError, match="at least 11"):
+        network.eligible(tables)
+    assert len(seen) == 11
+
+
+def test_exclusions_are_bounded_during_expansion(store, monkeypatch):
+    request = _request(store, {"changes": [_set("shipments", "0007", "max_hours", 1)]})
+    monkeypatch.setattr(network, "MAX_EXCLUSIONS", 1)
+    with pytest.raises(ToolInputError, match="2 excluded combinations"):
+        plan_network(request, store)
+
+
+def test_a_scenario_cannot_charge_handling_twice(store):
+    files = example()
+    files["lanes.csv"] = files["lanes.csv"].replace("100,100,2,fixture,2026-12-01,linehaul", "100,100,2,fixture,2026-12-01,linehaul;handling")
+    files["warehouses.csv"] = files["warehouses.csv"].replace("6000,20", "6000,0")
+    case = {"case_id": "extra", "changes": [_set("warehouses", "W", "handling_inr_tonne", 20)]}
+    read = read_network(files, store, scenarios=[case])
+    assert read.request is None and read.issues[0].row == 3 and read.issues[0].field == "included_charges"
+    request = _request(store, files=files).model_dump()
+    with pytest.raises(ToolInputError, match="scenarios row 1: handling is charged"):
+        plan_network({**request, "scenarios": [case]}, store)
+    case["changes"].append(_set("warehouses", "W", "handling_inr_tonne", 0))
+    assert read_network(files, store, scenarios=[case]).request is not None
 
 
 def test_a_column_of_another_name_can_be_mapped(store):
@@ -228,6 +269,14 @@ PORTS = {
                  "SP,S,P,road,steel,500,2000,14,fixture,2026-11-01,linehaul\nSQ,S,Q,road,steel,500,2300,19,fixture,2026-11-01,linehaul\n"
                  "SR,S,Q,rail,steel,500,100,30,fixture,2026-11-01,linehaul\n",
     "paths.csv": "path_id,first_lane_id\nto_P,SP\nto_Q,SQ\nrail_Q,SR\n"}
+
+
+def test_an_icd_cannot_be_used_as_an_alternate_port(store):
+    files = {**example(), **PORTS}
+    files["nodes.csv"] = files["nodes.csv"].replace("port,PRT-003", "icd,ICD-001")
+    read = read_network(files, store)
+    assert read.request is None
+    assert any(i.file == "nodes.csv" and i.row == 4 and "registered code" in i.reason for i in read.issues)
 
 
 def test_a_closed_port_moves_only_the_shipment_that_may_use_another(store):

@@ -313,6 +313,10 @@ const CHECKS = {
     await p.open("show=ports"); await p.set("#c-major", true); ok(/You changed the settings/.test(await p.text("#list-note")), "the 12 major ports alone are a setting of one's own"); await p.click(`#list-filter [data-do="csv"]`); ok(/the 12 major ports/.test(lines(await p.saved("port_choice.csv"))[1]), "and the file says so");
     await p.open("layers=ports,ports"); ok(/left out/.test(await troublesOf(p)), "a kind of facility that is named twice counts once");
     await p.open("show=compare&compare=d:Lakshadweep~Lakshadweep|d:Goa~NORTH GOA|d:Goa~SOUTH GOA&weights=port_drive_time_hours~1"); ok(/no figure is available/.test(await p.text("#list")), "a district without figures is not called average: " + (await p.text("#list")).slice(-400));
+    await p.open("show=districts&place=d:Gujarat~BHARUCH");
+    await p.until(`/New Bharuch is unconfirmed/.test(document.querySelector("#detail").innerText)`, 8000);
+    ok(/Freight corridor/.test(await p.text("#detail")), "the unconfirmed station is flagged alongside the corridor price");
+    await p.picture("dfc_warning");
     // The details of a place need their own files, whatever page is open.
     await p.open("show=estates&place=d:Madhya Pradesh~INDORE"); await p.until(`/Likely ports/.test(document.querySelector("#detail").innerText)`, 8000);
     await p.open("show=sources"); await p.place("#find", "Kerala"); same([await p.value("#c-state"), await p.count("#list tbody tr")], ["Kerala", 14], "a state that is searched from the sources opens its districts");

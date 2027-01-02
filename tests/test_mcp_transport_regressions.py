@@ -495,6 +495,7 @@ def committed_store(tmp_path_factory, shared_graph_cache):
     {"origin_district": "Bilaspur", "origin_state": "Himachal Pradesh"},
     {"origin_district_code": 406},
     {"origin_district_code": 30},
+    {"origin_district_code": 463},  # Daman, with an unconfirmed DFC station
 ])
 def test_committed_full_rest_sdk_mcp_freight_parity(
     monkeypatch, committed_store, payload, target_port, overrides, identity,
@@ -526,6 +527,8 @@ def test_committed_full_rest_sdk_mcp_freight_parity(
         "name": "gis_calculate_intermodal_freight_cost", "arguments": args,
     })))
     assert rest.json() == sdk_result == mcp_result
+    if identity.get("origin_district_code") == 463 and target_port is None:
+        assert "New Vapi" in rest.json()["dfc_station_warnings"][0]
 
 
 def test_committed_mcp_quantity_capacity_and_null_fallback(monkeypatch, committed_store):

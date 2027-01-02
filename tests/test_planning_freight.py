@@ -78,6 +78,41 @@ def test_every_published_district_price_is_reproduced(store):
     assert (len(split), islands, pairs) == (780, 4, 17072)
 
 
+def test_unconfirmed_station_warning_follows_the_price(store):
+    from server.models.schemas import FreightCostSimulationRequest
+    from server.services import freight as live
+    from server.services import logistics_insights
+    from server.services.planning import exports
+
+    origin = {"type": "district", "district": "Daman", "state": "Dadra and Nagar Haveli and Daman and Diu"}
+    request = {"origin": origin, "tonnes_per_month": 100, "port_codes": ["PRT-003"], "modes": ["dfc"]}
+    result = compare_freight(request, store)
+    message = next(w.message for w in result.warnings if w.code == "unconfirmed_dfc_station")
+    assert "New Vapi" in message and message in _best(result)["evidence_note"]
+    assert message in exports.tables(exports.run_of(request, result))["rows"]
+    assert "New Vapi" not in str(exports.files(exports.run_of(request, result), "shared", store))
+    quote = live.simulate_freight_cost(FreightCostSimulationRequest(origin_district_code=463), store)
+    assert quote["dfc_station_warnings"] == [message]
+    assert message in logistics_insights.port_options(store, "Daman")["notes"]
+    other = live.simulate_freight_cost(FreightCostSimulationRequest(origin_district_code=463, target_port="Paradip Port"), store)
+    assert other["dfc_rail"] is None and not other["dfc_station_warnings"]
+
+
+def test_corridor_warning_covers_both_inland_ends(store):
+    from server.services.freight import simulate_od_freight_cost
+    daman = {"type": "district", "district_code": 463}
+    bharuch = {"type": "district", "district_code": 442}
+    port = {"type": "hub", "hub_type": "port", "code": "PRT-003"}
+    for a, b in [(daman, bharuch), (bharuch, daman)]:
+        result = simulate_od_freight_cost(a, b, store=store)
+        assert result["dfc_rail"] is not None
+        warnings = result["dfc_station_warnings"]
+        assert len(warnings) == 2 and all(any(name in w for w in warnings) for name in ("New Vapi", "New Bharuch"))
+    for a, b in [(port, daman), (daman, port)]:
+        warnings = simulate_od_freight_cost(a, b, store=store)["dfc_station_warnings"]
+        assert len(warnings) == 1 and "New Vapi" in warnings[0]
+
+
 def _cheapest_mode(origin, port, settings):
     modes = price(origin, port, settings)
     return min((v["cost"], mode) for mode, v in modes.items() if "cost" in v)

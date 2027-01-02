@@ -843,6 +843,11 @@ def port_options(store, district: str, state: Optional[str] = None) -> dict[str,
             "change them.",
         ],
     }
+    if result["modal_split_to_target_port"]["dfc_cost_per_ton_inr"] is not None and not origin.empty:
+        from server.services.freight import dfc_access
+        _, caution = dfc_access(store, float(origin["longitude"].iloc[0]), float(origin["latitude"].iloc[0]))
+        if caution:
+            result["notes"].append(caution)
     if island:
         result["notes"].insert(0, "Island district: mainland road routes do not apply.")
     return result

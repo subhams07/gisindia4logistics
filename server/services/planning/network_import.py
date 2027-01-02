@@ -315,6 +315,21 @@ def check(request: NetworkPlanRequest, lines: Mapping[str, list[int]] | None = N
         c.issue("nodes", 0, "kind", f"there are more than {MAX_WAREHOUSES} warehouses", "Narrow the study")
     _check_sites(c, nodes, sites)
     _check_lanes(c, nodes, sites)
+    # A scenario can introduce a second handling charge even when the baseline is consistent.
+    # Only "set" can turn a zero charge positive. Positive scale factors preserve it.
+    for number, scenario in enumerate(request.scenarios, 1):
+        handling = {key for key, w in sites.items() if w.handling_inr_tonne > 0}
+        for change in scenario.changes:
+            if change.type == "set" and change.table == "warehouses" and change.field == "handling_inr_tonne":
+                if isinstance(change.value, (int, float)) and change.value > 0:
+                    handling.add(change.id)
+                else:
+                    handling.discard(change.id)
+        for i, lane in enumerate(request.lanes):
+            if _includes_handling(lane, handling):
+                c.issue("lanes", i, "included_charges", f"scenarios row {number}: handling is charged on the lane and at the warehouse",
+                        "Charge it once, at the warehouse")
+
     _check_paths(c, nodes, lanes)
     _check_shipments(c, nodes, sites, lanes, paths)
     seen = set()
@@ -343,7 +358,12 @@ def _check_sites(c: _Checks, nodes, sites) -> None:
             c.issue("nodes", i, "node_id", "the warehouse has no row with its capacity and costs", "Add it to the warehouses")
 
 
+def _includes_handling(lane, charged_sites: set[str]) -> bool:
+    return "handling" in lane.included_charges and (lane.from_id in charged_sites or lane.to_id in charged_sites)
+
+
 def _check_lanes(c: _Checks, nodes, sites) -> None:
+    handling = {key for key, w in sites.items() if w.handling_inr_tonne > 0}
     study = c.request.study
     day, basis = study.assessment_date, study.cost_basis
     scopes: Counter = Counter(frozenset(x.included_charges) for x in c.request.lanes)
@@ -366,8 +386,7 @@ def _check_lanes(c: _Checks, nodes, sites) -> None:
             report = c.notice if study.accept_expired_rates else c.issue
             report("lanes", i, "valid_until", "the rate ran out before the assessment date", "Get a new rate, or set accept_expired_rates in the study")
         charges = set(lane.included_charges)
-        touched = [sites[n.node_id] for n in ends if n is not None and n.kind == "warehouse" and n.node_id in sites]
-        if "handling" in charges and any(w.handling_inr_tonne > 0 for w in touched):
+        if _includes_handling(lane, handling):
             c.issue("lanes", i, "included_charges", "handling is charged on the lane and at the warehouse", "Charge it once, at the warehouse")
         if basis == "quoted" and "inventory_time" in charges:
             c.issue("lanes", i, "included_charges", "the value of time is not part of a quoted price", "Remove it, or use the generalised cost basis")
@@ -444,7 +463,7 @@ def locate(request: NetworkPlanRequest, store, lines: Mapping[str, list[int]] | 
         found.append(place)
         if problem:
             c.issue("nodes", i, "location", problem, "Correct it, or give latitude and longitude")
-        elif node.kind == "port" and node.location.type != "hub":
+        elif node.kind == "port" and (node.location.type != "hub" or node.location.hub_type != "port" or not (node.location.code or "").strip()):
             c.issue("nodes", i, "location", "a port needs its registered code", "Use hub_type port and its hub_code")
     return found, c.issues
 

@@ -30,6 +30,7 @@ TONNE = 1e-6               # quantities reconcile to this
 RUPEE = 0.01               # plans closer than this cost the same
 HOUR = 1e-9                # 1.1 h and 2.2 h add up to a hair over 3.3 h in floating point, which is not late
 MAX_OPTIONS = 20_000
+MAX_EXCLUSIONS = 20_000
 COST_SCALE = 1e6           # what the largest possible cost is scaled to, so that tolerances mean the same in every study
 SOLVED = ("optimal", "feasible_limit")
 
@@ -192,6 +193,7 @@ def eligible(tables: Tables) -> tuple[list[Option], dict[str, list[dict[str, str
         first, last = tables.lanes[path.first_lane_id], tables.lanes[path.second_lane_id or path.first_lane_id]
         ends[first.from_id, last.to_id, _cargo(first.cargo)].append(path_id)
     options, left_out = [], {}
+    rejected = 0
     for key in sorted(tables.shipments):
         s, refused = tables.shipments[key], []
         for destination in (s.destination_id, *tables.alternatives.get(key, ())):
@@ -199,8 +201,16 @@ def eligible(tables: Tables) -> tuple[list[Option], dict[str, list[dict[str, str
                 o = option(tables, s, path_id)
                 why = refusals(tables, s, o)
                 if why:
+                    rejected += 1
+                    if rejected > MAX_EXCLUSIONS:
+                        raise ToolInputError(f"A case has at least {rejected:,} excluded combinations of shipment and path. "
+                                             f"The limit is {MAX_EXCLUSIONS:,}. Remove unusable paths or narrow the study.")
                     refused.append({"path_id": path_id, "reason": next(iter(why.values()))})
                 else:
+                    if len(options) >= MAX_OPTIONS:
+                        raise ToolInputError(f"A case has at least {len(options) + 1:,} combinations of shipment and path. "
+                                             f"The limit is {MAX_OPTIONS:,}. Remove duplicate lanes or narrow the study. "
+                                             "Splitting a study with shared capacity changes the answer.")
                     options.append(o)
         left_out[key] = refused
     return options, left_out
@@ -514,13 +524,7 @@ def plan_network(request: NetworkPlanRequest | dict[str, Any], store=None, progr
         if site not in tables.sites or tables.sites[site].status != "candidate":
             raise ToolInputError("compare_without_sites: name candidate warehouses of this study")
     cases = [(OPTIMISED, tables, [])] + [(s.case_id, *changed(tables, s, n)) for n, s in enumerate(request.scenarios, start=1)]
-    choices = []
-    for case_id, seen, _ in cases:
-        options, left_out = eligible(seen)
-        if len(options) > MAX_OPTIONS:
-            raise ToolInputError(f"A case has {len(options):,} combinations of shipment and path; the limit is {MAX_OPTIONS:,}. "
-                                 "Remove duplicate lanes, or narrow the study. Splitting a study with shared capacity changes the answer.")
-        choices.append((options, left_out))
+    choices = [eligible(seen) for _, seen, _ in cases]
     progress.step("Checking the study", 1, 1)
     with Solver() as solver:
         study = _Study(request, tables, solver, progress)

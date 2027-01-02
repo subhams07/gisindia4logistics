@@ -13,6 +13,12 @@ Stage 4 run `win-2027-01-02-run30`. The cheapest mode of every district is the s
 
 Data version stays `2026.12`. The Linux image was built and tested in a virtual machine, read-only and with 2 GB of memory like on Cloud Run: smoke test, all 25 MCP tools and the atlas. It is 480 MB to download.
 
+### Planning safeguards
+- Saved folders include a manifest. Overwriting requires the original files to be intact, with no extra files. Choose a new folder for older exports.
+- User-entered coordinates stay out of shared routing caches. Warehouse comparisons account for missing travel times even when the same customers are already covered.
+- Network studies check handling charges in each scenario, require registered ports and stop as soon as either eligible or excluded shipment and path combinations exceed 20,000 in a case.
+- Freight simulations return `dfc_station_warnings`. The atlas and freight studies identify prices that depend on unconfirmed stations. Published prices are unchanged.
+
 ### Added
 - **Planning studies** on your own computer, over the SDK, CLI (`gisindia4logistics plan`), REST (`/api/v1/planning`) and as forms in the atlas. Each compares a baseline with up to five changed cases, names what is not known, and can be saved, printed, shared without private data, opened again and rerun ([manual](docs/USER_MANUAL.md#46-planning-studies)):
   - **freight**: every selected port with road, rail and DFC, ranked; the published prices are the baseline;

@@ -138,6 +138,8 @@ def cmd_cost(args):
     if res.get('dfc_rail'):
         print(f"  3. DFC Rail      : INR {res['dfc_rail']['cost_per_ton_inr']:,.2f} / tonne (Total: INR {res['dfc_rail']['total_shipment_cost_inr']:,.2f})")
     print("-" * 60)
+    for caution in res.get("dfc_station_warnings", []):
+        print(f"  Warning: {caution}")
     print(f"  OPTIMAL MODE     : {res['optimal_mode'].upper()}")
     print(f"  MODAL SAVINGS    : {res['modal_shift_savings_pct']:.1f}% (INR {res['modal_shift_savings_per_ton_inr']:,.2f} / tonne)")
     break_even = res.get('break_even_distance_km')

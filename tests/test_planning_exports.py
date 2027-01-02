@@ -183,7 +183,7 @@ def test_the_network_page_shows_flows_limits_and_what_a_change_touches(store):
 def test_an_export_is_written_whole_or_not_at_all(tmp_path, monkeypatch):
     content = {"run.json": b"{}", "brief.html": b"x", "tables/rows.csv": b"a\r\n", "tables/old.csv": b"b\r\n"}
     out = exports.save(content, tmp_path / "study")
-    assert {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()} == set(content)
+    assert {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()} == set(content) | {exports.MANIFEST}
     with pytest.raises(ToolInputError, match="already something"):
         exports.save(content, tmp_path / "study")
     exports.save({"run.json": b"new", "tables/rows.csv": b"c"}, tmp_path / "study", overwrite=True)
@@ -199,12 +199,52 @@ def test_an_export_is_written_whole_or_not_at_all(tmp_path, monkeypatch):
     assert (out / "run.json").read_bytes() == b"new" and [p.name for p in tmp_path.iterdir()] == ["study"]
 
 
+def test_overwrite_restores_a_folder_changed_during_save(tmp_path, monkeypatch):
+    folder = exports.save({"run.json": b"previous"}, tmp_path / "study")
+    replace = exports.os.replace
+
+    def add_file(source, target):
+        if source == folder:
+            (folder / "my.csv").write_bytes(b"mine")
+        return replace(source, target)
+
+    monkeypatch.setattr(exports.os, "replace", add_file)
+    with pytest.raises(ToolInputError, match="destination changed"):
+        exports.save({"run.json": b"next"}, folder, overwrite=True)
+    assert (folder / "my.csv").read_bytes() == b"mine"
+    assert (folder / "run.json").read_bytes() == b"previous"
+
+
 def test_a_folder_with_other_files_is_never_replaced(tmp_path):
     (tmp_path / "study").mkdir()
     (tmp_path / "study" / "thesis.docx").write_bytes(b"mine")
     with pytest.raises(ToolInputError, match="other files"):
         exports.save({"run.json": b"{}"}, tmp_path / "study", overwrite=True)
     assert (tmp_path / "study" / "thesis.docx").read_bytes() == b"mine"
+
+
+@pytest.mark.parametrize("extra", ["tables/my-own.csv", "summary.csv", "run.json", "empty", exports.MANIFEST])
+def test_overwrite_preserves_unrelated_or_modified_files(tmp_path, extra):
+    content = {"run.json": b"{}", "tables/rows.csv": b"a"}
+    folder = exports.save(content, tmp_path / "study")
+    path = folder / extra
+    if extra == "empty":
+        path.mkdir()
+    else:
+        path.write_bytes(b"mine")
+    with pytest.raises(ToolInputError, match="other files"):
+        exports.save(content, folder, overwrite=True)
+    assert path.is_dir() if extra == "empty" else path.read_bytes() == b"mine"
+
+
+@pytest.mark.parametrize("name", ["summary.csv", "tables/user.csv"])
+def test_names_alone_never_identify_an_export(tmp_path, name):
+    path = tmp_path / name
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b"mine")
+    with pytest.raises(ToolInputError):
+        exports.save({"summary.csv": b"new"}, tmp_path, overwrite=True)
+    assert path.read_bytes() == b"mine"
 
 
 def test_the_folders_above_an_export_are_made(tmp_path):

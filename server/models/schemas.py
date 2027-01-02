@@ -184,6 +184,7 @@ class FreightCostSimulationResponse(BaseModel):
     road: ModalCostBreakdown
     conventional_rail: ModalCostBreakdown
     dfc_rail: Optional[ModalCostBreakdown] = None
+    dfc_station_warnings: list[str] = Field(default_factory=list)
     optimal_mode: str
     modal_shift_savings_per_ton_inr: float
     modal_shift_savings_total_inr: float

@@ -81,6 +81,9 @@ def assess_resilience(request: ResiliencePlanRequest | dict[str, Any], store=Non
         "Times are free-flow highway estimates with straight-line access. Roads outside the mapped network are not a way round.",
         "One event at a time. Congestion, the length of an outage and its likelihood are not modelled."]
     if base.saved is not None:
+        if base.saved.origin.dfc_warning and any(row.get("mode") == "dfc" for case in cases for row in case.rows):
+            warnings.append(warning("unconfirmed_dfc_station", base.saved.origin.dfc_warning,
+                                    "The DFC price and ranking depend on this station.", "Check the station and feeder distance."))
         limitations.append("A road event changes truck prices only. Rail and DFC distances and the truck leg to the terminal stay as in the saved study.")
     return envelope(
         "resilience", store, cases=cases, warnings=[*study.warnings(), *warnings], limitations=limitations,

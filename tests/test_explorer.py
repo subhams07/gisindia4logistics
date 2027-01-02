@@ -37,6 +37,20 @@ MOST_BYTES = 8 * 1024 * 1024
 OUTSIDE = ("tile.openstreetmap", "cartocdn", "mapbox", "googleapis", "unpkg", "jsdelivr", "leaflet", "fonts.gstatic", "cdnjs.cloudflare")
 
 
+def test_station_evidence_agrees_with_the_published_district_prices(store):
+    from server.services.planning.freight import origins
+    by_district = {(r.state, r.district): r.dfc_warning for r in origins(store).values()}
+    warned = []
+    for feature in read("districts.geojson")["features"]:
+        row = feature["properties"]
+        expected = by_district[row["state"], row["district"]] if row["dfc_cost"] is not None else None
+        assert row["dfc_warning"] == expected
+        if expected:
+            warned.append(row)
+    assert len(warned) == 62
+    assert sum(r["opt_mode"] == "Dedicated Freight Corridor (DFC)" for r in warned) == 50
+
+
 def read(name: str):
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 

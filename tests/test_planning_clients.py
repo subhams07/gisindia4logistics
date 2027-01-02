@@ -114,7 +114,7 @@ def test_a_study_is_saved_opened_shared_and_asked_again(store, tmp_path):
         opened = gis.open_study(source)
         assert opened["result"] == result and opened["request"]["scenarios"] == INDORE["scenarios"] and not opened["historical"]
     shared = gis.export_study(tmp_path / "shared", kind="shared", run=folder)
-    assert sorted(os.listdir(shared)) == ["summary.csv", "summary.html"]
+    assert sorted(os.listdir(shared)) == [".gisindia4logistics-export.json", "summary.csv", "summary.html"]
     assert not any(SENTINEL in p.read_text(encoding="utf-8") for p in Path(shared).iterdir())
     again = gis.rerun_study(folder)
     assert again["provenance"].pop("rerun_of") == result["run_id"] and _same(again, dict(result))

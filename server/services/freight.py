@@ -12,6 +12,7 @@ from scripts.analyze import producer_io
 from scripts.analyze.port_hinterland_model import (
     ALL_COMMERCIAL_PORT_COLUMNS, COMMERCIAL_PORT_MATRIX_DATA, NON_MAJOR_PORT_COLUMNS, PORT_MATRIX_DATA,
 )
+from scripts.clean.dfc_quality import station_warnings
 from scripts.clean.name_words import named_by
 from scripts.clean.port_names import port_label
 from scripts.clean.standardize import clean_state_name
@@ -179,32 +180,36 @@ def _positive_power(base: float, exponent: float, *, error: type[Exception]) -> 
     return value
 
 
-def _nearest_km(frame, longitude: float, latitude: float) -> float | None:
-    """Straight-line km to the nearest row with coordinates; None when the table offers none."""
+def _nearest(frame, longitude: float, latitude: float) -> tuple[float | None, str | None]:
+    """Keep the identity of the same station whose distance is used for pricing."""
     from server.services.logistics_insights import geodesic_km
     if frame is None or not {"latitude", "longitude"}.issubset(frame.columns):
-        return None
+        return None, None
     points = frame.dropna(subset=["latitude", "longitude"])
     if points.empty:
-        return None
-    return float(geodesic_km(longitude, latitude, points["longitude"].to_numpy(dtype=float),
-                             points["latitude"].to_numpy(dtype=float)).min())
+        return None, None
+    distances = geodesic_km(longitude, latitude, points["longitude"].to_numpy(dtype=float), points["latitude"].to_numpy(dtype=float))
+    index = int(distances.argmin())
+    return float(distances[index]), points.iloc[index].get("station_name")
 
 
-def _district_dfc_station_km(store, state: str, district: str, district_code) -> float | None:
-    """Straight-line km from a district to its nearest DFC station.
+def dfc_access(store, longitude: float, latitude: float) -> tuple[float | None, str | None]:
+    stations = _loaded(store, "dfc_stations_df")
+    km, name = _nearest(stations, longitude, latitude)
+    return km, station_warnings(stations).get(name)
 
-    None when the store has no district geometry (small test stores); the cost core then falls back to corridor states.
-    """
+
+def _district_dfc_access(store, state: str, district: str, district_code) -> tuple[float | None, str | None]:
+    """Nearest station and any warning. Small test stores without geometry use corridor states."""
     data_dir = getattr(store, "data_dir", None)
     if data_dir is None or not (data_dir / "administrative" / "india_districts_lgd.parquet").is_file():
-        return None
+        return None, None
     from server.services.logistics_insights import _district_key, _district_points
     points = _district_points(store)
     hit = points[points["_key"] == _district_key(state, district_code, district)]
     if hit.empty:
-        return None
-    return _nearest_km(_loaded(store, "dfc_stations_df"), float(hit["longitude"].iloc[0]), float(hit["latitude"].iloc[0]))
+        return None, None
+    return dfc_access(store, float(hit["longitude"].iloc[0]), float(hit["latitude"].iloc[0]))
 
 
 def _loaded(store, name: str):
@@ -293,7 +298,7 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
     terminal = None if terminal is None or pd.isna(terminal) else terminal
     parameters = req.custom_parameters.model_dump(mode="python") if req.custom_parameters is not None else None
     payload = req.payload_tons if req.payload_tons is not None else FreightCostSimulationRequest.model_fields["payload_tons"].default
-    dfc_km = _district_dfc_station_km(store, st_name, d_name, match.get("district_code"))
+    dfc_km, station_warning = _district_dfc_access(store, st_name, d_name, match.get("district_code"))
     try:
         unit = freight_core.calculate_unit_costs(
             road_dist_km, drive_time_hrs, terminal, st_name, parameters, dfc_station_km=dfc_km,
@@ -326,6 +331,7 @@ def simulate_freight_cost(req: FreightCostSimulationRequest, store) -> dict[str,
             "road": breakdown(unit.road, shipment.road, shipment.road_co2_kg),
             "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
             "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
+            "dfc_station_warnings": [station_warning] if unit.dfc_rail is not None and station_warning else [],
             "optimal_mode": unit.optimal_mode,
             "modal_shift_savings_per_ton_inr": round(unit.modal_shift_savings_per_ton_inr, 1),
             "modal_shift_savings_total_inr": round(shipment.modal_shift_savings_total_inr, 1),
@@ -443,13 +449,13 @@ def simulate_port_gravity(req: PortGravitySimulationRequest, store) -> list[dict
 def _rail_access(store, place) -> dict[str, Any]:
     """How rail and DFC reach one end of a trip: is it a port, and how far are the nearest terminal and DFC station."""
     port = place.source_dataset == "ports.csv" or place.canonical_name in ALL_COMMERCIAL_PORT_COLUMNS.values()
-    dfc_km = _nearest_km(_loaded(store, "dfc_stations_df"), place.longitude, place.latitude)
+    dfc_km, caution = dfc_access(store, place.longitude, place.latitude)
     if port:
         served = freight_core.is_dfc_served_port(place.canonical_name)
         return {"port": True, "terminal_km": 0.0, "dfc_km": 0.0, "dfc_ok": None if dfc_km is None else served}
-    terminal_km = _nearest_km(_loaded(store, "freight_terminals_df"), place.longitude, place.latitude)
+    terminal_km, _ = _nearest(_loaded(store, "freight_terminals_df"), place.longitude, place.latitude)
     near = None if dfc_km is None else dfc_km <= freight_core.DFC_MAX_STATION_FEEDER_KM
-    return {"port": False, "terminal_km": terminal_km, "dfc_km": dfc_km, "dfc_ok": near}
+    return {"port": False, "warning": caution, "terminal_km": terminal_km, "dfc_km": dfc_km, "dfc_ok": near}
 
 
 def simulate_od_freight_cost(
@@ -524,6 +530,7 @@ def simulate_od_freight_cost(
         "road": breakdown(unit.road, shipment.road, shipment.road_co2_kg),
         "conventional_rail": breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
         "dfc_rail": None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
+        "dfc_station_warnings": list(dict.fromkeys(end["warning"] for end in ends if end.get("warning"))) if unit.dfc_rail is not None else [],
         "optimal_mode": unit.optimal_mode,
         "modal_shift_savings_per_ton_inr": round(unit.modal_shift_savings_per_ton_inr, 1),
         "modal_shift_savings_total_inr": round(shipment.modal_shift_savings_total_inr, 1),

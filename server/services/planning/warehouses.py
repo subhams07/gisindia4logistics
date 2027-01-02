@@ -32,7 +32,8 @@ class SiteSet:
     new: tuple[int, ...]
     covered: Fraction
     weighted_hours: Fraction
-    best_case: Fraction           # the coverage if every unknown travel time were within the limit
+    best_case: Fraction           # coverage if unknown trips take zero hours
+    minimum_hours: Fraction       # corresponding lower bound for the weighted-time tie-break
 
 
 def _whole(values: np.ndarray) -> tuple[np.ndarray, int]:
@@ -80,8 +81,11 @@ class Coverage:
         nearest, hours = self.assign(opened)
         inside = hours <= self.limit
         unknown = np.isnan(self.hours[opened]).any(axis=0) if opened else np.zeros(len(self.weights), dtype=bool)
-        return SiteSet(tuple(new), self.weight(inside), Fraction(sum(self._time[nearest[inside], inside].tolist()), self._one * self._hour),
-                       self.weight(inside | unknown))
+
+        def weighted(mask):
+            return Fraction(sum(self._time[nearest[mask], mask].tolist()), self._one * self._hour)
+
+        return SiteSet(tuple(new), self.weight(inside), weighted(inside), self.weight(inside | unknown), weighted(inside & ~unknown))
 
     def search(self, count: int, candidates: Sequence[int], mandatory: Sequence[int], existing: Sequence[int]) -> list[SiteSet]:
         """Every way to open ``count`` new sites, best first: most weight, then least weighted time, then lowest IDs."""
@@ -90,8 +94,10 @@ class Coverage:
 
 
 def proven(ranked: Sequence[SiteSet]) -> bool:
-    """No set with an unknown travel time could match the first one if that time turned out well."""
-    return all(s.best_case < ranked[0].covered or s.best_case == s.covered for s in ranked[1:])
+    """Even the most optimistic alternative must lose on coverage, weighted time or sorted site IDs."""
+    first = ranked[0]
+    winner = (-first.covered, first.weighted_hours, first.new)
+    return all(winner < (-s.best_case, s.minimum_hours, s.new) for s in ranked[1:])
 
 
 def plan_warehouses(request: WarehousePlanRequest | dict[str, Any], store=None, progress: Progress | None = None) -> PlanningResult:
@@ -117,7 +123,8 @@ def plan_warehouses(request: WarehousePlanRequest | dict[str, Any], store=None, 
 
     network = travel.capture(store)
     routes = travel.routes(network, [(p.latitude, p.longitude) for p in site_places],
-                           [(p.latitude, p.longitude) for p in demand_places], progress=progress)
+                           [(p.latitude, p.longitude) for p in demand_places], progress=progress,
+                           public_districts=all(row.location.type == "district" for row in [*sites, *request.demand]))
     hours = np.full((len(sites), len(request.demand)), np.nan)
     for (i, j), route in routes.items():
         hours[i, j] = route.hours(request.vehicle_type) if route.reachable else math.inf if route.status == "disconnected" else math.nan

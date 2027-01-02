@@ -80,7 +80,7 @@ def expected(unit, shipment, state, payload):
         road=breakdown(unit.road, shipment.road, shipment.road_co2_kg),
         conventional_rail=breakdown(unit.conventional_rail, shipment.conventional_rail, shipment.conventional_rail_co2_kg),
         dfc_rail=None if unit.dfc_rail is None else breakdown(unit.dfc_rail, shipment.dfc_rail, shipment.dfc_rail_co2_kg),
-        optimal_mode=unit.optimal_mode,
+        optimal_mode=unit.optimal_mode, dfc_station_warnings=[],
         modal_shift_savings_per_ton_inr=round(unit.modal_shift_savings_per_ton_inr, 1),
         modal_shift_savings_total_inr=round(shipment.modal_shift_savings_total_inr, 1),
         modal_shift_savings_pct=round(unit.modal_shift_savings_pct, 1),

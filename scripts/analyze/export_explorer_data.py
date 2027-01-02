@@ -37,7 +37,8 @@ from scripts.analyze.district_metrics import (
 )
 from scripts.analyze.nh_travel_matrix import _district_points
 from scripts.analyze.port_hinterland_model import COMMERCIAL_PORT_MATRIX_DATA, PORT_MATRIX_DATA
-from scripts.analyze.producer_io import is_island_state
+from scripts.analyze.producer_io import district_dfc_station, is_island_state
+from scripts.clean.dfc_quality import station_warnings
 from scripts.clean.graph_builder import PROJ_EPSG
 from scripts.clean.terminal_register import read_register, terminal_status
 
@@ -501,8 +502,12 @@ def _district_records(data_dir: Path, districts: gpd.GeoDataFrame, summary: pd.D
 
     modal, ports = by_district("analysis/district_freight_modal_split.csv"), by_district("analysis/district_port_hinterland_catchment.csv")
     access, people = by_district("analysis/india_district_access_summary.csv"), by_district("demographic/district_population_estimates.csv")
+    nearest = district_dfc_station(summary, data_dir)
+    if nearest is None:
+        raise ValueError("Cannot check DFC station evidence for the atlas")
+    warnings = station_warnings(pd.read_csv(data_dir / "rail/dfc_stations.csv"))
     records = []
-    for row, s in zip(districts.itertuples(index=False), summary.to_dict("records")):
+    for row, s, station in zip(districts.itertuples(index=False), summary.to_dict("records"), nearest["dfc_station_name"]):
         m, h, a, p = (table[_district_key(row.state, row.district)] for table in (modal, ports, access, people))
         records.append({
             "state": str(row.state), "district": str(row.district), "code": _clean_num(row.district_code, 0),
@@ -512,6 +517,7 @@ def _district_records(data_dir: Path, districts: gpd.GeoDataFrame, summary: pd.D
             "gct_h": _clean_num(s["freight_terminal_drive_time_hours"], 2), "icd_h": _clean_num(s["icd_drive_time_hours"], 2),
             "mmlp_h": _clean_num(s["mmlp_drive_time_hours"], 2),
             "rail_10pct": _clean_num(a["rail_station_within_10km_pct"], 1), "nh_10pct": _clean_num(a["nh_within_10km_pct"], 1),
+            "dfc_warning": warnings.get(station) if pd.notna(m["dfc_cost_per_ton_inr"]) else None,
             "opt_mode": _clean_str(m["optimal_mode"]), "road_cost": _clean_num(m["road_cost_per_ton_inr"], 0),
             "rail_cost": _clean_num(m["rail_cost_per_ton_inr"], 0), "dfc_cost": _clean_num(m["dfc_cost_per_ton_inr"], 0),
             "cost_save_pct": _clean_num(m["modal_shift_savings_pct"], 1), "co2_save_pct": _clean_num(m["co2_savings_pct"], 1),

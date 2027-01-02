@@ -289,7 +289,7 @@
 
   // ---- the starting point of a what if ----
 
-  const caseName = key => ({ baseline: "Today", optimised: "Best plan" }[key] || key.replace(/^open_(\d)$/, (_, n) => `${n} new site${n === "1" ? "" : "s"}`));
+  const caseName = (key, result) => ({ baseline: "Today", optimised: result?.cases.find(c => c.case_id === key)?.totals.solver?.status === "optimal" ? "Best plan" : "Plan" }[key] || key.replace(/^open_(\d)$/, (_, n) => `${n} new site${n === "1" ? "" : "s"}`));
   /** A study as it is saved: the question, the answer and the software that gave it. */
   const runOf = r => r.saved || { format: "gisindia4logistics.planning-run", format_version: 1, software_version: r.result.metadata.package_version, saved_at: r.at, request: r.request, result: r.result };
   const startRun = () => { const f = forms.resilience; return f.from === "file" ? f.run : results[f.from] ? runOf(results[f.from]) : null; };
@@ -435,7 +435,7 @@
             + row(amount("study.max_new_sites", "New warehouses at most", "", 'min="0" max="25"'), amount("study.fixed_budget_inr_month", "Budget for fixed costs, ₹ a month", "Empty for none.")) + tick("study.allow_split", "A shipment may be split over several paths") + tick("study.require_full_service", "Everything must be delivered")
             + tick("study.accept_expired_rates", "I have looked at the rates that ran out before this date") + tick("study.accept_assumed_services", "I have looked at the lanes whose service is not confirmed"))
           + caseBlock("Each case is solved on its own and compared with today's network and with the best plan.", changeFields)
-          + fold("solver", "Compare without a site, and time to search", (a?.request?.warehouses?.length ? ticks("without", "Also find the best plan without", a.request.warehouses.filter(w => w.status !== "excluded").map(w => [w.node_id, w.node_id])) : `<p class="help">The warehouses are listed here once the files are complete.</p>`) + amount("seconds", "Seconds for each case at most", "", 'min="1" max="3600"'));
+          + fold("solver", "Compare without a site, and time to search", (a?.request?.warehouses?.length ? ticks("without", "Also find the best plan without", a.request.warehouses.filter(w => w.status === "candidate").map(w => [w.node_id, w.node_id])) : `<p class="help">The warehouses are listed here once the files are complete.</p>`) + amount("seconds", "Seconds for each case at most", "", 'min="1" max="3600"'));
       },
       async request(f) {
         if (!Object.keys(f.files).length) throw new Wrong("files", "Choose the files of the study, or try the example.");
@@ -615,7 +615,7 @@
   // ---- the maps of a result ----
 
   let shownMap = null;
-  const mapHtml = r => !r.map?.cases.length ? "" : `<section id="plan-map" aria-label="Map of the result">${r.map.cases.length > 1 ? `<div class="tabs" role="group" aria-label="Case on the map">${r.map.cases.map((c, n) => act(caseName(c.case_id), "on-map", n)).join("")}</div>` : ""}
+  const mapHtml = r => !r.map?.cases.length ? "" : `<section id="plan-map" aria-label="Map of the result">${r.map.cases.length > 1 ? `<div class="tabs" role="group" aria-label="Case on the map">${r.map.cases.map((c, n) => act(caseName(c.case_id, r.result), "on-map", n)).join("")}</div>` : ""}
       <div class="result-map"><svg class="atlas-map" role="img"></svg><div class="map-tools">${act("+", "zoom", "0.6", 'aria-label="Closer" title="Closer"')}${act("−", "zoom", "1.6", 'aria-label="Farther" title="Farther"')}${act("⌂", "whole", undefined, 'aria-label="The whole map" title="The whole map"')}</div><div class="tip" hidden></div></div>
       <div class="legend"><ul></ul></div><p class="help"></p></section>`;
   /** One map for all cases of a result: the view stays when another case is chosen, so that two can be compared. */
@@ -638,7 +638,7 @@
     const spots = c.layers.flatMap(g => g.spots.map(s => { const [x, y] = window.AtlasMap.project(s.longitude, s.latitude); return { x, y, shape: g.shape, look: g.tone + (g.hollow ? " hollow" : ""), name: s.name, about: [g.label, ...s.about], text: s.label, size: s.label ? 1 : size }; }));
     shownMap.points(spots, spots.filter(p => p.text));
     shownMap.lines(c.lines.map(l => ({ geometry: course(l.points), look: "flow " + l.tone, width: 1 + 3 * l.share })));
-    box.querySelector("svg.atlas-map").setAttribute("aria-label", `Map of the case “${caseName(c.case_id)}”. The tables have the same places.`);
+    box.querySelector("svg.atlas-map").setAttribute("aria-label", `Map of the case “${caseName(c.case_id, r.result)}”. The tables have the same places.`);
     box.querySelector(".legend ul").innerHTML = c.layers.map(g => `<li><svg class="key-mark" viewBox="-11 -11 22 22" aria-hidden="true"><g class="point ${g.tone}${g.hollow ? " hollow" : ""}"><path d="${window.AtlasMap.MARKS[g.shape]}"></path></g></svg>${esc(g.label)}<span class="count">${number(g.spots.length, 0)}</span></li>`).join("");
     box.querySelector(".help").textContent = `${c.about}. Point at a place for its figures; the wheel zooms together with Ctrl. ${r.map.boundary_note}`;
     for (const b of box.querySelectorAll(".tabs button")) b.setAttribute("aria-pressed", String(Number(b.dataset.arg) === r.on));
